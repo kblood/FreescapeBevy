@@ -6,6 +6,7 @@
 //! Python prober (`tools\dos_probe\dump_areas_dos.py`). Golden tests in this
 //! crate's `tests/` folder compare against `export_new` data.
 
+pub mod apertures;
 pub mod connections;
 pub mod dos_db;
 pub mod fcl;
@@ -22,3 +23,4 @@ pub use global_fcl::parse_global_conditions;
 pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState,
     VAR_SCORE, VAR_ENERGY, VAR_SHIELD};
 pub use connections::{ObjectConnection, parse_area_conditions, object_connections, parse_connection_blob};
+pub use apertures::{is_aperture, area_apertures};

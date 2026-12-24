@@ -117,3 +117,27 @@ writeFileSync('tests/golden_nav.json', JSON.stringify({
 }, null, 1));
 console.log(`nav golden: ${navConns} objectConnections, ${navBlocks} area-condition ` +
   `blocks, ${navInstrs} instructions`);
+
+// --- Aperture golden: all-black geometric objects (P0 portal detection) ----
+// Rule (field notes §4): index 0 = key/transparent, 1 = #000000; masonry is
+// never black, so "every face colour is 0 or 1" identifies an opening. The
+// Rust golden test compares freescape_data::area_apertures against this.
+const apertures = [];
+let totalApertures = 0;
+for (const area of db.areas) {
+  const ids = [];
+  for (const o of area.objects || []) {
+    if (o.type < 1 || o.type > 14) continue; // geometric only
+    const cols = o.colors || [];
+    if (cols.length > 0 && cols.every((c) => c <= 1)) ids.push(o.id);
+  }
+  totalApertures += ids.length;
+  apertures.push({ area_id: area.id, apertures: ids });
+}
+
+writeFileSync('tests/golden_apertures.json', JSON.stringify({
+  total_apertures: totalApertures,
+  areas: apertures,
+}, null, 1));
+console.log(`aperture golden: ${totalApertures} all-black geometric objects ` +
+  `across ${apertures.length} areas`);
