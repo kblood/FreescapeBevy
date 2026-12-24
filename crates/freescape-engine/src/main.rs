@@ -2704,7 +2704,11 @@ fn player_control(
     // ── Move + COLLIDED ───────────────────────────────────────────────
     let mut dir = Vec3::ZERO;
     let forward = Vec3::new(-player.yaw.sin(), 0.0, -player.yaw.cos());
-    let right = Vec3::new(-player.yaw.cos(), 0.0, player.yaw.sin());
+    // Right vector in Bevy's right-handed world (camera faces -Z at yaw=0,
+    // +X is to the player's right): (cos yaw, 0, -sin yaw). The previous
+    // (-cos, 0, +sin) was the LEFT vector — A/D strafed mirrored (user
+    // playtest 2026-12-24: "alting er spejlvendt, højre og venstre").
+    let right = Vec3::new(player.yaw.cos(), 0.0, -player.yaw.sin());
     if bot.active {
         if bot.fwd { dir += forward; }
         if bot.back { dir -= forward; }
