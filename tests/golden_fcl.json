@@ -1,0 +1,432 @@
+{
+ "gbct": 444,
+ "total_blocks": 6,
+ "total_instrs": 44,
+ "blocks": [
+  {
+   "index": 0,
+   "bytes": [
+    78,
+    29,
+    1,
+    83,
+    5
+   ],
+   "instrs": [
+    {
+     "cond": "TIMEOUT",
+     "opcode": 14,
+     "args": [
+      29,
+      1
+     ]
+    },
+    {
+     "cond": "TIMEOUT",
+     "opcode": 19,
+     "args": [
+      5
+     ]
+    }
+   ]
+  },
+  {
+   "index": 1,
+   "bytes": [
+    30,
+    127,
+    4,
+    170,
+    4,
+    183,
+    4,
+    184,
+    44,
+    5,
+    170,
+    5,
+    183,
+    5,
+    184,
+    45,
+    35,
+    0
+   ],
+   "instrs": [
+    {
+     "cond": "COLLIDED",
+     "opcode": 30,
+     "args": [
+      127
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      170
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      183
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      184
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 44,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      170
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      183
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      184
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 45,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 35,
+     "args": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "bytes": [
+    30,
+    126,
+    4,
+    188,
+    4,
+    189,
+    4,
+    190,
+    44,
+    5,
+    188,
+    5,
+    189,
+    5,
+    190,
+    45,
+    35,
+    0
+   ],
+   "instrs": [
+    {
+     "cond": "COLLIDED",
+     "opcode": 30,
+     "args": [
+      126
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      188
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      189
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      190
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 44,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      188
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      189
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      190
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 45,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 35,
+     "args": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "bytes": [
+    5,
+    192,
+    5,
+    193,
+    5,
+    194,
+    5,
+    141,
+    5,
+    186,
+    30,
+    125,
+    4,
+    192,
+    14,
+    21,
+    1,
+    4,
+    193,
+    4,
+    194,
+    44,
+    4,
+    141,
+    4,
+    186,
+    45,
+    29,
+    21,
+    45,
+    35,
+    0
+   ],
+   "instrs": [
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      192
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      193
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      194
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      141
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 5,
+     "args": [
+      186
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 30,
+     "args": [
+      125
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      192
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 14,
+     "args": [
+      21,
+      1
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      193
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      194
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 44,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      141
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 4,
+     "args": [
+      186
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 45,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 29,
+     "args": [
+      21
+     ]
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 45,
+     "args": []
+    },
+    {
+     "cond": "COLLIDED",
+     "opcode": 35,
+     "args": [
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "index": 4,
+   "bytes": [
+    110,
+    8,
+    0,
+    74,
+    8,
+    83,
+    1
+   ],
+   "instrs": [
+    {
+     "cond": "TIMEOUT",
+     "opcode": 46,
+     "args": [
+      8,
+      0
+     ]
+    },
+    {
+     "cond": "TIMEOUT",
+     "opcode": 10,
+     "args": [
+      8
+     ]
+    },
+    {
+     "cond": "TIMEOUT",
+     "opcode": 19,
+     "args": [
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "index": 5,
+   "bytes": [
+    111,
+    29,
+    3,
+    98,
+    122
+   ],
+   "instrs": [
+    {
+     "cond": "TIMEOUT",
+     "opcode": 47,
+     "args": [
+      29,
+      3
+     ]
+    },
+    {
+     "cond": "TIMEOUT",
+     "opcode": 34,
+     "args": [
+      122
+     ]
+    }
+   ]
+  }
+ ]
+}

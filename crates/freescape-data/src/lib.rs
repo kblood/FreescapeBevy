@@ -7,9 +7,13 @@
 //! crate's `tests/` folder compare against `export_new` data.
 
 pub mod dos_db;
+pub mod fcl;
+pub mod global_fcl;
 pub mod lang;
 pub mod objects;
 
 pub use dos_db::{rolling_xor_decrypt, parse_dos_db, map_ega_color, CastleDb, AreaHeader};
 pub use lang::{read_lang_strings, resolve_area_name};
 pub use objects::{FObject, TYPE_NAMES, world_coord, parse_area_objects};
+pub use fcl::{parse_fcl, parse_fcl_raw, FclInstruction, Condition, OPCODE_NAMES};
+pub use global_fcl::parse_global_conditions;
