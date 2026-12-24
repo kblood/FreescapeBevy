@@ -137,6 +137,21 @@
 
 ## Session log (newest first)
 
+### bevy_ui-migration reddet + committet (b9ade76) — wash-fix verificeret (2026-12-24)
+- Parallel session havde migreret HUD + intro fra Camera2d/Text2d-overlay
+  til **bevy_ui Node/Text** (ui_pass inde i Core3d) — det rettede
+  Camera2d-compositing-wash-out ((28,28,29)-graa blokke i stedet for
+  eksakte EGA-colors). ~6 timer chaarked kun som uncommitted tree-state
+  (stash apply) — parallel Explore-agent advarede om det tabte-arbejde-
+  moenster, og worktree-tilstanden er nu landet som `b9ade76`.
+- Derudover: `FREESCAPE_NO_INTRO=1` boeker direkte ind i gameplay
+  (deterministiske gameplay-captures uden titelpladen).
+- Verificeret: build 0 fejl, 21/21 tests, --smoke EXIT=0, 14 s boot ren.
+- **N09-deploy via LAN HTTP**: CaldorShare doed, ingen SSH → Windows-
+  maskinen (192.168.50.175) serverer `deploy_main.rs` + `deploy_cargo.toml`
+  fra commit `b9ade76` paa port 8772; delegate paa N09 downloader,
+  bygger (x11), tester, smoke'er og kopierer binar.
+
 ### HUD-koer (JS state.js:302-335 parity) + intro landet (2026-12-24)
 - **HUD-koer**: `set_hud` koer nu beskeder (max 4, FIFO, dedup på identisk
   tekst) naar den nuvaerende besked er live; `hud_message_update` avancerer
