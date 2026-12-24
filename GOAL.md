@@ -137,6 +137,20 @@
 
 ## Session log (newest first)
 
+### WebXR-build verificeret — bevy_mod_openxr PR #212 (2026-12-24)
+- `cargo build -p freescape-engine --features xr` **bygger grønt** mod vores
+  Bevy `=0.20.1`-pin (PR #212-gren `bevy_0.20`, e33b5252). Eneste fix:
+  `OxrSessionConfig::default()` (OPAQUE + Rgba8UnormSrgb) — crateet
+  re-eksporterer IKKE `EnvironmentBlendMode` (dets `pub use openxr::*`
+  peger på den interne module), så examplets blend-mode-liste kan ikke
+  importeres udefra; defaulten er det rette valg for et opaque 3D-spil.
+- `--smoke` på xr-binæret: **EXIT=0** (statisk OpenXR-loader på Windows
+  linker, data-sti uændret).
+- Kendte kørselskrav (af PR'en): native OpenXR-runtime (SteamVR/Meta XR
+  simulator), og **wgpu Vulkan-backend** på Windows (`WGPU_BACKEND=vulkan`)
+  — d3d12-graphics-stien er commentet ud i PR'en. Ingen headset-test endnu;
+  det er næste skridt på milepæl 4.
+
 ### Spawn-fix — N09 instant-drowning-death 2026-12-24 (b649ed9)
 - brugerens første rigtige N09-klik: grå KDE-dialog + GAME OVER få sekunder
   efter start (to kørsler). Diagnose (T3-delegate på caldor-systemproductname):
