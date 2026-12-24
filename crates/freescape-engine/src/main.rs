@@ -16,7 +16,6 @@
 use bevy::{
     input::mouse::AccumulatedMouseMotion,
     prelude::*,
-    sprite::{Text2d, Text2dShadow},
     text::{FontSize, TextColor, TextFont},
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
@@ -787,7 +786,10 @@ fn setup(
         creature_armed: false,
         crawling: false,
         timer: 0.0,
-        intro_active: true,
+        // FREESCAPE_NO_INTRO=1 boots straight into gameplay (deterministic
+        // capture-loop / CI aid; input injection into the winit window is
+        // flaky from scripts).
+        intro_active: std::env::var("FREESCAPE_NO_INTRO").is_err(),
         intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -841,100 +843,120 @@ fn setup(
         Transform::from_translation(start),
     ));
 
-    // Overlay UI camera: draws the HUD text on top of the 3D view. Without
-    // it the UI root nodes have no camera to composite through (Bevy 0.20
-    // renders UI through the highest-order camera of the primary window,
-    // and the 3D pass alone does not pick the text up).
-    // TEMP experiment: FREESCAPE_NO_UI=1 skips the overlay camera + HUD text
-    // to isolate the dark-capture ((28,28,29) lift) into 3D-pass vs UI-pass;
-    // FREESCAPE_NO_TEXT=1 keeps the camera but skips the Text2d entities.
-    if std::env::var("FREESCAPE_NO_UI").is_err() {
+    // HUD + intro plate: bevy_ui Node/Text. bevy_ui_render adds its ui_pass
+    // INSIDE the Core3d graph and lays UI out in window-pixel space; with a
+    // single camera (the 3D one) root Nodes auto-target it (UiTargetCamera
+    // semantics: no explicit target = default/only camera). The former
+    // Camera2d overlay forced a SECOND render graph whose window
+    // compositing washed the 3D pass out to quantised grey blocks
+    // ((28,28,29)/(32,32,32)/(64,64,64) instead of exact EGA values —
+    // capture experiments 2026-12-24, ref-ours.png vs live_noui.png).
+    // The old "bevy_ui text never draws" note was a missing feature:
+    // bevy_ui/bevy_ui_render were not in the Cargo feature list.
+    use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, JustifyContent, PositionType};
+    // TEMP experiment gate: FREESCAPE_NO_UI=1 skips ALL ui_pass content.
+    if std::env::var("FREESCAPE_NO_UI").is_ok() {
+        return;
+    }
+    // Status line: top centre band.
+    commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            top: bevy::ui::px(10.0),
+            left: bevy::ui::px(0.0),
+            right: bevy::ui::px(0.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        })
+        .with_children(|p| {
+            p.spawn((
+                Text::new(""),
+                TextFont { font_size: FontSize::Px(20.0), ..default() },
+                TextColor(Color::WHITE),
+                TextShadow::default(),
+                StatusText,
+            ));
+        });
+    // Message line: bottom centre band, hidden until a message fires.
+    commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            bottom: bevy::ui::px(12.0),
+            left: bevy::ui::px(0.0),
+            right: bevy::ui::px(0.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        })
+        .with_children(|p| {
+            p.spawn((
+                Text::new(""),
+                TextFont { font_size: FontSize::Px(26.0), ..default() },
+                TextColor(Color::WHITE),
+                TextShadow::default(),
+                Visibility::Hidden,
+                HudText,
+            ));
+        });
+
+    // Intro/title plate (JS vr-intro.js parity): full-screen dark backdrop
+    // with the world visible behind (alpha 0.9), centred content column.
+    // Flat EGA-ish colours; the prompt blinks via intro_update. XR note:
+    // the JS plate is a head-locked 3D quad — under OpenXR this overlay
+    // must become world/eye-locked (milestone-4 work).
     commands.spawn((
-        Camera2d,
-        Camera {
-            order: 1,
-            clear_color: ClearColorConfig::None,
+        Node {
+            width: bevy::ui::Val::Percent(100.0),
+            height: bevy::ui::Val::Percent(100.0),
             ..default()
         },
-    ));
-
-    // HUD lines are camera CHILDREN (local space): Bevy 0.20's Anchor is a
-    // normalized pivot offset, NOT a viewport anchor — unparented Text2d sat
-    // at the world origin, outside every view (first session saw no HUD).
-    // Camera looks down local -Z, so -6 local Z is 6 units in front; the
-    // message line sits below the view axis, the status line above.
-    // HUD lines are world-space Text2d at pixel coordinates, drawn by the
-    // overlay Camera2d (order 1, no clear) over the 3D view — the official
-    // Bevy 0.20 text2d pattern. (bevy_ui text measured but never drew; the
-    // 2D-text extractor is the only consumer of TextLayoutInfo.)
-    if std::env::var("FREESCAPE_NO_TEXT").is_err() {
-    commands.spawn((
-        Text2d::new(""),
-        TextFont { font_size: FontSize::Px(26.0), ..default() },
-        TextColor(Color::WHITE),
-        Text2dShadow::default(),
-        Visibility::Hidden,
-        Transform::from_translation(Vec3::new(0.0, -320.0, 0.0)),
-        HudText,
-    ));
-    commands.spawn((
-        Text2d::new(""),
-        TextFont { font_size: FontSize::Px(20.0), ..default() },
-        TextColor(Color::WHITE),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(0.0, 320.0, 0.0)),
-        StatusText,
-    ));
-
-    // Intro/title plate (JS vr-intro.js parity): overlay text on a dark
-    // backdrop; the world stays visible behind (the JS plate shows area 1
-    // the same way). Flat EGA-ish colours; the prompt blinks via
-    // intro_update. XR note: the JS plate is a head-locked 3D quad — under
-    // OpenXR this overlay must become world/eye-locked (milestone-4 work).
-    commands.spawn((
-        Sprite {
-            custom_size: Some(Vec2::new(1600.0, 1000.0)),
-            color: Color::srgba(0.05, 0.03, 0.01, 0.9),
-            ..default()
-        },
-        Mesh2d(meshes.add(Plane3d::default().mesh().size(1600.0, 1000.0))),
-        Transform::from_translation(Vec3::new(0.0, 0.0, -1.0)),
+        BackgroundColor(Color::srgba(0.05, 0.03, 0.01, 0.9)),
         IntroBackdrop,
     ));
-    commands.spawn((
-        Text2d::new("CASTLE  MASTER"),
-        TextFont { font_size: FontSize::Px(72.0), ..default() },
-        TextColor(Color::srgb(1.0, 1.0, 0.333)),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(0.0, 80.0, 0.0)),
-        IntroTitle,
-    ));
-    commands.spawn((
-        Text2d::new("Freescape Engine  ·  Bevy Port"),
-        TextFont { font_size: FontSize::Px(24.0), ..default() },
-        TextColor(Color::srgb(0.667, 0.667, 0.667)),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(0.0, 0.0, 0.0)),
-        IntroSub,
-    ));
-    commands.spawn((
-        Text2d::new("Originally by Incentive Software, 1990"),
-        TextFont { font_size: FontSize::Px(20.0), ..default() },
-        TextColor(Color::srgb(0.533, 0.533, 0.533)),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(0.0, -45.0, 0.0)),
-        IntroCredit,
-    ));
-    commands.spawn((
-        Text2d::new(""),
-        TextFont { font_size: FontSize::Px(28.0), ..default() },
-        TextColor(Color::srgb(1.0, 0.933, 0.733)),
-        Text2dShadow::default(),
-        Transform::from_translation(Vec3::new(0.0, -260.0, 0.0)),
-        IntroPrompt,
-    ));
-    }
-    }
+    commands
+        .spawn(Node {
+            width: bevy::ui::Val::Percent(100.0),
+            height: bevy::ui::Val::Percent(100.0),
+            flex_direction: FlexDirection::Column,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        })
+        .with_children(|p| {
+            p.spawn((
+                Text::new("CASTLE  MASTER"),
+                TextFont { font_size: FontSize::Px(72.0), ..default() },
+                TextColor(Color::srgb(1.0, 1.0, 0.333)),
+                TextShadow::default(),
+                IntroTitle,
+            ));
+            p.spawn(Node { margin: UiRect::top(bevy::ui::px(16.0)), ..default() }).with_children(|q| {
+                q.spawn((
+                    Text::new("Freescape Engine  ·  Bevy Port"),
+                    TextFont { font_size: FontSize::Px(24.0), ..default() },
+                    TextColor(Color::srgb(0.667, 0.667, 0.667)),
+                    TextShadow::default(),
+                    IntroSub,
+                ));
+            });
+            p.spawn(Node { margin: UiRect::top(bevy::ui::px(12.0)), ..default() }).with_children(|q| {
+                q.spawn((
+                    Text::new("Originally by Incentive Software, 1990"),
+                    TextFont { font_size: FontSize::Px(20.0), ..default() },
+                    TextColor(Color::srgb(0.533, 0.533, 0.533)),
+                    TextShadow::default(),
+                    IntroCredit,
+                ));
+            });
+            p.spawn(Node { margin: UiRect::top(bevy::ui::px(160.0)), ..default() }).with_children(|q| {
+                q.spawn((
+                    Text::new(""),
+                    TextFont { font_size: FontSize::Px(28.0), ..default() },
+                    TextColor(Color::srgb(1.0, 0.933, 0.733)),
+                    TextShadow::default(),
+                    IntroPrompt,
+                ));
+            });
+        });
 }
 
 impl AreaData {
@@ -1979,7 +2001,7 @@ struct StatusText;
 /// 1 Hz blinking dismiss prompt ("loading..." before the 2.5 s gate).
 fn intro_update(
     mut gs: ResMut<GameState>,
-    mut prompt_q: Query<&mut Text2d, With<IntroPrompt>>,
+    mut prompt_q: Query<&mut Text, With<IntroPrompt>>,
     time: Res<Time>,
 ) {
     if !gs.intro_active {
@@ -2023,7 +2045,7 @@ fn intro_visibility(
 }
 
 fn hud_message_update(
-    mut text_q: Query<(&mut Text2d, &mut Visibility, &mut Transform), With<HudText>>,
+    mut text_q: Query<(&mut Text, &mut Visibility), With<HudText>>,
     mut gs: ResMut<GameState>,
     time: Res<Time>,
 ) {
@@ -2038,14 +2060,13 @@ fn hud_message_update(
             gs.hud_timer = secs;
         }
     }
-    for (mut t, mut vis, mut xf) in text_q.iter_mut() {
+    for (mut t, mut vis) in text_q.iter_mut() {
         if gs.hud_timer > 0.0 && !gs.hud_message.is_empty() {
             if t.0 != gs.hud_message {
                 t.0 = gs.hud_message.clone();
             }
-            // Riddles (multi-line) centre on screen; single lines stay in
-            // the bottom band.
-            xf.translation.y = if gs.hud_message.contains('\n') { 0.0 } else { -320.0 };
+            // Multi-line riddles: the bottom-anchored band grows upward
+            // (bevy_ui), so no special centring is needed any more.
             *vis = Visibility::Visible;
         } else {
             *vis = Visibility::Hidden;
@@ -2054,7 +2075,7 @@ fn hud_message_update(
 }
 /// Persistent status line (top centre): the original's panel as one line.
 fn status_update(
-    mut status_q: Query<&mut Text2d, With<StatusText>>,
+    mut status_q: Query<&mut Text, With<StatusText>>,
     gs: Res<GameState>,
     gd: Res<GameData>,
 ) {
@@ -2189,7 +2210,7 @@ fn player_control(
     mut cam_q: Query<(&mut Transform, &mut Camera), With<MainCam>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mouse_btn: Res<ButtonInput<MouseButton>>,
-    mesh_entities: Query<Entity, With<AreaMesh>>,
+    mesh_entities: Query<(Entity, &Visibility), With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
 ) {
     // TEMP DIAG probe (top of player_control)
@@ -2250,14 +2271,19 @@ fn player_control(
         static DONE: AtomicBool = AtomicBool::new(false);
         if time.elapsed_secs() > 3.0 && !DONE.swap(true, Ordering::Relaxed) {
             let n_mesh = mesh_entities.iter().count();
+
             if let Ok((t, c)) = cam_q.single() {
                 println!(
-                    "DIAG area={} pos={:?} cam_t={:?} clear={:?} mesh_entities={} game_over={}",
-                    gs.current_area, player.pos, t.translation, c.clear_color, n_mesh,
-                    gs.game_over
+                    "DIAG area={} pos={:?} cam_t={:?} cam_rot={:?} clear={:?} mesh_entities={} game_over={} intro={}",
+                    gs.current_area, player.pos, t.translation, t.rotation, c.clear_color, n_mesh,
+                    gs.game_over, gs.intro_active
                 );
             } else {
                 println!("DIAG no main camera! mesh_entities={}", n_mesh);
+            }
+            // Dump every AreaMesh entity: visibility + world translation.
+            for (e, vis) in mesh_entities.iter() {
+                println!("DIAG mesh {:?} vis={:?}", e, vis);
             }
         }
     }
@@ -2661,7 +2687,7 @@ fn player_control(
     // ── Rebuild meshes if FCL mutated visibility ──────────────────────
     if gs.needs_rebuild {
         gs.needs_rebuild = false;
-        for e in mesh_entities.iter() {
+        for (e, _) in mesh_entities.iter() {
             commands.entity(e).despawn();
         }
         build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
@@ -5233,8 +5259,39 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update))
-        .run();
+        .add_systems(Update, (intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update));
+
+    // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
+    // boot, saved to shots/ — separates renderer output from screen-capture
+    // tooling in the grey/dark-capture investigation.
+    #[cfg(debug_assertions)]
+    if std::env::var("FREESCAPE_DIAG").is_ok() {
+        // ScreenshotPlugin is already added by WindowRenderPlugin.
+        app.add_systems(
+            Update,
+            (
+                diag_screenshot_trigger,
+                bevy::render::view::window::screenshot::save_to_disk(
+                    "C:/Devstuff/GameDev/FreescapeBevy/shots",
+                ),
+            ),
+        );
+    }
+
+    app.run();
+}
+
+/// One-shot: request a primary-window screenshot at t>5 s (FREESCAPE_DIAG).
+#[cfg(debug_assertions)]
+fn diag_screenshot_trigger(mut commands: Commands, time: Res<Time>) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if time.elapsed_secs() > 5.0 && !DONE.swap(true, Ordering::Relaxed) {
+        commands.spawn(
+            bevy::render::view::window::screenshot::Screenshot::primary_window(),
+        );
+        println!("DIAG screenshot requested");
+    }
 }
 #[cfg(test)]
 mod tests {
