@@ -137,6 +137,29 @@
 
 ## Session log (newest first)
 
+### Startmenu/intro landed — venter paa parallel session's konvergens (2026-12-24)
+- **Intro/titelplade (JS `vr-intro.js`-parity)** i `main.rs`: motorboer i
+  titelpladen ("CASTLE  MASTER" + "Freescape Engine / Bevy Port" +
+  "Originally by Incentive Software, 1990" + moerk baggrunds-sprite);
+  "loading..." i 2,5 s (`INTRO_READY_SECS`), derefter 1 Hz-blinkende
+  "CLICK OR PRESS ANY KEY TO BEGIN"; et tastetry eller klik dismiss'er
+  (JS attachDesktopDismiss: keydown OR mousedown) og viser "Welcome to
+  Castle Master" foldet sammen med kontrolhintet i 12 s (JS
+  showHud('Welcome to Castle Master', 3000)). Movement/look/shoot/
+  activate frosser under intro; `tick_sensors` gattet; restart genviser
+  ikke introen (JS startIntro er boot-only). Test
+  `intro_timing_matches_js_reference` planter 2,5 s-gate + 1 Hz-blink.
+  Verificeret: 20/20 tests, `--smoke` EXIT=0, 14 s boot-run uden panics
+  (inklusiv ingen schedule-konflikter).
+- **Main.rs/Cargo.toml/goal.json er IKKE committet endnu**: en parallel
+  actor (sandsynligvis screenshot-subagenten a41c48c7, stadig goer) har
+  ucommittet WIP i samme tree — `FREESCAPE_NO_UI`/`FREESCAPE_NO_TEXT`-
+  guards, `ui::`-imports (bevy_ui-migration paa vej) og bevy_ui-feature
+  i Cargo.toml. Subagenten er stearet til at stoppe redigering og
+  raporteere sine edits; foerst derefter koherent commit.
+- XR-note: intropladen er 2D-overlay (Text2d paa Camera2d) — under OpenXR
+  skal den vaere world/eye-locked (milepael 4-arbejde, commented i setup).
+
 ### Timeout-cadence paritet verificeret — ingen ændring nødvendig (2026-12-24)
 - Spørgsmål: vores `TIMEOUT_PERIOD = 10.0` er wall-clock fra start, mens
   ScummVM fyrer Timeout når `seconds/10` skifter (castle.cpp:1352-1357,
