@@ -138,7 +138,7 @@
 ## Session log (newest first)
 
 ### Status-HUD renderer endelig 2026-12-24 (40e21aa)
-- Statuslinje (top): `<nøgler> · <score %07d> · <styrke-tier> · <ånder ødt> med
+- Statuslinje (top): `<nøgler> · <score %07d> · <styrke-tier> · <ødelagte ånder> med
   spillets egne CM-streng (141, 135+shield/6, 133, jf. castle.cpp:523-544);=beskedlinje (bund).
 - **Rodårsager** til at HUD aldrig var synt: to manglende bevy-features —
   `default_font` (uden FiraMono-asset: måling = 0 højde) og `bevy_sprite_render`
