@@ -753,6 +753,7 @@ fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    bot: Res<BotState>,
 ) {
     let gd = load_game_data();
     let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
@@ -789,7 +790,7 @@ fn setup(
         // FREESCAPE_NO_INTRO=1 boots straight into gameplay (deterministic
         // capture-loop / CI aid; input injection into the winit window is
         // flaky from scripts).
-        intro_active: std::env::var("FREESCAPE_NO_INTRO").is_err(),
+        intro_active: !bot.active && std::env::var("FREESCAPE_NO_INTRO").is_err(),
         intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1977,6 +1978,65 @@ fn set_hud(gs: &mut GameState, text: &str, secs: f32) {
     }
 }
 
+/// Autonomous test bot — ports the concept of the JS reference's
+/// `bot/play-bot.js`: SAME input paths as a player, decisions from game
+/// state, structured telemetry ("play is just the vehicle for exercising
+/// the engine, not trying to win"). `--bot [seconds]` (default 120).
+#[derive(Resource)]
+struct BotState {
+    active: bool,
+    max_secs: f32,
+    t: f32,
+    decide_timer: f32,
+    rng: u32,
+    fwd: bool,
+    back: bool,
+    left: bool,
+    right: bool,
+    /// Desired yaw rate in deg/s for this decision cycle.
+    yaw_delta: f32,
+    shoot_cd: f32,
+    /// True for exactly one frame when the shot cooldown fires.
+    shoot_now: bool,
+    use_cd: f32,
+    use_now: bool,
+    // Telemetry.
+    last_area: u8,
+    transitions: Vec<(u8, u8)>,
+    deaths: u32,
+    shots_fired: u32,
+    uses_fired: u32,
+    areas_seen: Vec<u8>,
+}
+
+impl BotState {
+    fn new(active: bool, max_secs: f32) -> BotState {
+        BotState {
+            active, max_secs, t: 0.0, decide_timer: 0.0, rng: 0x5EED,
+            fwd: true, back: false, left: false, right: false, yaw_delta: 0.0,
+            shoot_cd: 2.0, shoot_now: false, use_cd: 5.0, use_now: false,
+            last_area: 0, transitions: Vec::new(), deaths: 0,
+            shots_fired: 0, uses_fired: 0, areas_seen: Vec::new(),
+        }
+    }
+    fn from_args() -> Option<BotState> {
+        let args: Vec<String> = std::env::args().collect();
+        let pos = args.iter().position(|a| a == "--bot")?;
+        let max_secs = args
+            .get(pos + 1)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(120.0);
+        Some(BotState::new(true, max_secs))
+    }
+    /// xorshift32 — fixed seed: runs are reproducible for bug hunting.
+    fn next_rand(&mut self) -> u32 {
+        self.rng ^= self.rng << 13;
+        self.rng ^= self.rng >> 17;
+        self.rng ^= self.rng << 5;
+        self.rng
+    }
+}
+
 /// JS vr-intro.js:106 — dismiss allowed 2.5 s after launch ("lets the intro
 /// settle"); the prompt then blinks at 1 Hz (vr-intro.js:65).
 const INTRO_READY_SECS: f32 = 2.5;
@@ -2003,6 +2063,87 @@ struct HudText;
 struct StatusText;
 
 /// Decay the HUD timer and sync the Text2d entity.
+/// Bot decision + telemetry tick (runs before player_control): random-walk
+/// policy with periodic turn, shot/use cadence to exercise those paths, death
+/// → restart (JS bot's retry semantics), max_secs → summary + exit(0).
+fn bot_tick(
+    mut bot: ResMut<BotState>,
+    mut gs: ResMut<GameState>,
+    gd: Res<GameData>,
+    mut player: ResMut<Player>,
+    time: Res<Time>,
+) {
+    if !bot.active {
+        return;
+    }
+    let dt = time.delta_secs();
+    bot.t += dt;
+    if bot.t >= bot.max_secs {
+        println!(
+            "bot: ran {:.0}s — {} areas, {} transitions, {} deaths, {} shots, {} uses",
+            bot.t,
+            bot.areas_seen.len(),
+            bot.transitions.len(),
+            bot.deaths,
+            bot.shots_fired,
+            bot.uses_fired
+        );
+        for (from, to) in &bot.transitions {
+            println!("bot: transition {} -> {}", from, to);
+        }
+        println!("bot: areas seen: {:?}", bot.areas_seen);
+        std::process::exit(0);
+    }
+    // Area tracking.
+    if gs.current_area != bot.last_area {
+        let from = bot.last_area;
+        if from != 0 {
+            bot.transitions.push((from, gs.current_area));
+        }
+        if !bot.areas_seen.contains(&gs.current_area) {
+            bot.areas_seen.push(gs.current_area);
+        }
+        println!("bot: area {} -> {}", bot.last_area, gs.current_area);
+        bot.last_area = gs.current_area;
+    }
+    // Death → restart (keeps exercising the engine, JS BOT_MAX_RETRY).
+    if gs.game_over || gs.game_won {
+        bot.deaths += 1;
+        println!(
+            "bot: {} at area {} — restarting (#{})",
+            if gs.game_won { "WIN" } else { "GAME OVER" },
+            gs.current_area,
+            bot.deaths
+        );
+        restart_game(&mut gs, &gd, &mut player);
+        return;
+    }
+    // Decisions every 2 s.
+    bot.decide_timer -= dt;
+    if bot.decide_timer <= 0.0 {
+        bot.decide_timer = 2.0;
+        let r = bot.next_rand();
+        bot.fwd = r % 4 != 0;
+        bot.back = (r >> 2) % 8 == 0;
+        bot.left = (r >> 5) % 3 == 0;
+        bot.right = (r >> 7) % 3 == 0;
+        bot.yaw_delta = (r >> 9) as f32 / 4294967295.0 * 180.0 - 90.0;
+    }
+    // Shot/use cadence — one-frame flags consumed by player_control.
+    bot.shoot_cd -= dt;
+    bot.shoot_now = bot.shoot_cd <= 0.0;
+    if bot.shoot_now {
+        bot.shoot_cd = 4.0;
+        bot.shots_fired += 1;
+    }
+    bot.use_cd -= dt;
+    bot.use_now = bot.use_cd <= 0.0;
+    if bot.use_now {
+        bot.use_cd = 7.0;
+        bot.uses_fired += 1;
+    }
+}
+
 /// Intro title-plate tick (JS vr-intro.js updateIntro): elapsed clock +
 /// 1 Hz blinking dismiss prompt ("loading..." before the 2.5 s gate).
 fn intro_update(
@@ -2218,6 +2359,7 @@ fn player_control(
     mouse_btn: Res<ButtonInput<MouseButton>>,
     mesh_entities: Query<(Entity, &Visibility), With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
+    bot: Res<BotState>,
 ) {
     // TEMP DIAG probe (top of player_control)
     #[cfg(debug_assertions)]
@@ -2417,13 +2559,23 @@ fn player_control(
     let stance_h = if gs.crawling { CRAWL_HEIGHT } else { 5.0 };
 
     // ── Look (needs the grab) ─────────────────────────────────────────
-    if grabbed {
+    if bot.active {
+        // Bot look: yaw rate applied directly (bypasses the grab gate —
+        // the bot never clicks to capture the cursor).
+        player.yaw -= bot.yaw_delta.to_radians() * time.delta_secs();
+        player.pitch *= 0.95; // keep the view near level
+    } else if grabbed {
         player.yaw -= motion.delta.x * SENS;
         player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
     }
 
-    // ── Shoot (left click while grabbed) ──────────────────────────────
-    if grabbed && mouse_btn.just_pressed(MouseButton::Left) {
+    // ── Shoot (left click while grabbed; bot: one-frame shoot_now flag) ──
+    let shoot_pressed = if bot.active {
+        bot.shoot_now
+    } else {
+        grabbed && mouse_btn.just_pressed(MouseButton::Left)
+    };
+    if shoot_pressed {
         let forward = Vec3::new(
             -player.yaw.sin() * player.pitch.cos(),
             player.pitch.sin(),
@@ -2469,7 +2621,9 @@ fn player_control(
     // run → message 8 ("no effect"). Levers, gate buttons and the
     // sensor-area triggers (e.g. area 62 obj 36 → VIS sensor 125) live
     // here.
-    if keys.just_pressed(KeyCode::KeyF) && !gs.game_over && !gs.game_won {
+    let use_pressed =
+        if bot.active { bot.use_now } else { keys.just_pressed(KeyCode::KeyF) };
+    if use_pressed && !gs.game_over && !gs.game_won {
         let forward = Vec3::new(
             -player.yaw.sin() * player.pitch.cos(),
             player.pitch.sin(),
@@ -2551,10 +2705,17 @@ fn player_control(
     let mut dir = Vec3::ZERO;
     let forward = Vec3::new(-player.yaw.sin(), 0.0, -player.yaw.cos());
     let right = Vec3::new(-player.yaw.cos(), 0.0, player.yaw.sin());
-    if keys.pressed(KeyCode::KeyW) { dir += forward; }
-    if keys.pressed(KeyCode::KeyS) { dir -= forward; }
-    if keys.pressed(KeyCode::KeyA) { dir -= right; }
-    if keys.pressed(KeyCode::KeyD) { dir += right; }
+    if bot.active {
+        if bot.fwd { dir += forward; }
+        if bot.back { dir -= forward; }
+        if bot.left { dir -= right; }
+        if bot.right { dir += right; }
+    } else {
+        if keys.pressed(KeyCode::KeyW) { dir += forward; }
+        if keys.pressed(KeyCode::KeyS) { dir -= forward; }
+        if keys.pressed(KeyCode::KeyA) { dir -= right; }
+        if keys.pressed(KeyCode::KeyD) { dir += right; }
+    }
 
     let mut moved = false;
     let mut collided_obj: Option<u8> = None;
@@ -5313,7 +5474,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -5325,6 +5486,7 @@ fn main() {
         app.add_observer(diag_save_bmp);
     }
 
+    app.insert_resource(BotState::from_args().unwrap_or_else(|| BotState::new(false, 0.0)));
     app.run();
 }
 
