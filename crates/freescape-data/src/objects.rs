@@ -52,8 +52,22 @@ pub struct FObject {
     pub offset1: [i8; 3],
     /// Group offset2 (signed, from next 3 bytes).
     pub offset2: [i8; 3],
+    /// Animation operations (type 15 only) — parser.js type-15 branch:
+    /// 0x80/0xFF = rewind, 0x01 = condition (len + FCL bytes),
+    /// anything else = move (opcode + 3 position bytes).
+    pub group_ops: Vec<GroupOp>,
     /// Trailing FCL condition bytes (raw; parsed by the FCL VM in milestone 2).
     pub fcl_bytes: Vec<u8>,
+}
+
+/// One animation step of a type-15 group (parser.js `operations` entry).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupOp {
+    pub opcode: u8,
+    /// Move target position (raw units; zero for rewind/condition ops).
+    pub position: [u8; 3],
+    /// FCL condition bytes for opcode 0x01 ops (empty otherwise).
+    pub condition: Vec<u8>,
 }
 
 impl FObject {
@@ -148,6 +162,7 @@ pub fn parse_area_objects(
             child_ids: Vec::new(),
             offset1: [0; 3],
             offset2: [0; 3],
+            group_ops: Vec::new(),
             fcl_bytes: Vec::new(),
         };
 
@@ -169,10 +184,52 @@ pub fn parse_area_objects(
                 ap += 3;
                 remaining -= 3;
             }
-            // Remaining bytes are animation opcodes; keep them raw for the
-            // animation VM (milestone 2) — stored as fcl_bytes for now.
-            obj.fcl_bytes = db[ap..ap + remaining].to_vec();
-            ap += remaining;
+            // Remaining bytes: animation operations (parser.js type-15
+            // branch). NOT FCL — every FCL consumer gates on type 0/15,
+            // and parsing these as FCL would hallucinate instructions.
+            while remaining > 0 {
+                let opcode = db[ap];
+                ap += 1;
+                remaining -= 1;
+                if opcode == 0x80 || opcode == 0xFF {
+                    obj.group_ops.push(GroupOp {
+                        opcode,
+                        position: [0, 0, 0],
+                        condition: Vec::new(),
+                    });
+                } else if opcode == 0x01 && remaining > 0 {
+                    let len = db[ap];
+                    ap += 1;
+                    remaining -= 1;
+                    let mut condition = Vec::new();
+                    for _ in 0..len {
+                        if remaining == 0 {
+                            break;
+                        }
+                        condition.push(db[ap]);
+                        ap += 1;
+                        remaining -= 1;
+                    }
+                    obj.group_ops.push(GroupOp {
+                        opcode,
+                        position: [0, 0, 0],
+                        condition,
+                    });
+                } else if remaining >= 3 {
+                    let position = [db[ap], db[ap + 1], db[ap + 2]];
+                    ap += 3;
+                    remaining -= 3;
+                    obj.group_ops.push(GroupOp {
+                        opcode,
+                        position,
+                        condition: Vec::new(),
+                    });
+                } else {
+                    // Incomplete trailing op: JS skips the rest.
+                    ap += remaining;
+                    remaining = 0;
+                }
+            }
             objects.push(obj);
             continue;
         }
@@ -318,7 +375,7 @@ mod tests {
             obj_type: t, flags: 0, id,
             pos_units: [0; 3], size_units: [0; 3],
             colors: vec![], ordinates: vec![], child_ids: vec![],
-            offset1: [0; 3], offset2: [0; 3], fcl_bytes: vec![],
+            offset1: [0; 3], offset2: [0; 3], group_ops: vec![], fcl_bytes: vec![],
         }
     }
 
@@ -343,5 +400,31 @@ mod tests {
         let ids: Vec<u8> = merged.iter().map(|o| o.id).collect();
         // 5, 200 (local), 201 (merged), 227 (forced). 200 not double-added.
         assert_eq!(ids, vec![5, 200, 201, 227]);
+    }
+
+    /// Cross-check against parser.js probe output: Group 212 (area 255
+    /// GLOBAL) has children [192,141,186] and 19 animation ops.
+    #[test]
+    fn group_ops_global_212() {
+        let dec = crate::rolling_xor_decrypt(
+            &std::fs::read("../../tests/data/CMEDF").expect("CMEDF"),
+            24,
+        );
+        let db = crate::dos_db::parse_dos_db(&dec).expect("db");
+        let area = db.areas.iter().find(|a| a.area_id == 255).expect("area 255");
+        let objects = parse_area_objects(
+            &dec, area.offset, area.object_count, area.scale,
+        ).expect("objects");
+        let g = objects.iter().find(|o| o.id == 212 && o.obj_type == 15)
+            .expect("group 212");
+        assert_eq!(g.child_ids, vec![192, 141, 186]);
+        assert_eq!(g.group_ops.len(), 19, "ops mismatch vs parser.js probe");
+        // Ops must be well-formed: rewind 0x80/0xFF, condition 0x01, or move.
+        for op in &g.group_ops {
+            assert!(op.opcode == 0x80 || op.opcode == 0xFF || op.opcode == 0x01
+                || (op.opcode != 0x01 && op.condition.is_empty()));
+        }
+        // fcl_bytes must stay EMPTY for type 15 — animation bytes are not FCL.
+        assert!(g.fcl_bytes.is_empty());
     }
 }

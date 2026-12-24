@@ -56,6 +56,7 @@ mod tests {
             child_ids: vec![],
             offset1: [0; 3],
             offset2: [0; 3],
+            group_ops: vec![],
             fcl_bytes: vec![],
         }
     }

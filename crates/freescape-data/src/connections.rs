@@ -110,6 +110,7 @@ mod tests {
             child_ids: Vec::new(),
             offset1: [0; 3],
             offset2: [0; 3],
+            group_ops: Vec::new(),
             fcl_bytes: fcl,
         }
     }

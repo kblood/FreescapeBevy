@@ -1939,6 +1939,35 @@ fn smoke() -> i32 {
     for p in &printed_msgs {
         println!("  [{}]: {}", p, resolve_message(&gd.strings, &gd.riddles, *p));
     }
+    // ── Group animation data census (parser.js type-15 branch parity) ──
+    let mut n_groups = 0usize;
+    let mut n_ops = 0usize;
+    let mut n_rewind = 0usize;
+    let mut n_cond = 0usize;
+    let mut n_move = 0usize;
+    for area in &gd.db.areas {
+        if let Ok(objs) = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale) {
+            for o in &objs {
+                if o.obj_type != 15 {
+                    continue;
+                }
+                n_groups += 1;
+                for op in &o.group_ops {
+                    n_ops += 1;
+                    if op.opcode == 0x80 || op.opcode == 0xFF {
+                        n_rewind += 1;
+                    } else if op.opcode == 0x01 {
+                        n_cond += 1;
+                    } else {
+                        n_move += 1;
+                    }
+                }
+            }
+        }
+    }
+    println!("smoke-groups: {} groups, {} ops ({} rewind, {} condition, {} move)",
+        n_groups, n_ops, n_rewind, n_cond, n_move);
+
     // ── Campaign reachability (complete-playthrough audit) ─────────────
     // BFS over the connection graph from the start area; report unreachable
     // areas and whether the win conditions are reachable: area 74 in the
