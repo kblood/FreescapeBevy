@@ -162,6 +162,8 @@ struct GameData {
     strings: Vec<String>,
     /// Global condition blocks (GBCT at 0x48).
     global_conditions: Vec<Vec<u8>>,
+    /// Castle Master riddles (CMLE @ 0xa80, 22 of them) — PRINT ids >= 129.
+    riddles: Vec<freescape_data::Riddle>,
 }
 
 /// Per-area cached parse results.
@@ -285,7 +287,8 @@ fn load_game_data() -> GameData {
     let lang_dec = rolling_xor_decrypt(&lang_raw, 24);
     let strings = freescape_data::read_lang_strings(&lang_dec, 0x11, 400);
     let global_conditions = parse_global_conditions(&dec);
-    GameData { dec, db, strings, global_conditions }
+    let riddles = freescape_data::parse_castle_riddles(&lang_dec);
+    GameData { dec, db, strings, global_conditions, riddles }
 }
 
 /// Load (or fetch cached) area data: objects, colliders, conditions, bounds.
@@ -898,9 +901,21 @@ fn portal_render(
 /// "NO EFFECT", 17 = "KEY COLLECTED", 18/19 = key-door messages).
 /// msgIdx >= 129 is a fullscreen riddle (riddle = msgIdx - 129); riddle
 /// text resolution is UI-side and deferred — report the riddle number.
-fn resolve_message(strings: &[String], msg: u8) -> String {
+/// Resolve a PRINT operand: msg < 129 is a CMLE string; msg >= 129 is a
+/// riddle (msg - 129), rendered as its lines joined with " / " (the real
+/// game shows riddles fullscreen — HUD layout is still pending).
+fn resolve_message(strings: &[String], riddles: &[freescape_data::Riddle], msg: u8) -> String {
     if msg >= 129 {
-        format!("RIDDLE {}", msg - 129)
+        let r = msg as usize - 129;
+        match riddles.get(r) {
+            Some(rd) if !rd.lines.is_empty() => rd
+                .lines
+                .iter()
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" / "),
+            _ => format!("RIDDLE {}", r),
+        }
     } else {
         strings
             .get(msg as usize)
@@ -939,7 +954,7 @@ fn run_stream(
         println!("    mutated obj ({}, {})", m.0, m.1);
     }
     for p in &fcl.printed {
-        println!("    PRINT [{}]: {}", p, resolve_message(&gd.strings, *p));
+        println!("    PRINT [{}]: {}", p, resolve_message(&gd.strings, &gd.riddles, *p));
     }
     !fcl.gotos.is_empty()
 }
@@ -1441,7 +1456,7 @@ fn smoke() -> i32 {
     printed_msgs.dedup();
     println!("smoke-msgs: {} distinct PRINT ids", printed_msgs.len());
     for p in &printed_msgs {
-        println!("  [{}]: {}", p, resolve_message(&gd.strings, *p));
+        println!("  [{}]: {}", p, resolve_message(&gd.strings, &gd.riddles, *p));
     }
     // smoke-portal: P1 single-doorway pipeline on the first areas that have
     // an outgoing connection. "ok" = destination geometry visible through

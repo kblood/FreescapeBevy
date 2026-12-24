@@ -14,6 +14,7 @@ pub mod fcl_vm;
 pub mod global_fcl;
 pub mod lang;
 pub mod objects;
+pub mod riddles;
 
 pub use dos_db::{rolling_xor_decrypt, parse_dos_db, map_ega_color, CastleDb, AreaHeader};
 pub use lang::{read_lang_strings, resolve_area_name};
@@ -27,3 +28,4 @@ pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState,
     VAR_SCORE, VAR_ENERGY, VAR_SHIELD};
 pub use connections::{ObjectConnection, parse_area_conditions, object_connections, parse_connection_blob};
 pub use apertures::{is_aperture, area_apertures};
+pub use riddles::{parse_castle_riddles, Riddle, RiddleLine, RIDDLE_OFFSET, RIDDLE_COUNT};

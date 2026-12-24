@@ -1,0 +1,821 @@
+{
+  "count": 22,
+  "riddles": [
+    {
+      "origin": {
+        "x": -79,
+        "y": 20
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 0,
+          "dy": 15,
+          "text": "A LOUSE CRAWLS FASTER"
+        },
+        {
+          "dx": 5,
+          "dy": 10,
+          "text": "A MOLE CRAWLS DEEPER"
+        },
+        {
+          "dx": 45,
+          "dy": 10,
+          "text": "BUT A WORM"
+        },
+        {
+          "dx": -27,
+          "dy": 10,
+          "text": "CRAWLS VERY WELL"
+        },
+        {
+          "dx": -23,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 101,
+        "y": 21
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 5,
+          "dy": 15,
+          "text": "FULL STRENGTH MAKETH"
+        },
+        {
+          "dx": 72,
+          "dy": 10,
+          "text": "BOLD"
+        },
+        {
+          "dx": -27,
+          "dy": 10,
+          "text": "BUT BOLDER"
+        },
+        {
+          "dx": 0,
+          "dy": 10,
+          "text": "MAKETH WAY"
+        },
+        {
+          "dx": -50,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -108,
+        "y": 21
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 41,
+          "dy": 15,
+          "text": "WHEN MY FACE"
+        },
+        {
+          "dx": 9,
+          "dy": 10,
+          "text": "IS DRAINED"
+        },
+        {
+          "dx": -9,
+          "dy": 10,
+          "text": "I STARE DOWN"
+        },
+        {
+          "dx": 0,
+          "dy": 10,
+          "text": "OPEN MOUTHED"
+        },
+        {
+          "dx": -41,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 58,
+        "y": 20
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 23,
+          "dy": 15,
+          "text": "THE PLACE OF THE"
+        },
+        {
+          "dx": 0,
+          "dy": 10,
+          "text": "WORD OF THE LORD"
+        },
+        {
+          "dx": 14,
+          "dy": 10,
+          "text": "MUST BE TRULY"
+        },
+        {
+          "dx": 13,
+          "dy": 10,
+          "text": "UNDERSTOOD"
+        },
+        {
+          "dx": -50,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -84,
+        "y": 11
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 41,
+          "dy": 15,
+          "text": "BE FOOTLOOSE"
+        },
+        {
+          "dx": -9,
+          "dy": 10,
+          "text": "AND FANCY FREE"
+        },
+        {
+          "dx": -18,
+          "dy": 10,
+          "text": "TO WEAVE THINE WAY"
+        },
+        {
+          "dx": 23,
+          "dy": 10,
+          "text": "WITHOUT GLOSS"
+        },
+        {
+          "dx": -37,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 50,
+        "y": 12
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 27,
+          "dy": 15,
+          "text": "THE POINTED EYE"
+        },
+        {
+          "dx": 27,
+          "dy": 10,
+          "text": "OF HEAVEN"
+        },
+        {
+          "dx": 4,
+          "dy": 10,
+          "text": "SEES ALL"
+        },
+        {
+          "dx": -31,
+          "dy": 10,
+          "text": "ONCE OVERLOOKED"
+        },
+        {
+          "dx": -27,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -95,
+        "y": 12
+      },
+      "lines": [
+        {
+          "dx": 35,
+          "dy": 33,
+          "text": "WOULD A SORE THROAT"
+        },
+        {
+          "dx": 36,
+          "dy": 10,
+          "text": "FROM GREECE"
+        },
+        {
+          "dx": -18,
+          "dy": 10,
+          "text": "FREE AN EMPEROR"
+        },
+        {
+          "dx": 4,
+          "dy": 10,
+          "text": "FROM ROME WHEN"
+        },
+        {
+          "dx": 14,
+          "dy": 10,
+          "text": "ONE IS BORN"
+        },
+        {
+          "dx": -5,
+          "dy": 10,
+          "text": "EVERY MINUTE"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 18,
+        "y": 13
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": -4,
+          "dy": 20,
+          "text": "WHEN YOU FEEL NOT SICK"
+        },
+        {
+          "dx": 68,
+          "dy": 10,
+          "text": "LOOK TO"
+        },
+        {
+          "dx": -27,
+          "dy": 10,
+          "text": "LIQUID ASSETS"
+        },
+        {
+          "dx": -37,
+          "dy": 20,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -116,
+        "y": 13
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": -4,
+          "dy": 20,
+          "text": "A NEEDLE IN A SNEEZING"
+        },
+        {
+          "dx": 76,
+          "dy": 10,
+          "text": "STACK"
+        },
+        {
+          "dx": -72,
+          "dy": 10,
+          "text": "IS SILVER WITHIN GOLD"
+        },
+        {
+          "dx": 0,
+          "dy": 20,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 8,
+        "y": 14
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 23,
+          "dy": 15,
+          "text": "TO STAND ON HIGH"
+        },
+        {
+          "dx": 36,
+          "dy": 10,
+          "text": "CEREMONY"
+        },
+        {
+          "dx": -54,
+          "dy": 10,
+          "text": "FIRST LEAP OFF HINGE"
+        },
+        {
+          "dx": 41,
+          "dy": 10,
+          "text": "AND BRACKET"
+        },
+        {
+          "dx": -46,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 122,
+        "y": 14
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 27,
+          "text": "*********************"
+        },
+        {
+          "dx": 14,
+          "dy": 13,
+          "text": "INSIDE THE BLEMISH"
+        },
+        {
+          "dx": 32,
+          "dy": 10,
+          "text": "OF THE TOES"
+        },
+        {
+          "dx": -23,
+          "dy": 10,
+          "text": "WITHIN THE HEART"
+        },
+        {
+          "dx": 9,
+          "dy": 10,
+          "text": "BELOW THE NECK"
+        },
+        {
+          "dx": 5,
+          "dy": 10,
+          "text": "ABOVE THE GUT"
+        },
+        {
+          "dx": -37,
+          "dy": 13,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -27,
+        "y": 14
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 27,
+          "dy": 15,
+          "text": "ENSHRINED ABOVE"
+        },
+        {
+          "dx": 9,
+          "dy": 10,
+          "text": "THAT WHICH IS"
+        },
+        {
+          "dx": 22,
+          "dy": 10,
+          "text": "THE GOAL"
+        },
+        {
+          "dx": -9,
+          "dy": 10,
+          "text": "OF ALCHEMY"
+        },
+        {
+          "dx": -49,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 78,
+        "y": 15
+      },
+      "lines": [
+        {
+          "dx": 44,
+          "dy": 28,
+          "text": "THE FINAL GUARDIAN"
+        },
+        {
+          "dx": 27,
+          "dy": 10,
+          "text": "WAITS WITHIN"
+        },
+        {
+          "dx": -41,
+          "dy": 10,
+          "text": "MAGISTER IS HIS NAME,"
+        },
+        {
+          "dx": 14,
+          "dy": 10,
+          "text": "BUT THOU SHALL NOT"
+        },
+        {
+          "dx": 18,
+          "dy": 10,
+          "text": "PROCEED TO WIN"
+        },
+        {
+          "dx": 0,
+          "dy": 10,
+          "text": "WHILST SPIRITS"
+        },
+        {
+          "dx": 23,
+          "dy": 10,
+          "text": "DO REMAIN"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -67,
+        "y": 15
+      },
+      "lines": [
+        {
+          "dx": 31,
+          "dy": 33,
+          "text": "REMEMBER HOW GOLIATH"
+        },
+        {
+          "dx": 23,
+          "dy": 10,
+          "text": "WAS STRUCK DOWN"
+        },
+        {
+          "dx": 27,
+          "dy": 10,
+          "text": "BY A BOY."
+        },
+        {
+          "dx": -59,
+          "dy": 10,
+          "text": "MAGISTER MAY NOW DIETH"
+        },
+        {
+          "dx": 23,
+          "dy": 10,
+          "text": "IF THOU SHALT USE"
+        },
+        {
+          "dx": 36,
+          "dy": 10,
+          "text": "THIS PLOY"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 55,
+        "y": 16
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 23,
+          "dy": 15,
+          "text": "WITH ALL SPIRITS"
+        },
+        {
+          "dx": 27,
+          "dy": 10,
+          "text": "UNEMPLOYED"
+        },
+        {
+          "dx": -23,
+          "dy": 10,
+          "text": "MAGISTER MAY BE"
+        },
+        {
+          "dx": 5,
+          "dy": 10,
+          "text": "THEN DESTROYED"
+        },
+        {
+          "dx": -32,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -58,
+        "y": 16
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 18,
+          "dy": 15,
+          "text": "WHAT AILS OR ALES"
+        },
+        {
+          "dx": -6,
+          "dy": 10,
+          "text": "ONE THING IS CLEAR,"
+        },
+        {
+          "dx": 15,
+          "dy": 10,
+          "text": "SPIRITS ARE NOT"
+        },
+        {
+          "dx": 0,
+          "dy": 10,
+          "text": "SERVED IN HERE!"
+        },
+        {
+          "dx": -27,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 55,
+        "y": 17
+      },
+      "lines": [
+        {
+          "dx": 40,
+          "dy": 28,
+          "text": "I BID THEE WELCOME"
+        },
+        {
+          "dx": 45,
+          "dy": 10,
+          "text": "STRANGER"
+        },
+        {
+          "dx": -45,
+          "dy": 10,
+          "text": "TO CASTLE MASTER'S"
+        },
+        {
+          "dx": 54,
+          "dy": 10,
+          "text": "REALM:"
+        },
+        {
+          "dx": -59,
+          "dy": 10,
+          "text": "THINE OWN TWIN SELF"
+        },
+        {
+          "dx": 45,
+          "dy": 10,
+          "text": "IN DANGER"
+        },
+        {
+          "dx": -50,
+          "dy": 10,
+          "text": "TO FALL OR OVERWHELM"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -66,
+        "y": 17
+      },
+      "lines": [
+        {
+          "dx": 26,
+          "dy": 29,
+          "text": "*********************"
+        },
+        {
+          "dx": 14,
+          "dy": 15,
+          "text": "A WELL PLACED ROCK"
+        },
+        {
+          "dx": 13,
+          "dy": 10,
+          "text": "IS ALL YOU NEED"
+        },
+        {
+          "dx": -31,
+          "dy": 10,
+          "text": "TO MAKE THE DRAWBRIDGE"
+        },
+        {
+          "dx": 31,
+          "dy": 10,
+          "text": "FALL WITH SPEED"
+        },
+        {
+          "dx": -27,
+          "dy": 15,
+          "text": "*********************"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 51,
+        "y": 18
+      },
+      "lines": [
+        {
+          "dx": 31,
+          "dy": 33,
+          "text": "MAGISTER IS DEFEATED"
+        },
+        {
+          "dx": -13,
+          "dy": 10,
+          "text": "ALL DANGER IS NOW PAST."
+        },
+        {
+          "dx": 17,
+          "dy": 10,
+          "text": "HAIL MASTER OF THIS"
+        },
+        {
+          "dx": 54,
+          "dy": 10,
+          "text": "CASTLE,"
+        },
+        {
+          "dx": -50,
+          "dy": 10,
+          "text": "THINE TWIN IS FREE"
+        },
+        {
+          "dx": 50,
+          "dy": 10,
+          "text": "AT LAST"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -83,
+        "y": 18
+      },
+      "lines": [
+        {
+          "dx": 31,
+          "dy": 5,
+          "text": "CONFIGURATION MENU"
+        },
+        {
+          "dx": 5,
+          "dy": 14,
+          "text": "1: KEYBOARD ONLY"
+        },
+        {
+          "dx": 0,
+          "dy": 11,
+          "text": "2: IBM JOYSTICK"
+        },
+        {
+          "dx": 0,
+          "dy": 11,
+          "text": "3: AMSTRAD JOYSTICK"
+        },
+        {
+          "dx": 0,
+          "dy": 11,
+          "text": "4: SERIAL MOUSE"
+        },
+        {
+          "dx": 0,
+          "dy": 11,
+          "text": "5: AMSTRAD MOUSE"
+        },
+        {
+          "dx": -32,
+          "dy": 16,
+          "text": "SPACEBAR:  BEGIN MISSION"
+        },
+        {
+          "dx": 0,
+          "dy": 25,
+          "text": "COPYRIGHT 1990 INCENTIVE"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": 50,
+        "y": 19
+      },
+      "lines": [
+        {
+          "dx": 4,
+          "dy": 79,
+          "text": "  CENTRE JOYSTICK AND   "
+        },
+        {
+          "dx": 45,
+          "dy": 10,
+          "text": "PRESS SPACEBAR"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "x": -79,
+        "y": 19
+      },
+      "lines": [
+        {
+          "dx": 60,
+          "dy": 18,
+          "text": "SELECT YOUR CHARACTER "
+        },
+        {
+          "dx": 87,
+          "dy": 66,
+          "text": "1. PRINCE "
+        },
+        {
+          "dx": 0,
+          "dy": 11,
+          "text": "2. PRINCESS "
+        }
+      ]
+    }
+  ]
+}
