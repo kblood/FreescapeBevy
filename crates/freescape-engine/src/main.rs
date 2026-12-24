@@ -2454,6 +2454,127 @@ fn player_control(
 /// hits render AABBs of LOCAL types 1..=14 only — entrances (0), groups
 /// (15) and global-area objects are NOT hittable, so any ACTIVATED object
 /// outside that set is a parity hole worth listing.
+/// STARTANIM (op37) target coverage — INFORMATIONAL audit (exit 0): every
+/// anim target is checked against its area's type-15 groups (id match or
+/// child_ids membership, the engine's ScummVM-style resolution). Known dead
+/// references (target 4 in a76/o7 and a78/o4 — absent from the area AND the
+/// 255 pool) are data noise in the ORIGINAL: ScummVM and the JS port both
+/// silently skip unresolvable targets, and so do we. The audit surfaces them
+/// instead of failing, so future real gaps stay visible.
+fn smoke_anims() -> i32 {
+    let gd = load_game_data();
+    let mut total = 0usize;
+    let mut bad: Vec<String> = Vec::new();
+
+    // Per-area group sets.
+    let mut area_groups: Vec<(u8, Vec<u8>, Vec<u8>)> = Vec::new(); // (id, group ids, child union)
+    let mut all_groups: Vec<u8> = Vec::new();
+    let mut all_children: Vec<u8> = Vec::new();
+    let mut parsed: Vec<(u8, Vec<freescape_data::FObject>)> = Vec::new();
+
+    for area in &gd.db.areas {
+        if let Ok(objs) =
+            parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+        {
+            let gids: Vec<u8> = objs
+                .iter()
+                .filter(|o| o.obj_type == 15)
+                .map(|o| o.id)
+                .collect();
+            let mut children: Vec<u8> = Vec::new();
+            for o in objs.iter().filter(|o| o.obj_type == 15) {
+                children.extend(o.child_ids.iter().copied());
+            }
+            all_groups.extend(gids.iter().copied());
+            all_children.extend(children.iter().copied());
+            area_groups.push((area.area_id, gids, children));
+            parsed.push((area.area_id, objs));
+        }
+    }
+
+    let resolves = |aid: u8, target: u8| -> bool {
+        area_groups
+            .iter()
+            .find(|(id, ..)| *id == aid)
+            .map(|(_, gids, kids)| gids.contains(&target) || kids.contains(&target))
+            .unwrap_or(false)
+    };
+
+    // Global-room pool (area 255) type-15 sets, for context on misses.
+    let mut pool_gids: Vec<u8> = Vec::new();
+    let mut pool_children: Vec<u8> = Vec::new();
+    if let Some(ga) = gd.db.areas.iter().find(|a| a.area_id == 255) {
+        if let Ok(pool) =
+            parse_area_objects(&gd.dec, ga.offset, ga.object_count, ga.scale)
+        {
+            for o in pool.iter().filter(|o| o.obj_type == 15) {
+                pool_gids.push(o.id);
+                pool_children.extend(o.child_ids.iter().copied());
+            }
+        }
+    }
+
+    let mut scan = |bytes: &Vec<u8>, ok: bool, aid: u8, where_: &str| {
+        for i in parse_fcl(bytes) {
+            if i.opcode != 37 {
+                continue;
+            }
+            total += 1;
+            let t = i.source as u8;
+            let fine = if ok {
+                resolves(aid, t)
+            } else {
+                // global block: must resolve in at least one area
+                all_groups.contains(&t) || all_children.contains(&t)
+            };
+            if !fine {
+                let n_groups = area_groups
+                    .iter()
+                    .find(|(id, ..)| *id == aid)
+                    .map(|(_, g, _)| g.len())
+                    .unwrap_or(0);
+                bad.push(format!(
+                    "target {} @ {} (area has {} groups; in 255-pool: {})",
+                    t,
+                    where_,
+                    n_groups,
+                    if pool_gids.contains(&t) || pool_children.contains(&t) { "yes" } else { "no" }
+                ));
+            }
+        }
+    };
+
+    for (aid, objs) in parsed.iter() {
+        for o in objs.iter() {
+            scan(&o.fcl_bytes, true, *aid, &format!("a{}/o{}", aid, o.id));
+        }
+    }
+    for area in &gd.db.areas {
+        for blk in parse_area_conditions(&gd.dec, area.offset, area.c_ptr) {
+            scan(&blk, true, area.area_id, &format!("area {}", area.area_id));
+        }
+    }
+    for (gi, blk) in gd.global_conditions.iter().enumerate() {
+        scan(blk, false, 0, &format!("global {}", gi));
+    }
+
+    println!(
+        "anims: {} STARTANIM targets, {} groups, {} child slots",
+        total,
+        all_groups.len(),
+        all_children.len()
+    );
+    if bad.is_empty() {
+        println!("anim coverage: all targets resolve");
+    } else {
+        println!("unresolvable targets ({}) — silent no-ops, parity with both references:", bad.len());
+        for b in bad.iter().take(20) {
+            println!("  {}", b);
+        }
+    }
+    0
+}
+
 /// Real-data execution smoke: run EVERY FCL program in the game against real
 /// area state under each trigger, catching panics per program. The vars-wrap
 /// bug (indices past the fixed table) showed synthetic fuzzing misses real
@@ -4439,6 +4560,9 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--smoke-exec-all") {
         std::process::exit(smoke_exec_all());
+    }
+    if std::env::args().any(|a| a == "--smoke-anims") {
+        std::process::exit(smoke_anims());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
