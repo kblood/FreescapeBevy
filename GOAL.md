@@ -137,6 +137,16 @@
 
 ## Session log (newest first)
 
+### HUD-koer (JS state.js:302-335 parity) + intro landet (2026-12-24)
+- **HUD-koer**: `set_hud` koer nu beskeder (max 4, FIFO, dedup på identisk
+  tekst) naar den nuvaerende besked er live; `hud_message_update` avancerer
+  koen naar naeste besked naar timeren udloeber (JS `advanceHudQueue`
+  state.js:322-335). Test `hud_queue_matches_js_reference`.
+- **Intro/titelplade** (`3252cfa`): se foregaaende entry.
+- 21/21 tests, smoke EXIT=0, 14 s boot-run uden panics.
+- Parallel session (`b022f6a`) har committet bevy_ui/bevy_ui_render features
+  i Cargo.toml (Camera2d-wash fix WIP) — compiles coherent med vores changes.
+
 ### Startmenu/intro landed — venter paa parallel session's konvergens (2026-12-24)
 - **Intro/titelplade (JS `vr-intro.js`-parity)** i `main.rs`: motorboer i
   titelpladen ("CASTLE  MASTER" + "Freescape Engine / Bevy Port" +
