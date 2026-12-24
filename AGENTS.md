@@ -126,7 +126,17 @@ tmpfiles.org file transfer for deploys (60-min expiry): upload from the build
 machine (`curl -F"file=@main.rs" https://tmpfiles.org/api/v1/upload`), extract
 the direct download URL from the returned page
 (`grep -oE 'https://tmpfiles.org/dl/[0-9.a-f]+/[^"]*'`), then have the N09
-delegate `curl -fL` it. Dead ends (verified 2026-12-24): the Windows firewall
+delegate `curl -fL` it. The API response's `"url"` field is the page, NOT the
+download — the timestamped `/dl/` link above must be grepped from that page;
+bare `/dl/<id>/<name>` serves an HTML file page (~2.8 KB), not bytes. Verified
+fallbacks (2026-12-24) serving bytes directly: litterbox.catbox.moe (24 h
+expiry) and catbox.moe (permanent): `curl -F"reqtype=fileupload"
+[-F"time=24h"] -F"fileToUpload=@<f>" https://litterbox.catbox.moe/resources/internals/api.php`
+(or `https://catbox.moe/user/api.php`). 0x0.st rejects plain curl (empty
+reply); file.io needs `-L` and its link is single-use, so a sender-side check
+consumes it. ALWAYS verify the download sender-side (sha256) before handing a
+URL to a delegate — a plausible link that returns HTML burns a delegate round.
+Dead ends (verified 2026-12-24): the Windows firewall
 blocks inbound LAN ports (8772 HTTP server unreachable from N09 without
 admin), N09's SMB share is unreachable from Windows (error 1702), no SSH on
 either side, and T3 thread attachments cannot cross into linked environments.
