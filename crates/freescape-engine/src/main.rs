@@ -1253,6 +1253,7 @@ fn smoke() -> i32 {
     let mut conn_unshootable = 0usize;
     let mut walkthrough_covered = 0usize;
     let mut printed_msgs: Vec<u8> = Vec::new();
+    let mut sound_reqs = 0usize;
 
     // Type-0 entrance ids per area (GOTO arrival resolvability check).
     let mut entrance_ids: HashMap<u8, HashSet<u8>> = HashMap::new();
@@ -1426,6 +1427,7 @@ fn smoke() -> i32 {
                         if fx.executed {
                             obj_fcl_executed += 1;
                             printed_msgs.extend(fcl.printed.iter().copied());
+                            sound_reqs += fx.sounds.len();
                         }
                         obj_fcl_gotos += fcl.gotos.len();
                         fcl.gotos.clear();
@@ -1447,8 +1449,8 @@ fn smoke() -> i32 {
         gd.db.areas.len(), total_objs, total_tris, total_colliders, failed);
     println!("smoke-vm: {} block runs, {} executed, {} mutations, {} gotos",
         vm_runs, vm_executed, vm_mutations, vm_gotos);
-    println!("smoke-objfcl: {} runs, {} executed, {} gotos",
-        obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
+    println!("smoke-objfcl: {} runs, {} executed, {} gotos, {} sound requests",
+        obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos, sound_reqs);
     println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs, {} shootable, {} NOT shootable, {} walk-through covered",
         conn_edges, bad_conns, conn_resolvable, conn_dead_refs, conn_shootable, conn_unshootable, walkthrough_covered);
     // Distinct PRINT ids seen across all VM runs, resolved against CMLE.

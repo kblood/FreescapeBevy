@@ -93,6 +93,11 @@ pub struct FclEffects {
     pub executed: bool,
     /// Objects whose visibility/destroyed state changed: (area, id).
     pub mutated: Vec<(u8, u8)>,
+    /// Sound requests: (sound id, sync). Opcode 15 SOUND (async), 28
+    /// SYNCSND. The engine maps ids to synthesised effects — the original
+    /// samples live in a separate data file we don't have (the JS port
+    /// synthesises too, vr-sound.js SOUND_TABLE).
+    pub sounds: Vec<(u8, bool)>,
 }
 
 /// Signed int8 comparison helper (ScummVM casts both sides to int8).
@@ -363,7 +368,12 @@ fn execute_effect(
             // the engine (msgIdx - 129).
             state.printed.push(instr.source as u8);
         }
-        // 15/28 SOUND/SYNCSND, 25 SPFX, 26 REDRAW, 27 DELAY, 35 SCREEN,
+        15 | 28 => {
+            // SOUND / SYNCSND: record the request for the engine (id =
+            // source, sync = opcode 28). No state mutation here.
+            fx.sounds.push((instr.source as u8, instr.opcode == 28));
+        }
+        // 25 SPFX, 26 REDRAW, 27 DELAY, 35 SCREEN,
         // 36 SETFLAGS, 37 STARTANIM, 41 LOOP, 42 AGAIN, 48 EXECUTE:
         // engine-side or animation-system concerns; recorded as executed
         // but no state mutation here (milestone 2b scope: state + GOTO).
