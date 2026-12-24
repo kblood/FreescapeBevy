@@ -105,4 +105,56 @@ mod tests {
         import_ghost_groups(&mut objects, &pool);
         assert_eq!(objects.len(), n);
     }
+
+    /// Every sensor→spirit pair has a head whose SHOT program is the death
+    /// script (vr-game.js:1150 "Spirits die through their ghost-head SHOT
+    /// programs"): DESTROY the sensor (stops the shield drain), ADDVAR v28
+    /// (spirits-destroyed counter feeds the spirits meter), +15000 score
+    /// (var 61), INVIS every part of the ghost, SYNCSND. Verified against
+    /// real CM data 2026-12-24.
+    #[test]
+    fn spirit_death_programs_golden() {
+        use crate::fcl::Condition;
+        let dec = rolling_xor_decrypt(&std::fs::read("../../tests/data/CMEDF").expect("CMEDF"), 24);
+        let db = crate::dos_db::parse_dos_db(&dec).expect("db");
+        let g255 = db.areas.iter().find(|a| a.area_id == 255).expect("area 255");
+        let pool =
+            parse_area_objects(&dec, g255.offset, g255.object_count, g255.scale)
+                .expect("pool");
+        // (sensor id, head id, ghost part ids to hide)
+        let pairs: [(u8, u8, &[u8]); 3] = [
+            (125, 192, &[192, 193, 194, 141, 186]),
+            (126, 190, &[188, 189, 190]),
+            (127, 170, &[170, 183, 184]),
+        ];
+        for (sid, head, parts) in pairs {
+            let h = pool.iter().find(|o| o.id == head).unwrap_or_else(|| panic!("head {head}"));
+            let fcl = crate::fcl::parse_fcl(&h.fcl_bytes);
+            let shot: Vec<_> = fcl
+                .iter()
+                .filter(|i| i.condition == Condition::Shot)
+                .collect();
+            assert!(!shot.is_empty(), "head {head} has no SHOT program");
+            // First SHOT instruction: DESTROY the sensor.
+            assert_eq!(shot[0].opcode, 16, "head {head}: first SHOT op must be DESTROY");
+            assert_eq!(shot[0].source as u8, sid, "head {head}: DESTROY target");
+            // ADDVAR v28 (spirits destroyed).
+            assert!(
+                shot.iter().any(|i| i.opcode == 9 && i.source == 28),
+                "head {head}: missing ADDVAR v28"
+            );
+            // Score +15000 into var 61.
+            assert!(
+                shot.iter().any(|i| i.opcode == 1 && i.source == 61 && i.destination == 15000),
+                "head {head}: missing +15000 score"
+            );
+            // Every ghost part gets INVIS'd.
+            for &part in parts {
+                assert!(
+                    shot.iter().any(|i| i.opcode == 5 && i.source == part as u16),
+                    "head {head}: part {part} never hidden"
+                );
+            }
+        }
+    }
 }
