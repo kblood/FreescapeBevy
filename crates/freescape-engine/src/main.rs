@@ -2454,6 +2454,74 @@ fn player_control(
 /// hits render AABBs of LOCAL types 1..=14 only — entrances (0), groups
 /// (15) and global-area objects are NOT hittable, so any ACTIVATED object
 /// outside that set is a parity hole worth listing.
+/// Message-text coverage audit ("beskedtekster"): every PRINT (op34) operand
+/// in the data must resolve — msg < 129 indexes the CMLE string table,
+/// msg >= 129 indexes the riddle bank (msg - 129, max 126 with a u8 operand).
+/// Hard-fails on unresolvable ids.
+fn smoke_messages() -> i32 {
+    let gd = load_game_data();
+    let mut hist: Vec<u32> = vec![0; 256];
+    let mut bad: Vec<String> = Vec::new();
+
+    let mut scan = |bytes: &Vec<u8>, where_: &str| {
+        for i in parse_fcl(bytes) {
+            if i.opcode != 34 {
+                continue;
+            }
+            let msg = i.source as u8;
+            hist[msg as usize] += 1;
+            let ok = if msg < 129 {
+                gd.strings.get(msg as usize).is_some()
+            } else {
+                gd.riddles.get(msg as usize - 129).map(|r| !r.lines.is_empty()).unwrap_or(false)
+            };
+            if !ok {
+                bad.push(format!("msg {} @ {}", msg, where_));
+            }
+        }
+    };
+
+    for area in &gd.db.areas {
+        if let Ok(objs) =
+            parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+        {
+            for o in objs.iter() {
+                scan(&o.fcl_bytes, &format!("a{}/o{}", area.area_id, o.id));
+            }
+        }
+        for blk in parse_area_conditions(&gd.dec, area.offset, area.c_ptr) {
+            scan(&blk, &format!("area {}", area.area_id));
+        }
+    }
+    for (gi, blk) in gd.global_conditions.iter().enumerate() {
+        scan(blk, &format!("global {}", gi));
+    }
+
+    let used: Vec<String> = hist
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| **n > 0)
+        .map(|(id, n)| format!("{}x{}", id, n))
+        .collect();
+    println!(
+        "messages: {} distinct PRINT ids used (strings {}, riddles {})",
+        hist.iter().filter(|n| **n > 0).count(),
+        gd.strings.len(),
+        gd.riddles.len()
+    );
+    println!("  ids: {}", used.join(" "));
+    if bad.is_empty() {
+        println!("message coverage: OK");
+        0
+    } else {
+        println!("UNRESOLVABLE ({}):", bad.len());
+        for b in bad.iter().take(20) {
+            println!("  {}", b);
+        }
+        1
+    }
+}
+
 /// FCL opcode coverage audit: every opcode byte present in the game data
 /// (object programs, area condition blocks, global blocks) must be either
 /// handled by the VM dispatch (fcl_vm.rs) or an explicitly documented
@@ -4269,6 +4337,9 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--smoke-fcl-coverage") {
         std::process::exit(smoke_fcl_coverage());
+    }
+    if std::env::args().any(|a| a == "--smoke-messages") {
+        std::process::exit(smoke_messages());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
