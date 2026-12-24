@@ -76,18 +76,34 @@
    bmp_stats.py` (colour histogram, near-black ratio, brightness profile).
    The model CANNOT see images, so verification is programmatic, not visual.
    Works on geometry-rich areas (1/23/30: varied EGA colours, yaw-responsive);
-   thin/sparse areas (16/26/101: 26–40 tris, skyColor=0 black sky) render
-   near-black from the bbox-centre camera at pitch=0 — camera placement is
-   the next improvement.
+   thin/sparse areas (16/26/101) rendered near-black — root cause was NOT the
+   camera but findings #11/#12 below; `--auto` (8 yaw x 5 pitch sweep) now
+   picks the most informative viewpoint.
+11. **Key colour (raw face index 0) must be SKIPPED, never drawn.** Field
+   notes §4: index 0 is the transparency key (JS port suppresses it via
+   `cmKeySuppressed`). `geom::build_area` used to draw it as black, turning
+   mostly-key backdrop walls (global gid 156 colours `[0,0,0,0,0,4]`) into
+   black occluders that hid the whole scene. This — not the camera — was the
+   root cause of "black areas". After the skip: area 1 74%→99.7% geometry,
+   areas 16/26/101 ~0→49–65%. Smoke triangles 15136→11204 (key faces dropped).
+12. **Global-room (area 255) geometry must be merged per area.** Each area
+   references shared objects via a type-0 id-255 GlobalStructure blob (pos +
+   size + remaining bytes, zeros dropped) — `global_structure_ids`. Area 255
+   has scale=1, 112 objects, so building a merged object with the TARGET
+   area's scale matches the JS `origin * (1/max(1,area.scale))` rescale.
+   Forced ids [227,228,229,242,139] are entrances (not in the object pool).
+   Keep `objects`/bounds/colliders LOCAL (a huge global floor cube, gid 129
+   ~4000 units, would dominate area_start); only geometry uses the merged
+   `render_objects`. 99/104 areas have globalStructureIds.
 
 ### Next steps
 1. **Portals P1–P4**: P0 aperture detection DONE; next single-portal PoC
    (offscreen destination render + aperture quad), then pose math
    (`destTravelYawDeg`), siblings, nesting. Decide texture-based vs stencil
    (open question to user). Read B147–B178 field notes first.
-2. **Verification camera**: the bbox-centre default misses thin/sparse areas
-   (horizontal plates edge-on at pitch=0). Add a multi-viewpoint sweep or
-   geometry-centroid camera so `--render-view` covers all 104 areas.
+2. ~~Verification camera~~ DONE via `--render-view --auto` (8 yaw x 5 pitch
+   sweep, keeps most informative). Remaining: global walls are render-only —
+   wiring them into gameplay colliders (solid) is a later, verified step.
 3. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
    handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
 4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
@@ -104,6 +120,16 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Sort-rendering roget til bunds: to rod-sager, ikke
+  camera. (1) Key-colour (raw index 0)-flader blev tegnet som sort i
+  stedet for skippet (field notes §4: index 0 = key, aldrig tegnet) —
+  mostly-key global-vægge (gid 156) blev sorte occludere.
+  `geom::build_area` skipper nu raw-0: areal 1 74%→99.7% geometri,
+  16/26/101 ~0→49–65%. (2) Global-room (areal 255, scale=1, 112 obj)-
+  geometri merger ikke pr. areal — `global_structure_ids` +
+  `merge_global_objects` tilføjet; bounds/colliders forbliver lokale (enqueue
+  global floor-cube ville dominere area_start). `--render-view --auto`
+  (40 viewpunkter) + game-path `render_objects`-merge. 48 tests, smoke 0.
 - **2026-12-24** — Portal P0 + selv-visuel kontrol: (a) `apertures.rs`
    genkender dør-åbninger (geometrisk objekt hvor alle flader er farve
    0/1) + golden-test (0 mismatches, 530 åbninger). Probe mod rigtig CMEDF:
