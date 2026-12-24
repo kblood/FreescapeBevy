@@ -350,6 +350,13 @@ struct GameState {
     group_anims: HashMap<(u8, u8), GroupAnim>,
     /// 5 Hz group-step accumulator (ScummVM: 50 Hz _ticks / 10 = 5 steps/s).
     anim_acc: f32,
+    /// True while a live type-2 sensor haunts the current area (under-fire).
+    under_fire: bool,
+    /// 2.0 s sensor damage clock (ScummVM 50 Hz _ticks % 100; keeps running
+    /// between hauntings — JS vr-ghosts.js sensorTickAccum).
+    sensor_acc: f32,
+    /// Area-101 mouse creature (group 28) armed for the current visit.
+    creature_armed: bool,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -455,8 +462,20 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
         let area = gd.db.areas.iter().find(|a| a.area_id == area_id)?;
         let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
             .unwrap_or_else(|| format!("area {}", area.area_id));
-        let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+        let mut objects = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
             .expect("area objects parse failed");
+        // Ghost import (JS addGhosts / castle.cpp): sensors 125/126/127 pull
+        // ghost groups + missing children from area 255 into this area, so
+        // they take part in colliders/shot-targets/rendering like anything else.
+        if area_id != 255 && freescape_data::has_mapped_sensor(&objects) {
+            if let Some(g) = gd.db.areas.iter().find(|a| a.area_id == 255) {
+                if let Ok(pool) =
+                    parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale)
+                {
+                    freescape_data::import_ghost_groups(&mut objects, &pool);
+                }
+            }
+        }
         let colliders: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
             .filter_map(|o| collider_aabb(o, area.scale).map(|ab| (o.id, ab.0, ab.1)))
             .collect();
@@ -705,6 +724,9 @@ fn setup(
         hud_timer: 0.0,
         group_anims: HashMap::new(),
         anim_acc: 0.0,
+        under_fire: false,
+        sensor_acc: 0.0,
+        creature_armed: false,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1325,6 +1347,9 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         hud_timer: 0.0,
         group_anims: HashMap::new(),
         anim_acc: 0.0,
+        under_fire: false,
+        sensor_acc: 0.0,
+        creature_armed: false,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1627,6 +1652,99 @@ fn tick_group_anims(
     if changed {
         gs.needs_rebuild = true;
     }
+}
+
+/// Castle Master sensor/ghost rules (JS vr-ghosts.js tickSensors;
+/// castle.cpp:1288-1308): while any LIVE type-2 sensor is in the area, its
+/// ghost groups activate and the shield drains 1 per 2.0 s of wall clock
+/// (ScummVM 50 Hz _ticks % 100). The damage clock keeps running between
+/// hauntings. Pure core (no Bevy) so unit tests can drive it.
+fn sensor_tick(gs: &mut GameState, dt: f32) {
+    let area_id = gs.current_area;
+    // Live sensors: type 2, not invisible/destroyed (ghostInArea).
+    let mut haunted = false;
+    if let Some(ad) = gs.areas.get(&area_id) {
+        for o in ad.objects.iter().filter(|o| o.obj_type == 2) {
+            let st = gs
+                .obj_states
+                .get(&(area_id, o.id))
+                .copied()
+                .unwrap_or_else(|| {
+                    ad.default_states.get(&o.id).copied().unwrap_or_default()
+                });
+            if !st.invisible && !st.destroyed {
+                haunted = true;
+                break;
+            }
+        }
+    }
+    gs.under_fire = haunted;
+    if !haunted {
+        return;
+    }
+    // Activate the mapped ghost groups while the sensor lives (JS tickSensors).
+    if let Some(ad) = gs.areas.get(&area_id) {
+        for o in ad.objects.iter().filter(|o| o.obj_type == 2) {
+            for &(sid, gids) in freescape_data::SENSOR_GHOST_MAP {
+                if sid != o.id {
+                    continue;
+                }
+                for &gid in gids {
+                    if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                        if !st.destroyed {
+                            st.active = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Local creature (area 101, group 28 — the mouse): JS startLocalCreatures
+    // starts it once per visit, but only after op0 has naturally parked it
+    // (step === 1, inactive); starting before the park is a no-op because
+    // op0 clears _active the moment it runs.
+    if area_id == 101 && !gs.creature_armed {
+        let ready = gs
+            .group_anims
+            .get(&(101, 28))
+            .is_some_and(|st| st.step == 1 && !st.active && !st.destroyed);
+        if ready {
+            if let Some(st) = gs.group_anims.get_mut(&(101, 28)) {
+                st.active = true;
+            }
+            gs.creature_armed = true;
+        }
+    }
+    // Damage clock: 2.0 s cadence (JS sensorTickAccum).
+    gs.sensor_acc += dt;
+    if gs.sensor_acc >= 2.0 {
+        gs.sensor_acc -= 2.0;
+        if gs.fcl.shield > 0 {
+            gs.fcl.shield -= 1;
+            gs.fcl.vars[29] = gs.fcl.shield; // mirror CASTLE_VAR_SHIELD
+            set_hud(
+                gs,
+                &format!(
+                    "A spirit drains your strength! ({}/{})",
+                    gs.fcl.shield, gs.fcl.max_shield
+                ),
+                1.8,
+            );
+            if gs.fcl.shield <= 0 {
+                // castle_rules_tick turns this into the authentic (silent,
+                // CM leaves _noShieldMessage empty) game-over.
+                gs.game_over = true;
+            }
+        }
+    }
+}
+
+/// Per-frame sensor tick wrapper.
+fn tick_sensors(mut gs: ResMut<GameState>, time: Res<Time>) {
+    if gs.game_over || gs.game_won {
+        return;
+    }
+    sensor_tick(&mut gs, time.delta_secs());
 }
 
 /// Show a HUD message for `secs` seconds (JS showHud(text, ms) equivalent).
@@ -2002,6 +2120,7 @@ fn player_control(
     if let Some((target, entrance)) = gs.pending_goto.take() {
         println!("GOTO → area {} entrance {}", target, entrance);
         gs.current_area = target;
+        gs.creature_armed = false; // fresh visit re-arms the mouse creature
         if area_data(&gd, &mut gs, target).is_none() {
             eprintln!("GOTO target area {} not in DB", target);
         }
@@ -2195,6 +2314,9 @@ fn smoke() -> i32 {
                     hud_timer: 0.0,
                     group_anims: HashMap::new(),
                     anim_acc: 0.0,
+                    under_fire: false,
+                    sensor_acc: 0.0,
+                    creature_armed: false,
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -3698,7 +3820,7 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (player_control, tick_group_anims, portal_activation, portal_render, hud_update))
+        .add_systems(Update, (player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_update))
         .run();
 }
 #[cfg(test)]
@@ -3728,6 +3850,9 @@ mod tests {
             hud_timer: 0.0,
             group_anims: HashMap::new(),
             anim_acc: 0.0,
+            under_fire: false,
+            sensor_acc: 0.0,
+            creature_armed: false,
             timer: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
@@ -3749,6 +3874,74 @@ mod tests {
             group_ops: Vec::new(),
             fcl_bytes: Vec::new(),
         }
+    }
+
+    /// Synthetic AreaData for sensor tests.
+    fn synth_area_data(area_id: u8, objects: Vec<FObject>) -> AreaData {
+        AreaData {
+            area_id,
+            name: "TEST".to_string(),
+            object_ids: objects.iter().map(|o| o.id).collect(),
+            objects: objects.clone(),
+            render_objects: objects,
+            colliders: Vec::new(),
+            shot_targets: Vec::new(),
+            floor_y: 0.0,
+            sky: [0.0, 0.0, 0.0],
+            condition_blocks: Vec::new(),
+            default_states: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn sensor_drains_shield_on_timer() {
+        let mut gs = rules_gs();
+        gs.current_area = 1;
+        gs.areas
+            .insert(1, synth_area_data(1, vec![synth_obj(2, 125, vec![])]));
+        gs.fcl.shield = 16;
+        // Under 2.0 s: no drain yet, but the area is haunted.
+        sensor_tick(&mut gs, 1.5);
+        assert_eq!(gs.fcl.shield, 16);
+        assert!(gs.under_fire);
+        // Crossing 2.0 s: one shield tick + HUD + var mirror.
+        sensor_tick(&mut gs, 0.6);
+        assert_eq!(gs.fcl.shield, 15);
+        assert_eq!(gs.fcl.vars[29], 15);
+        assert!(gs.hud_message.contains("spirit drains"));
+    }
+
+    #[test]
+    fn sensor_ghost_groups_activate() {
+        let mut gs = rules_gs();
+        gs.current_area = 62;
+        gs.areas
+            .insert(62, synth_area_data(62, vec![synth_obj(2, 125, vec![])]));
+        // Groups 195/212 (sensor 125's map); park 195 first — the tick must
+        // re-activate it while the sensor lives.
+        gs.group_anims.insert(
+            (62, 195),
+            GroupAnim {
+                step: 3,
+                active: false,
+                deltas: vec![],
+                destroyed: false,
+            },
+        );
+        sensor_tick(&mut gs, 0.1);
+        assert!(gs.group_anims.get(&(62, 195)).unwrap().active);
+    }
+
+    #[test]
+    fn sensor_silent_without_sensor() {
+        let mut gs = rules_gs();
+        gs.current_area = 1;
+        gs.areas
+            .insert(1, synth_area_data(1, vec![synth_obj(1, 5, vec![])]));
+        gs.fcl.shield = 16;
+        sensor_tick(&mut gs, 5.0);
+        assert_eq!(gs.fcl.shield, 16);
+        assert!(!gs.under_fire);
     }
 
     /// Synthetic AreaGeo for animation tests.
