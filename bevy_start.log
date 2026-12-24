@@ -1,8 +1,0 @@
-[2m2026-12-24T12:58:38.057526Z[0m [32m INFO[0m [2mbevy_render::renderer[0m[2m:[0m AdapterInfo { name: "NVIDIA GeForce RTX 3080 Ti", vendor: 4318, device: 8712, device_type: DiscreteGpu, device_pci_bus_id: "0000:01:00.0", driver: "NVIDIA", driver_info: "581.80", backend: Vulkan, subgroup_min_size: 32, subgroup_max_size: 32, transient_saves_memory: Some(false), limit_bucket: None }
-[2m2026-12-24T12:58:38.336391Z[0m [32m INFO[0m [2mbevy_pbr::cluster[0m[2m:[0m GPU clustering is supported on this device.
-[2m2026-12-24T12:58:38.336455Z[0m [32m INFO[0m [2mbevy_render::batching::gpu_preprocessing[0m[2m:[0m GPU preprocessing is fully supported on this device.
-[2m2026-12-24T12:58:38.337220Z[0m [32m INFO[0m [2mbevy_winit::system[0m[2m:[0m Creating new window FreescapeBevy — milestone 2b/3 (63v0)
-area 2 (   COURTYARD   ): 59 objects, 38 colliders, 1 condition blocks
-global conditions: 6 blocks
-[2m2026-12-24T12:58:38.417391Z[0m [33m WARN[0m [2mbevy_core_pipeline::tonemapping[0m[2m:[0m Camera 210v0 has `Tonemapping::None` with `DebandDither::Enabled`, so dithering has no effect. Use `Tonemapping::Linear` to keep dithering, or set `DebandDither::Disabled`.
-  [area block 0] executed: 0 mutations, 0 gotos, 0 prints

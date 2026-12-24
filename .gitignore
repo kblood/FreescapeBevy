@@ -2,3 +2,4 @@ target/
 Cargo.lock
 smoke.log
 *.bmp
+bevy_start.log
