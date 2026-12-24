@@ -369,6 +369,44 @@ struct Tracer {
 const TRACER_LIFE: f32 = 0.22;
 const TRACER_COLOR: [f32; 3] = [1.0, 238.0 / 255.0, 187.0 / 255.0]; // 0xffeecc
 
+/// Crosshair bar marker — `tick_crosshair_flash` recolours these on every
+/// shot (JS `.firing` parity: the bars go white for 140 ms).
+#[derive(Component)]
+struct CrosshairBar;
+
+/// Shot crosshair flash countdown in seconds. JS `flashShotFeedback`
+/// (vr-game.js:905-935) adds `.firing` (white bars + #ff6 glow) for 140 ms
+/// on every shot; the glow has no bevy_ui equivalent, so only the colour
+/// flash is ported.
+#[derive(Resource)]
+struct ShotFlash(pub f32);
+
+impl Default for ShotFlash {
+    fn default() -> Self {
+        Self(0.0)
+    }
+}
+
+/// Recolour the crosshair bars white while `ShotFlash` counts down, amber
+/// (#ffd066) otherwise. Runs every frame; two tiny UI nodes, so the
+/// unconditional write is negligible.
+fn tick_crosshair_flash(
+    mut flash: ResMut<ShotFlash>,
+    time: Res<Time>,
+    mut q: Query<(&mut BackgroundColor, &CrosshairBar)>,
+) {
+    if flash.0 > 0.0 {
+        flash.0 -= time.delta_secs();
+        for (mut c, _) in q.iter_mut() {
+            c.0 = Color::srgba(1.0, 1.0, 1.0, 0.95);
+        }
+    } else {
+        for (mut c, _) in q.iter_mut() {
+            c.0 = Color::srgba(1.0, 208.0 / 255.0, 102.0 / 255.0, 0.95);
+        }
+    }
+}
+
 /// Spawn a tracer streak from `origin` along `dir` for `dist` metres.
 /// `lifetime` overrides TRACER_LIFE (the DIAG test hook uses a long life).
 fn spawn_shot_tracer(
@@ -1259,6 +1297,7 @@ fn setup(
     commands.insert_resource(gs);
     commands.insert_resource(Player { pos: start, yaw: start_yaw, pitch: 0.0 });
     commands.insert_resource(ActivePortals::default());
+    commands.insert_resource(ShotFlash::default());
     // Audio device probe: None (silent) when no device — headless-safe.
     commands.insert_resource(Sfx(sfx::SoundBank::new()));
 
@@ -1337,7 +1376,8 @@ fn setup(
     // backdrop hides it reads as the aiming mark in play. The CSS black
     // outline (box-shadow) has no bevy_ui equivalent — skipped; the amber
     // reads on both the dark EGA scene and the bright ground. The 140 ms
-    // .firing flash (white bars + yellow glow) is deferred.
+    // .firing flash (white bars) is ported via ShotFlash +
+    // tick_crosshair_flash; the yellow glow has no bevy_ui equivalent.
     let crosshair_color = BackgroundColor(Color::srgba(1.0, 208.0 / 255.0, 102.0 / 255.0, 0.95));
     commands.spawn((
         Node {
@@ -1354,6 +1394,7 @@ fn setup(
             ..default()
         },
         crosshair_color,
+        CrosshairBar,
     ));
     commands.spawn((
         Node {
@@ -1370,6 +1411,7 @@ fn setup(
             ..default()
         },
         crosshair_color,
+        CrosshairBar,
     ));
 
     // Intro/title plate (JS vr-intro.js parity): full-screen dark backdrop
@@ -2842,6 +2884,7 @@ fn player_control(
     mesh_entities: Query<(Entity, &Visibility), With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
     bot: Res<BotState>,
+    mut flash: ResMut<ShotFlash>,
 ) {
     // TEMP DIAG probe (top of player_control)
     #[cfg(debug_assertions)]
@@ -3092,20 +3135,47 @@ fn player_control(
             TRACER_LIFE,
         );
         println!("tracer: dist={:.1} hit={:?}", hit_t, hit);
+        // JS parity (vr-game.js:1152-1157): a SHOT condition block on the hit
+        // object suppresses the generic hit ping — the program prints its own
+        // text or skips silently. The gate arch's VISQ/BITNOTEQ guards are
+        // data-correct silence, not a bug.
+        let mut fcl_feedback = false;
         if let Some(hit_id) = hit {
             println!("SHOT → object {} in area {}", hit_id, gs.current_area);
             // 1. The hit object's own FCL.
             if let Some(o) = objects_snapshot.iter().find(|o| o.id == hit_id) {
                 if !o.fcl_bytes.is_empty() {
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&gd, &mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id), &mut sfx) {
-                        apply_goto(&mut gs);
+                    if instrs.iter().any(|i| i.condition == Condition::Shot) {
+                        fcl_feedback = true;
+                        if run_stream(&gd, &mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id), &mut sfx) {
+                            apply_goto(&mut gs);
+                        }
                     }
                 }
             }
-            // 2. Area condition blocks (SHOT), then 3. global (SHOT).
-            run_area_and_global(&mut gs, &gd, Condition::Shot, &mut sfx);
         }
+        // 2. Area condition blocks (SHOT), then 3. global (SHOT) — JS/ScummVM
+        // parity: these fire on EVERY shot regardless of hit or miss
+        // (movement.cpp:244 executeLocalGlobalConditions(true, false, false);
+        // vr-game.js:1176 fireShotGlobalConditions()). They used to run on a
+        // hit only.
+        run_area_and_global(&mut gs, &gd, Condition::Shot, &mut sfx);
+        // Generic shot feedback (JS shootDesktop parity, vr-game.js:1163-1174):
+        // "Miss" on a miss, "Hit object N" when the FCL produced no feedback
+        // of its own — 1500 ms on the HUD line. The centred banner and glow
+        // of flashShotFeedback have no desktop equivalent; the HUD line and
+        // the crosshair flash carry the parity.
+        let feedback = match hit {
+            None => Some("Miss".to_string()),
+            Some(id) if !fcl_feedback => Some(format!("Hit object {}", id)),
+            Some(_) => None,
+        };
+        if let Some(text) = feedback {
+            set_hud(&mut gs, &text, 1.5);
+        }
+        // Crosshair flash (JS .firing): white bars for 140 ms.
+        flash.0 = 0.14;
     }
 
     // ── Activate (F): ScummVM activate() / JS interactPressed ─────────
@@ -5959,7 +6029,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, portal_activation, portal_render, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, portal_activation, portal_render, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
