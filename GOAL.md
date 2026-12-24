@@ -291,6 +291,17 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   implementering) ville have dræbt spilleren instant i ~358 spawns.
   Rigtigt fald-død kræver elevation (tyngdekraft + standing-on-geometry) =
   milestone-arbejde. Probe beholdt som informativ (`--smoke-floors`).
+- **2026-12-24** — Milepåls-status + åben post: portal-billedets Y-
+  orientering i Bevy-passen (RenderTarget::Image → quad) er ikke endeligt
+  afkræftet — kildescan (bevy_render/bevy_camera 0.20.1) og web-søgning gav
+  intet entydigt svar, og quad-UVs er Plane3d-identiske. Afslører playtest
+  et vendt billede, er fix en linje (v → 1−v i quad_mesh). Alt
+  headless-verificébart i målet er færdigt: bevægelse, døre/portal-logik,
+  FCL (alle audits), beskedtekster (rikke-layout), win/lose og
+  kampagne-komplethed (103/104 + win + 10 nøgler). De resterende punkter
+  kræver bruger: visuel tuning af portal see-through + HUD-læsbarhed →
+  goal.json sat til blocked/venter-playtest. WebXR (milepæl 4) researches
+  parallelt.
 - **2026-12-24** — Portal-stats parity-gennemgang: `--portal-stats` viser
   271 connections, heraf 249 geometry-resolverede (ALLE grid-aligned) og 22
   entrance-fallback, hvoraf 14 off-grid (rots 50/40/30/140/-130 — 5°-

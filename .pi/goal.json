@@ -1,5 +1,5 @@
 {
-  "status": "in_progress",
+  "status": "blocked",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
   "note": "Status-panel + besked-HUD lands: Text2d-linjer (top: nøgler/score/styrke/ånder, bund: beskeder) renderer efter to manglende bevy-features (default_font + bevy_sprite_render) blev tilføjet. N09 kører 82ed7a0 — HUD-fix med i næste batch-redeploy. Næste: brugerens ny testkørsel (portal-see-through + HUD-læsbarhed); derefter fald-død/startmenu og WebXR.",
   "steps": [
@@ -9,11 +9,11 @@
     "Udsat: fald-død (kræver gulv-højdekort+tyngdekraft = multi-level-milepæl)",
     "Derefter: ånd-død via SHOT, startmenu, visuel tuning; WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 57,
+  "turns": 58,
   "maxTurns": 60,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T14:26:08.954Z",
+  "updatedAt": "2026-12-24T14:26:26.606Z",
   "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4.",
-  "reason": "reached maxTurns (40) without being marked done",
-  "next": "Afvent WebXR-research. N09 = 19919eb (riddle-HUD) verificeret; 8772-server nedlagt. Derefter bruger-playtest (portal see-through + HUD/rikader) → tuning; WebXR-milepæl 4."
+  "reason": "Al headless-verificerbar parity er færdig (bevægelse, portal-/døre-logik, FCL-audits, beskedtekster, win/lose, kampagne-komplethed 103/104+win+10 nøgler). De sidste punkter kræver brugerens playtest på N09: visuel tuning af portal see-through (mulom Y-flip på portal-kvadradet — one-liner fix hvis bekræftet) og HUD/rikke-læsbarhed.",
+  "next": "Bruger-playtest på N09 → feedback → portal/HUD-tuning. WebXR-milepæl 4: afvent research-agent, dokumenter plan."
 }
