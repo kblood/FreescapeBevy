@@ -1,0 +1,633 @@
+{
+  "file": "C:\\Modding\\CastleMaster\\CastMa\\CMEDF",
+  "lang": "C:\\Modding\\CastleMaster\\CastMa\\CMLE",
+  "area_count": 104,
+  "start_area": 1,
+  "start_entrance": 26,
+  "areas": [
+    {
+      "id": 1,
+      "offset": 536,
+      "name_index": 0,
+      "name": "  WILDERNESS   "
+    },
+    {
+      "id": 16,
+      "offset": 1885,
+      "name_index": 10,
+      "name": " WEST PASSAGE  "
+    },
+    {
+      "id": 23,
+      "offset": 2066,
+      "name_index": 3,
+      "name": "   STAIRWELL   "
+    },
+    {
+      "id": 25,
+      "offset": 2447,
+      "name_index": 16,
+      "name": "  LEFT ATRIUM  "
+    },
+    {
+      "id": 26,
+      "offset": 2555,
+      "name_index": 17,
+      "name": " RIGHT ATRIUM  "
+    },
+    {
+      "id": 30,
+      "offset": 2707,
+      "name_index": 63,
+      "name": "  GUARD ROOM   "
+    },
+    {
+      "id": 36,
+      "offset": 2947,
+      "name_index": 8,
+      "name": " NORTH PASSAGE "
+    },
+    {
+      "id": 38,
+      "offset": 3032,
+      "name_index": 10,
+      "name": " WEST PASSAGE  "
+    },
+    {
+      "id": 40,
+      "offset": 3117,
+      "name_index": 21,
+      "name": "  LEFT LEDGE   "
+    },
+    {
+      "id": 41,
+      "offset": 3210,
+      "name_index": 22,
+      "name": "  RIGHT LEDGE  "
+    },
+    {
+      "id": 50,
+      "offset": 3303,
+      "name_index": 9,
+      "name": " EAST PASSAGE  "
+    },
+    {
+      "id": 52,
+      "offset": 3388,
+      "name_index": 8,
+      "name": " NORTH PASSAGE "
+    },
+    {
+      "id": 54,
+      "offset": 3473,
+      "name_index": 10,
+      "name": " WEST PASSAGE  "
+    },
+    {
+      "id": 55,
+      "offset": 3558,
+      "name_index": 7,
+      "name": " S.WEST TOWER  "
+    },
+    {
+      "id": 56,
+      "offset": 3733,
+      "name_index": 11,
+      "name": " SOUTH PASSAGE "
+    },
+    {
+      "id": 61,
+      "offset": 3834,
+      "name_index": 27,
+      "name": "   JUNK ROOM   "
+    },
+    {
+      "id": 62,
+      "offset": 4182,
+      "name_index": 28,
+      "name": "    STORES     "
+    },
+    {
+      "id": 63,
+      "offset": 4716,
+      "name_index": 29,
+      "name": "  PRIEST HOLE  "
+    },
+    {
+      "id": 69,
+      "offset": 5438,
+      "name_index": 10,
+      "name": " WEST PASSAGE  "
+    },
+    {
+      "id": 72,
+      "offset": 5523,
+      "name_index": 8,
+      "name": " NORTH PASSAGE "
+    },
+    {
+      "id": 74,
+      "offset": 5608,
+      "name_index": 31,
+      "name": "    CAPTIVE    "
+    },
+    {
+      "id": 84,
+      "offset": 5661,
+      "name_index": 38,
+      "name": "    CAVERN     "
+    },
+    {
+      "id": 20,
+      "offset": 5800,
+      "name_index": 41,
+      "name": "   GATEHOUSE   "
+    },
+    {
+      "id": 47,
+      "offset": 6420,
+      "name_index": 43,
+      "name": "   WASHROOM    "
+    },
+    {
+      "id": 48,
+      "offset": 7134,
+      "name_index": 44,
+      "name": "   GARDEROBE   "
+    },
+    {
+      "id": 86,
+      "offset": 7780,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 88,
+      "offset": 7879,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 89,
+      "offset": 8005,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 90,
+      "offset": 8178,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 91,
+      "offset": 8285,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 92,
+      "offset": 8459,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 93,
+      "offset": 8539,
+      "name_index": 38,
+      "name": "    CAVERN     "
+    },
+    {
+      "id": 94,
+      "offset": 8815,
+      "name_index": 38,
+      "name": "    CAVERN     "
+    },
+    {
+      "id": 95,
+      "offset": 9183,
+      "name_index": 38,
+      "name": "    CAVERN     "
+    },
+    {
+      "id": 96,
+      "offset": 9397,
+      "name_index": 38,
+      "name": "    CAVERN     "
+    },
+    {
+      "id": 58,
+      "offset": 9592,
+      "name_index": 48,
+      "name": "DRAGON'S HOARD "
+    },
+    {
+      "id": 97,
+      "offset": 10413,
+      "name_index": 56,
+      "name": "   OUBLIETTE   "
+    },
+    {
+      "id": 11,
+      "offset": 10917,
+      "name_index": 3,
+      "name": "   STAIRWELL   "
+    },
+    {
+      "id": 45,
+      "offset": 11293,
+      "name_index": 57,
+      "name": "    SHRINE     "
+    },
+    {
+      "id": 98,
+      "offset": 11956,
+      "name_index": 58,
+      "name": "CELLAR CORRIDOR"
+    },
+    {
+      "id": 87,
+      "offset": 12423,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 99,
+      "offset": 12583,
+      "name_index": 59,
+      "name": "TORTURE CHAMBER"
+    },
+    {
+      "id": 100,
+      "offset": 13483,
+      "name_index": 60,
+      "name": "  WINE CELLAR  "
+    },
+    {
+      "id": 102,
+      "offset": 14213,
+      "name_index": 62,
+      "name": "   BELLTOWER   "
+    },
+    {
+      "id": 80,
+      "offset": 14591,
+      "name_index": 35,
+      "name": "   STAIRCASE   "
+    },
+    {
+      "id": 103,
+      "offset": 14844,
+      "name_index": 64,
+      "name": "BELOW STAIRCASE"
+    },
+    {
+      "id": 9,
+      "offset": 15160,
+      "name_index": 8,
+      "name": " NORTH PASSAGE "
+    },
+    {
+      "id": 28,
+      "offset": 15287,
+      "name_index": 19,
+      "name": "VAULT VESTIBULE"
+    },
+    {
+      "id": 29,
+      "offset": 16420,
+      "name_index": 20,
+      "name": "PENTACLE VAULT "
+    },
+    {
+      "id": 12,
+      "offset": 16975,
+      "name_index": 9,
+      "name": " EAST PASSAGE  "
+    },
+    {
+      "id": 81,
+      "offset": 17109,
+      "name_index": 35,
+      "name": "   STAIRCASE   "
+    },
+    {
+      "id": 82,
+      "offset": 17418,
+      "name_index": 35,
+      "name": "   STAIRCASE   "
+    },
+    {
+      "id": 35,
+      "offset": 17733,
+      "name_index": 4,
+      "name": " N.EAST TOWER  "
+    },
+    {
+      "id": 14,
+      "offset": 17984,
+      "name_index": 15,
+      "name": "   HOSPITAL    "
+    },
+    {
+      "id": 34,
+      "offset": 18417,
+      "name_index": 9,
+      "name": " EAST PASSAGE  "
+    },
+    {
+      "id": 59,
+      "offset": 18530,
+      "name_index": 46,
+      "name": "   BALLROOM    "
+    },
+    {
+      "id": 76,
+      "offset": 18908,
+      "name_index": 5,
+      "name": " N.WEST TOWER  "
+    },
+    {
+      "id": 77,
+      "offset": 19180,
+      "name_index": 50,
+      "name": "    ARMOURY    "
+    },
+    {
+      "id": 78,
+      "offset": 19888,
+      "name_index": 34,
+      "name": "SPIRITS' ABODE "
+    },
+    {
+      "id": 75,
+      "offset": 20107,
+      "name_index": 32,
+      "name": "   BARRACKS    "
+    },
+    {
+      "id": 18,
+      "offset": 20711,
+      "name_index": 25,
+      "name": " KING'S SOLAR  "
+    },
+    {
+      "id": 24,
+      "offset": 21117,
+      "name_index": 3,
+      "name": "   STAIRWELL   "
+    },
+    {
+      "id": 66,
+      "offset": 21585,
+      "name_index": 9,
+      "name": " EAST PASSAGE  "
+    },
+    {
+      "id": 71,
+      "offset": 21700,
+      "name_index": 11,
+      "name": " SOUTH PASSAGE "
+    },
+    {
+      "id": 4,
+      "offset": 21781,
+      "name_index": 1,
+      "name": " WIZARD'S HUT  "
+    },
+    {
+      "id": 6,
+      "offset": 22168,
+      "name_index": 36,
+      "name": "  GREAT HALL   "
+    },
+    {
+      "id": 15,
+      "offset": 22747,
+      "name_index": 7,
+      "name": " S.WEST TOWER  "
+    },
+    {
+      "id": 53,
+      "offset": 23261,
+      "name_index": 5,
+      "name": " N.WEST TOWER  "
+    },
+    {
+      "id": 68,
+      "offset": 23714,
+      "name_index": 5,
+      "name": " N.WEST TOWER  "
+    },
+    {
+      "id": 8,
+      "offset": 23934,
+      "name_index": 4,
+      "name": " N.EAST TOWER  "
+    },
+    {
+      "id": 60,
+      "offset": 24395,
+      "name_index": 26,
+      "name": "DISPLAY CHAMBER"
+    },
+    {
+      "id": 5,
+      "offset": 25156,
+      "name_index": 2,
+      "name": "    STABLES    "
+    },
+    {
+      "id": 7,
+      "offset": 25560,
+      "name_index": 40,
+      "name": "    SMITHY     "
+    },
+    {
+      "id": 17,
+      "offset": 26004,
+      "name_index": 24,
+      "name": "    KITCHEN    "
+    },
+    {
+      "id": 32,
+      "offset": 26548,
+      "name_index": 37,
+      "name": "    LARDER     "
+    },
+    {
+      "id": 39,
+      "offset": 27035,
+      "name_index": 7,
+      "name": " S.WEST TOWER  "
+    },
+    {
+      "id": 42,
+      "offset": 27223,
+      "name_index": 23,
+      "name": "  CURING ROOM  "
+    },
+    {
+      "id": 57,
+      "offset": 27909,
+      "name_index": 47,
+      "name": "  CARPENTER'S  "
+    },
+    {
+      "id": 70,
+      "offset": 28610,
+      "name_index": 7,
+      "name": " S.WEST TOWER  "
+    },
+    {
+      "id": 83,
+      "offset": 28806,
+      "name_index": 53,
+      "name": "    CHAPEL     "
+    },
+    {
+      "id": 73,
+      "offset": 29255,
+      "name_index": 30,
+      "name": "   MAGISTER    "
+    },
+    {
+      "id": 21,
+      "offset": 30555,
+      "name_index": 13,
+      "name": " DRAGON'S LAIR "
+    },
+    {
+      "id": 31,
+      "offset": 31208,
+      "name_index": 42,
+      "name": " CELLAR STEPS  "
+    },
+    {
+      "id": 85,
+      "offset": 31424,
+      "name_index": 45,
+      "name": "   CATACOMBS   "
+    },
+    {
+      "id": 104,
+      "offset": 31623,
+      "name_index": 42,
+      "name": " CELLAR STEPS  "
+    },
+    {
+      "id": 2,
+      "offset": 31703,
+      "name_index": 39,
+      "name": "   COURTYARD   "
+    },
+    {
+      "id": 3,
+      "offset": 32654,
+      "name_index": 49,
+      "name": "   HAY BARN    "
+    },
+    {
+      "id": 10,
+      "offset": 33296,
+      "name_index": 5,
+      "name": " N.WEST TOWER  "
+    },
+    {
+      "id": 13,
+      "offset": 33944,
+      "name_index": 6,
+      "name": " S.EAST TOWER  "
+    },
+    {
+      "id": 19,
+      "offset": 34787,
+      "name_index": 12,
+      "name": "    GRANARY    "
+    },
+    {
+      "id": 22,
+      "offset": 36085,
+      "name_index": 14,
+      "name": "IGOR'S CHAMBER "
+    },
+    {
+      "id": 27,
+      "offset": 37104,
+      "name_index": 18,
+      "name": "   HOT BATHS   "
+    },
+    {
+      "id": 33,
+      "offset": 37594,
+      "name_index": 6,
+      "name": " S.EAST TOWER  "
+    },
+    {
+      "id": 37,
+      "offset": 38013,
+      "name_index": 5,
+      "name": " N.WEST TOWER  "
+    },
+    {
+      "id": 43,
+      "offset": 38516,
+      "name_index": 54,
+      "name": "   GYMNASIUM   "
+    },
+    {
+      "id": 44,
+      "offset": 39031,
+      "name_index": 55,
+      "name": "    LIBRARY    "
+    },
+    {
+      "id": 46,
+      "offset": 39759,
+      "name_index": 51,
+      "name": "    POTTERY    "
+    },
+    {
+      "id": 49,
+      "offset": 40539,
+      "name_index": 6,
+      "name": " S.EAST TOWER  "
+    },
+    {
+      "id": 51,
+      "offset": 40977,
+      "name_index": 4,
+      "name": " N.EAST TOWER  "
+    },
+    {
+      "id": 64,
+      "offset": 41452,
+      "name_index": 52,
+      "name": "      INN      "
+    },
+    {
+      "id": 65,
+      "offset": 42252,
+      "name_index": 6,
+      "name": " S.EAST TOWER  "
+    },
+    {
+      "id": 67,
+      "offset": 43236,
+      "name_index": 4,
+      "name": " N.EAST TOWER  "
+    },
+    {
+      "id": 101,
+      "offset": 43783,
+      "name_index": 61,
+      "name": "    DUNGEON    "
+    },
+    {
+      "id": 255,
+      "offset": 44543,
+      "name_index": 96,
+      "name": "GLOBAL"
+    }
+  ]
+}

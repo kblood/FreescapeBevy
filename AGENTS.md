@@ -1,0 +1,62 @@
+# FreescapeBevy
+
+A **Freescape engine in Rust with [Bevy](https://bevy.org)**, built from the
+data of *Castle Master* (1990) and designed to load worlds made with *3D
+Construction Kit I & II* — and to run on **WebXR (native OpenXR + desktop
+WASM), Amiga and eventually the C64** through the `retro-machine` backend
+trait shared with [bevy-retro](../bevy-retro).
+
+Freescape is the solid-flat-shaded polygon engine by Incentive Software used
+by *Driller*, *Dark Side*, *Total Eclipse* and *Castle Master*. The 3D
+Construction Kit (1991) and 3D Construction Kit II (1992, *Virtual Reality
+Studio* in North America) let anyone build Freescape worlds — so this engine
+is one renderer with many games.
+
+## What exists already (do not reinvent)
+
+| Asset | Where | What to take from it |
+|---|---|---|
+| Working WebXR port (JS/Three.js) | `C:\Modding\CastleMaster\web-release\castlemaster-vr` | 15.5k lines: parser, FCL VM, stencil portals, ghosts, physics. The **design** to port, not to copy blindly |
+| Field notes + roadmap | `C:\Modding\CastleMaster\docs\webxr\` | Every trap found in 178 builds. Read before touching portals or FCL |
+| ScummVM C++ reference | `C:\Modding\CastleMaster\freescape\` | Authoritative semantics for the data format, FCL, animation, palettes |
+| bevy-xr (bevy_oxr for Bevy 0.20) | `C:\Devstuff\GameDev\bevy-xr` | OpenXR plugin + fake-headset test runtime. Native only — no wasm |
+| bevy-retro `Machine` trait | `C:\Devstuff\GameDev\bevy-retro` | The backend abstraction for DOS/Amiga ports (Phase 6) |
+| DOS data prober (Python) | `C:\Modding\CastleMaster\tools\dos_probe\` | Format reference for `CMEDF` + `CML*` |
+| Pre-exported areas | `C:\Modding\CastleMaster\export_new\` (104 areas, JSON + OBJ) | Golden data for the Rust parser tests |
+
+## Rules for working in this repo
+
+1. **One milestone per working session.** Read `GOAL.md` first; update it when
+   you finish or discover something. GOAL.md is the only status file.
+2. **Data parsing is pure Rust, no Bevy.** `freescape-data` crate only.
+   Golden tests compare against `export_new` and against the JS parser's
+   behaviour (run with `node` from the CastleMaster repo).
+3. **Never break the golden tests.** They are the contract with the original
+   data. If a golden test must change, prove the JS parser changed too.
+4. **Portals and FCL: read the field notes before writing code.** Every
+   weird rule in them was paid for with a bug (B147–B178 in particular).
+5. **English for code and docs**, like the other GameDev projects.
+
+## Layout
+
+```
+crates/
+  freescape-data     Castle Master DOS DB parser, 3DCK loader (later), pure Rust
+  freescape-engine   Bevy game: renderer, player, portals, FCL VM (grows per phase)
+docs/                Design notes, format notes, decisions
+tests/               Golden data and cross-checks against the JS reference
+```
+
+## Milestones
+
+| # | Deliverable |
+|---|---|
+| 0 | Workspace + `freescape-data` parses the Castle Master DOS DB; goldens vs `export_new` |
+| 1 | Bevy renders areas: Freescape types 1–14, palettes, first-person walk (desktop) |
+| 2 | FCL VM in Rust, verified against ScummVM semantics |
+| 3 | Doorways + stencil portals (port of `vr-portals.js`) |
+| 4 | WebXR: native OpenXR (bevy_oxr) + wasm desktop build |
+| 5 | 3DCK I/II project loader on the same core |
+| 6 | Amiga backend (`retro-machine`), then C64 |
+
+See `GOAL.md` for the current milestone and next steps.
