@@ -279,6 +279,18 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   golden grønne; boot ren.
 - **Derefter**: animations-bevidste colliders, sensors/ghosts, crawl.
 
+- **2026-12-24** — Fald-død efterforsget og bevidst fravalgt (negativt
+  resultat, veldokumenteret): `--smoke-floors`-probe + ScummVM-læsning af
+  `movement.cpp:453-461` og `area.cpp:487-526`. Nøglefund: (a) 81/104
+  indendørs zoner har INGEN gulvgeometri i data (zone 16 = gang mellem to
+  plan-vægge) — de stoler på det usynlige y=0-gulv; (b) ScummVM's fald-tjek
+  er `fallen = lastY - (-8192) > 8192`, altså fatal KUN når lastY > 0 —
+  fod på y≈0 over tomrum giver præcis 8192, aldrig fatalt, clippet af
+  `checkIfStillInArea`. (c) Engineens analytiske gulvplan replikerer derfor
+  den effektive original-adfærd; en naiv pit-support-test (første
+  implementering) ville have dræbt spilleren instant i ~358 spawns.
+  Rigtigt fald-død kræver elevation (tyngdekraft + standing-on-geometry) =
+  milestone-arbejde. Probe beholdt som informativ (`--smoke-floors`).
 - **2026-12-24** — Parity-trin, 3 commits: (1) **cinematic multi-hop GOTO**
   (e12e45a): VM detekterer GOTO-kæder adskilt kun af REDRAWs (11 kægestart i
   CM-data — drawbridge/church-roof-flingen er reel); engine takster hops à

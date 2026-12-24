@@ -9,10 +9,10 @@
     "Udsat: fald-død (kræver gulv-højdekort+tyngdekraft = multi-level-milepæl)",
     "Derefter: ånd-død via SHOT, startmenu, visuel tuning; WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 48,
+  "turns": 49,
   "maxTurns": 60,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T14:15:53.845Z",
+  "updatedAt": "2026-12-24T14:17:47.480Z",
   "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4.",
   "reason": "reached maxTurns (40) without being marked done",
   "next": "Implementer fall-død (minimal parity-version): support-tjek ved flytning over pit-kolonner (--smoke-floors), fald-animation, død ved landing — derefter playtest-feedback og WebXR (milepæl 4)."

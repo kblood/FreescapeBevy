@@ -654,6 +654,27 @@ fn build_area_meshes(
 }
 
 /// Nudge a position out of colliders along ±x (used for spawn safety).
+/// Support (floor) AABB — a SUPERSET of the physics colliders: flat type-3
+/// rectangles (floors/ceilings, sy == 0) count too. The physics collider
+/// set excludes them so the analytic floor plane never fights them, but
+/// JS isCollidable counts them and findFloorBelow stands on their maxY
+/// (a flat rect's top is its pos.y). XZ inflated like wall rects for
+/// overlap leniency. Visibility filtering is the caller's job.
+fn support_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f32; 3])> {
+    if o.obj_type == 3 && o.size_units[1] == 0 {
+        use freescape_data::world_coord;
+        let w = |r: u8| world_coord(r, scale) as f32 / 32.0;
+        let mn = [w(o.pos_units[0]), w(o.pos_units[1]), w(o.pos_units[2])];
+        let mx = [
+            mn[0] + w(o.size_units[0]) + 0.25,
+            mn[1], // flat: top == bottom
+            mn[2] + w(o.size_units[2]) + 0.25,
+        ];
+        return Some((mn, mx));
+    }
+    collider_aabb(o, scale)
+}
+
 fn nudge_out(ad: &AreaData, mut x: f32, z: f32) -> f32 {
     if !blocked(&ad.colliders, ad.floor_y, x, z, 5.0) {
         return x;
@@ -757,8 +778,7 @@ fn setup(
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
-        crawling: false,
-        timer: 0.0,
+        crawling: false,        timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
     };
@@ -1402,8 +1422,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
-        crawling: false,
-        timer: 0.0,
+        crawling: false,        timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
     };
@@ -2281,6 +2300,15 @@ fn player_control(
             player.pos.z += step.z;
         }
     }
+    // Floor: one analytic plane per area. This is NOT a shortcut — it is
+    // what the original effectively does. ScummVM's fall check (movement.
+    // cpp:457-459) computes fallen = lastY - (-8192) when the downward
+    // sweep hits NOTHING, fatal only when fallen > 8192, i.e. only when
+    // lastY > 0. Many CM areas have NO floor objects at all (area 16 is a
+    // corridor between two wall planes) — the player walks there at y=0,
+    // fallen == 8192 exactly, never fatal, clamped by checkIfStillInArea.
+    // The analytic plane reproduces that invisible ground. Real fall death
+    // needs elevation (gravity + standing-on-geometry) — milestone work.
     player.pos.y = floor_y + if gs.crawling { EYE_CRAWL } else { EYE_HEIGHT };
 
     // COLLIDED: object FCL on the blocked edge (once per collision), area +
@@ -2570,24 +2598,52 @@ fn smoke_anims() -> i32 {
     0
 }
 
-/// Floor-coverage probe: the original's floor is per-position — the highest
-/// collidable AABB top at/below head height (JS findFloorBelow, D4). With no
-/// support in the column the player falls; indoor areas kill at the y=0
-/// clamp, outdoor areas 1-2 have a real y=0 floor cube (addFloor, only for
-/// those two). This engine uses one analytic floor plane, so pits are
-/// invisible to it. The probe samples an XZ grid per area and reports columns
-/// with no floor-level support — the areas where fall death would matter.
+/// Floor-coverage probe (INFORMATIONAL): how many areas have NO floor-level
+/// geometry (flat type-3 rects, solid boxes, polygon plates) under the
+/// walkable footprint. Many CM areas rely on the invisible y=0 ground —
+/// ScummVM's fall check (movement.cpp:457-459) is only fatal when lastY > 0,
+/// and this engine has no elevation, so its analytic floor plane reproduces
+/// the effective original behaviour. The probe documents which areas are
+/// floorless (area 16: a corridor between two wall planes) and would matter
+/// once gravity/elevation arrives (milestone work).
+fn runtime_objects(gd: &GameData, area_id: u8) -> Option<(u8, Vec<freescape_data::FObject>)> {
+    let area = gd.db.areas.iter().find(|a| a.area_id == area_id)?;
+    let mut objects = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale).ok()?;
+    if area_id != 255 && freescape_data::has_mapped_sensor(&objects) {
+        if let Some(g) = gd.db.areas.iter().find(|a| a.area_id == 255) {
+            if let Ok(pool) = parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale) {
+                freescape_data::import_ghost_groups(&mut objects, &pool);
+            }
+        }
+    }
+    Some((area.scale, objects))
+}
+
+fn runtime_floor_y(gd: &GameData, area_id: u8) -> Option<f32> {
+    let (scale, objects) = runtime_objects(gd, area_id)?;
+    let mut min = f32::MAX;
+    for o in &objects {
+        if o.obj_type == 0 || o.obj_type == 15 {
+            continue;
+        }
+        let y = freescape_data::world_coord(o.pos_units[1], scale) as f32 / 32.0;
+        min = min.min(y);
+    }
+    Some(if min == f32::MAX { 0.0 } else { min })
+}
+
 fn smoke_floors() -> i32 {
     let gd = load_game_data();
     let step = 1.5f32;
     let mut worst: Vec<(f32, u8, usize, usize)> = Vec::new(); // (frac, area, holes, total)
     let mut hole_areas = 0usize;
     for area in &gd.db.areas {
-        let Ok(geo) = area_geo(&gd, area.area_id) else { continue };
-        let colliders: Vec<([f32; 3], [f32; 3])> = geo
-            .objects
+        let Some((scale, objs)) = runtime_objects(&gd, area.area_id) else { continue };
+        let Some(floor_y) = runtime_floor_y(&gd, area.area_id) else { continue };
+        let colliders: Vec<([f32; 3], [f32; 3])> = objs
             .iter()
-            .filter_map(|o| collider_aabb(o, geo.scale))
+            .filter(|o| o.flags & 0x20 == 0 && o.flags & 0x80 == 0)
+            .filter_map(|o| support_aabb(o, scale))
             .collect();
         if colliders.is_empty() {
             continue;
@@ -2598,7 +2654,7 @@ fn smoke_floors() -> i32 {
         // floor_y is the MINIMUM object position — a thick floor slab's top
         // can sit well above it; +12 keeps slab tops inside the band while
         // still excluding wall tops (which are much taller).
-        let hi = geo.floor_y + 12.0;
+        let hi = floor_y + 8.0;
         let supported_at = |x: f32, z: f32| -> bool {
             colliders.iter().any(|(mn, mx)| {
                 x >= mn[0] && x <= mx[0] && z >= mn[2] && z <= mx[2] && mx[1] <= hi
@@ -2656,6 +2712,7 @@ fn smoke_floors() -> i32 {
             }
         }
     }
+
     // Outdoor areas 1 and 2 get a REAL y=0 floor cube in the original
     // (ScummVM castle.cpp:961-962 addFloor, the only two call sites) — void
     // columns there are not fallable. Excluded from the verdict, still shown.
@@ -2664,7 +2721,7 @@ fn smoke_floors() -> i32 {
     let indoor: Vec<&(f32, u8, usize, usize)> =
         worst.iter().filter(|(_, aid, ..)| !outdoor.contains(aid)).collect();
     println!(
-        "floors: {} areas sampled, {} indoor with >2% pit columns (outdoor 1-2 excluded: original synthesises their y=0 floor)",
+        "floors: {} areas sampled, {} indoor areas lack floor geometry (>2% columns) — they rely on the invisible y=0 ground, which the engine's analytic plane reproduces (ScummVM: fatal fall only when lastY > 0)",
         gd.db.areas.len(),
         indoor.len()
     );
@@ -3177,8 +3234,7 @@ fn smoke() -> i32 {
                     under_fire: false,
                     sensor_acc: 0.0,
                     creature_armed: false,
-                    crawling: false,
-                    timer: 0.0,
+                    crawling: false,                    timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
                 };
@@ -4768,8 +4824,7 @@ mod tests {
             under_fire: false,
             sensor_acc: 0.0,
             creature_armed: false,
-            crawling: false,
-            timer: 0.0,
+            crawling: false,            timer: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
         }
