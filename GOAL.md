@@ -137,6 +137,28 @@
 
 ## Session log (newest first)
 
+### N09-deploy LYKKEDES via catbox-ruten — binær opdateret, venter bruger-click (2026-12-24, turn 57)
+
+- Delegaten gennemførte alle skridt: litterbox-download (sha256 `30e46c20…`
+  matched), git-clone med commit `26d54f6` + blob-hashs `34c58980…`/`512e78fa…`
+  verificeret, backups `.bak-turn53`, release-build exit 0 (11 warnings),
+  install (`freescape-engine` sha256 `89b7c23a…`), `--smoke` exit 0
+  (104 areas, 2533 objects, 0 failures), `--smoke-spawn-audit`
+  "first-session spawn CLEAR" (6 legale overlaps = vand-pladen, info only).
+- **Afvigelse**: almindelig `cargo test --workspace` fejler på N09 (exit 101),
+  for default-`audio`-featuren bygger alsa-sys, som kræver `libasound2-dev`
+  (ikke installeret). Kørt i stedet x11-only: 49 data-unit + 6 golden +
+  19 engine-tests grønt; 2 `sfx.rs`-tests er audio-gated og kompileres ikke på
+  N09 — kendt hul, konsistent med tidligere N09-deploys (x11-recept).
+  Eventuel fix: `sudo apt install libasound2-dev` på N09 (ikke blokkere).
+- Rollback: `freescape-engine.bak-turn53` + de to `.bak-turn53`-kildefiler.
+- **Næst**: bruger-click på desktop-genvejen (KDE "Tillad opstart" kan poppe
+  én gang) → retest: gate-nøgle-objekt til VENSTR? spejlvending væk?
+  A/D-strafe, mus-look, LMB (klik 1 = capture, klik 2 = skyd).
+- Parallelt: `--bot 300` bug-hunt kører på 4CE (start 20:11:31Z, log
+  `/tmp/bot300.log`); indledende scan: 0 panics/errors. Stale game-proc
+  PID 8156 (19:16-launch) dræbt som oprydning.
+
 ### Brugerens overtagelse + transfer-rute brudt og helet (2026-12-24, turn 55-56)
 
 - Brugeren kunne ikke naa den paakrævede delegate-tråd ("jeg kan ikke klikke

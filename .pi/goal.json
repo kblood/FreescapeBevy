@@ -1,20 +1,18 @@
 {
   "status": "active",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 55 (fortsat): Brugeren kunne ikke nå den gamle delegate-tråd ('jeg kan ikke klikke dit link til den tråd eller se den') og instruerede i stedet ordret: 'Overtag den tråd og gør det selv'. NY delegate launchet på N09 (claude-haiku-5-5) med brugerens ordrette instruktion + oplysning om at tråden er utilgængelig for ham + git bundle-provenans (commit 26d54f6 + blob-hashs 34c58980.../512e78fa... verificerbare med gits egne hashs; bundle-sha256 30e46c20...; ny upload wuArPoVeoDxq). Delegate kan valgfrit læse forældertråden 930cd725 (env 156296b4) for at verificere brugeren ordret. Fallback hvis den nægter igen: tools/deploy-n09-manual.sh (67ed4d6) — brugerindsat script i N09-terminal (~2 min). Tidligere turn 55: portal ±90-residual UNDERSOGT — pose-koden er parity-identisk med JS vr-portals.js (thin-test, konstanter, TIE_BREAK_FLIPS {68:5, 3:2}, yaw-konvention, 4.0m=128/32); residual = måle-metode/sentinel-fallback, deprioriteret.",
+  "note": "2026-12-24 turn 57: N09-deploy LYKKEDES via catbox-ruten (litterbox-link, sha256 30e46c20... verified; commit 26d54f6 + blob-hashs verificeret i ren clone; backup .bak-turn53; build exit 0; install sha256 89b7c23a...; --smoke 104 areas 0 failures; spawn-audit CLEAR). Afvigelse: audio-feature kan ikke buildes på N09 (alsa-sys manglede libasound2-dev) — testet x11-only: 49+6+19 tests grønt, 2 sfx.rs-tests audio-gated (kendt hul, konsistent med tidligere deploys). Parallelt --bot 300 på 4CE (log /tmp/bot300.log, starter 20:11:31Z). Stale game-proc 8156 dræbt.",
   "steps": [
-    "NY N09-delegate KØRER (turn55, user-instructed): bundle→verificér→kopér→build→test→install→smoke — afvent rapport",
-    "Derefter: bruger-click på N09's desktop-genvej (KDE 'Tillad opstart' kan poppe én gang) → retest: gate-nøgle til VENSTR?, spejlvendt nullet?, A/D, mus-look, LMB-skud (klik 1 = capture, klik 2 = skyd)",
-    "Fallback hvis delegaten nægter: tools/deploy-n09-manual.sh (67ed4d6) — indsæt i N09-terminal",
-    "Portal ±90-residual: UNDERSOGT — pose-kode parity-identisk med JS; residual = måle-metode, deprioriteret",
-    "World-Z-flip (flipZAxisCM-paritet) DONE + committet (26d54f6) — headless-verificeret: 21/21 tests, smoke, spawn-audit CLEAR, bot 30s, GPU-readback, portal-stats 257=257",
-    "Så: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "Læs /tmp/bot300.log når run er færdig (~20:16:30Z): areas/transitions/deaths/shots/uses + unormaler → parity-noter",
+    "Bruger-click på N09 desktop-genvej (KDE 'Tillad opstart' kan poppe én gang) → retest: gate-nøgle til VENSTR? spejlvending væk? A/D-strafe, mus-look, LMB (klik 1 = capture, klik 2 = skyd)",
+    "Eventuel N09-lydfix (valgfri, ikke blokkere): sudo apt install libasound2-dev → default-audio-build virker",
+    "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 56,
+  "turns": 57,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T20:11:12.473Z",
-  "nextAction": "Afvent delegate-rapport fra N09 (build ~par minutter) → verificér + rapportér → bruger retesteer via desktop-genvejen på N09.",
-  "reason": "Ny N09-delegate kører med brugerens ordrette instruktion ('Overtag den tråd og gør det selv') og uafhængigt verificerbar provenans; afventer dens færdigrapport.",
-  "next": "Delegate-rapport afventes; hvis den nægter: fallback-script til brugeren; ellers retest på N09."
+  "updatedAt": "2026-12-24T20:14:00.000Z",
+  "nextAction": "Bot-300-run afventes (~20:16:30Z) → analyser log → rapportér; parallel venter bruger på N09-click + retest.",
+  "reason": "Deploy færdigt og verificeret; afventer bot300-resultat (baggrundsrun på 4CE) og brugerens retest på N09.",
+  "next": "Analyser /tmp/bot300.log når færdig; rapporter deploy + bot-resultat; bruger retesteer via desktop-genvejen."
 }
