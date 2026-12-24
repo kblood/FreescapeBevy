@@ -1,20 +1,19 @@
 {
-  "status": "blocked",
+  "status": "active",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 53: BRUGERENS PLAYTEST PAA 4CE AFDEKKE SPEJLVENDT VERDEN ('alt er spejlvendt; gate-nøglen til højre for porten i stedet for venstre') = geometri, ikke controls. JS-referencen flipper hele verden via flipZAxisCM (vr-game.js:241) før rendering; motoren renderede rå CM-koordinater. flipZAxisCM portt 1:1 (26d54f6): origin[2]=-(origin[2]+size[2]), pyramider 8<->9 + colors[0]<->[2], pyramider 4-7 simultan ordinate-mirror, polygoner 10-14 z-negering, entrance bar z-negation (255-sentinel), group delta_z negeret (JS assembleGroup size-cancellation udledt). Alle ~15 konsumenter flippet (collision/spawn/yaw/portal/portaler/tools) + entrance_yaw -> map_castle_yaw ((sv-90) mod 360). Verificeret: 21/21 tests, smoke EXIT=0, spawn-audit CLEAR, bot 30s uden panics, GPU-readback spawn-konsistent, portal-stats 257=257 MATCH. RESIDUAL: portal ±90-split spejlvendt mod JS (pose-konstanter kalibreret pra-flip) = egen follow-up.",
+  "note": "2026-12-24 turn 54: BRUGEREN ER PAA N09 OG KØRTE 'genvejen' PAA DESKTOPPEN — men N09-installationen er fra 549a005-eraen (pra strafe-fix 79bf4f8 og flip 26d54f6), saa 'intet er ændret' VAR FORVENTET. 4CE har ingen spillet-genvej (36 .lnk tjekket) — kun repo-binærer; vinduet fra 19:16 (PID 8156, target/release = nyt) kører stadig der. N09-redeploy launchet: delegate på caldor-systemproductname (claude-haiku-5-5) henter main.rs+geom.rs via tmpfiles (sha256-pin: 101da538.../12568d70...), bygger x11-recipe, tester, installerer med .bak-turn53, verificerer smoke+spawn-audit+timeout-vindue. Turn 53 holdt: flipZAxisCM portt 1:1 (26d54f6), 21/21 tests, smoke gront, portal-stats 257=257; residual: portal ±90-split spejlvendt mod JS (pose-konstanter pra-flip) = follow-up.",
   "steps": [
-    "World-Z-flip (flipZAxisCM-paritet) DONE + committet (26d54f6) — spejlvendt verden rettet i dataparitet med JS-referencen",
-    "Verifikation DONE headless: 21/21 engine-tests, smoke EXIT=0, spawn-audit first-session CLEAR, bot 30s stabil, GPU-readback OK",
-    "Release build + spill launchet på 4CE til bruger-retest",
-    "Afvent: bruger-retest på 4CE — gate-eksemplaret (nøgle til VENSTR for porten?), A/D-strafe, mus-look, LMB-skud (klik 1 = capture, klik 2 = skyd)",
-    "Derefter: portal-pose ±90-residual (B148-område), N09-redeploy (forny tmpfiles-upload med strafe-fix + flip)",
+    "N09-redeploy LANCERET: delegate bygger/installerer 26d54f6-filerne (main.rs+geom.rs) på N09 — afvent delegate-rapport",
+    "Derefter: bruger-click på N09's desktop-genvej (KDE 'Tillad opstart' kan poppe én gang) → retest: gate-nøgle til VENSTR?, spejlvendt nullet?, A/D, mus-look, LMB-skud (klik 1 = capture, klik 2 = skyd)",
+    "World-Z-flip (flipZAxisCM-paritet) DONE + committet (26d54f6) — headless-verificeret: 21/21 tests, smoke, spawn-audit CLEAR, bot 30s, GPU-readback, portal-stats 257=257",
+    "Senere: portal-pose ±90-residual (B148-område)",
     "Så: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 53,
+  "turns": 54,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T18:25:00.000Z",
-  "nextAction": "Brugeren retesteer på 4CE (spillet launchet med flip + strafe-fix): spejlvending nullet? Gate-nøgle til venstre? A/D + mus-look + LMB-skud?",
-  "reason": "Afventer brugerens retest-dom på 4CE efter world-Z-flip (26d54f6). Alt kode er landet og headless-verificeret; den endelige spejlvendings-dom kræver brugerens øjne (gate-eksemplaret).",
-  "next": "Retest-feedback afventes; derefter portal-pose ±90 + N09-redeploy."
+  "updatedAt": "2026-12-24T18:40:00.000Z",
+  "nextAction": "Afvent delegate på N09 (build+install af 26d54f6) → rapportér til bruger → bruger retesteer via desktop-genvejen på N09.",
+  "reason": "Brugeren kørte den GAMLE N09-installation (pra flip/strafe) — 'noget ændret sig' er en forventet observation. Deploy af nye filer i gang på N09 via delegate.",
+  "next": "Delegate-rapport fra N09 afventes; derefter bruger-retest på N09."
 }
