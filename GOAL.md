@@ -137,6 +137,33 @@
 
 ## Session log (newest first)
 
+### Cull-fix deployet på N09 + flip-matematik genennemgået (2026-12-24, turn 59)
+
+- **Rodårsag til "helt masse geometri mangler"**: Bevy StandardMaterial
+  defaulter `CullMode::Back` (bevy_pbr 0.20.1 pbr_material.rs:933), mens
+  JS-porten renderer `THREE.DoubleSide` (vr-render.js:175/1299). Verden-Z-
+  flippe inverterer polygon-winding (z-negation = reflection) → spejlede
+  flader blev culled usynlige. Fix `c3501bf`: `cull_mode: None` på alle
+  tre StandardMaterial-steder; 21/21 tests grønne.
+- **Redeploy på N09 LYKKEDES** (delegate, bundle `ee07f73e…` via
+  litterbox/catbox — .zip-navn krævet, hosts afviser .bundle): commit +
+  blob-hashs verificeret, tre cull-steder bekræftet i kilde, build exit 0,
+  49+6+19 tests grønne (audio fortsat fraværende — libasound2-dev),
+  binær sha256 `4bf2a296…`, smoke 104 areas 0 failures, spawn CLEAR.
+  Rollback: `.bak-turn58`.
+- **Flip-matematik genennemgået linje for linje** (JS vr-game.js:241-293
+  vs geom.rs): origin-flip, type 8↔9-swap + colors[0]↔[2], ordinate-mirror
+  KUN typer 4-7 (simultant, szw = wc(size_units[2])), polygon 10-14 som
+  tripler med z ved i≡2 mod 3 — ækvivalent. Intet degenereringsfund.
+- render-view sweep (6 views, area 1) pre/post cull-fix: identiske
+  histogrammer → culling påvirkede ikke spawn-viewet; brugerens retest
+  er afgørende. Vision-subagent blokeret: qwen3.5:27b ikke pullet,
+  openai-codex OAuth brudt (401 refresh_token_reused); ninfer-forsøg
+  igangværende.
+- **Næst**: bruger-retest på N09 (genvejen klikket — deploy bekræftet).
+  Geometri komplet → milepæl 1 lukket. Stadig manglende → symptomer +
+  global-room-merge-undersøgelse.
+
 ### N09-deploy LYKKEDES via catbox-ruten — binær opdateret, venter bruger-click (2026-12-24, turn 57)
 
 - Delegaten gennemførte alle skridt: litterbox-download (sha256 `30e46c20…`
