@@ -150,8 +150,11 @@
   room-merge — ren (this audit). Resterende mistænkt: view-/bruger-
   specifik — afventer brugerens retest-dom.
 - **Goal-cyklus 60/60 udtømt.** goal.json → blocked: retest-dom på N09
-  afventes (deploy bekrættet). ninfer-vision-subagent (9d8663da) kører
-  stadig på de 6 sweep-rendre.
+  afventes (deploy bekrættet). Alle tre vision-subagent-ruter mislykkedes
+  (qwen3.5:27b ikke pullet; openai-codex OAuth 401 refresh_token_reused;
+  ninfer connection error) — brugerens retest er eneste visuelle
+  verificationsrutte; sweep-rendrene ligger i shots/sweep/ til eventuel
+  senere vision-analyse.
 
 ### Cull-fix deployet på N09 + flip-matematik genennemgået (2026-12-24, turn 59)
 

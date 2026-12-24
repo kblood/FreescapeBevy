@@ -1,10 +1,9 @@
 {
   "status": "blocked",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 60 (cyklus 60/60 udtømt): Global-room-merge-audit REN — merge_global_objects (objects.rs:318) klone globalle objekter med raw units uden koordinattransformation; mergede objekter går gennem samme flip-påført geometri-bygning; zone 255 scale=1 verificeret. Alle tre mistænkte for 'manglende geometri' afklaret: flip-matematik ren (to audits), culling rettet (c3501bf, deployet på N09, binær 4bf2a296...), global-merge ren. Resterende: brugerens retest-dom på N09 + ninfer-vision-subagent (9d8663da, kører på 6 sweep-rendre i shots/sweep/).",
+  "note": "2026-12-24 turn 60 (cyklus 60/60 udtømt): Global-room-merge-audit REN — merge_global_objects (objects.rs:318) klone globalle objekter med raw units uden koordinattransformation; mergede objekter går gennem samme flip-påført geometri-bygning; zone 255 scale=1 verificeret. Alle tre mistænkte for 'manglende geometri' afklaret: flip-matematik ren (to audits), culling rettet (c3501bf, deployet på N09, binær 4bf2a296...), global-merge ren. Resterende: brugerens retest-dom på N09. Alle tre vision-subagent-ruter mislykkedes (qwen3.5:27b ikke pullet; openai-codex OAuth 401; ninfer connection error) — brugerens øjne er eneste verificationsrutte; sweep-rendre ligger i shots/sweep/.",
   "steps": [
     "Brugerens retest-dom på N09 (deploy bekræftet — genvejen klikket): geometri komplet? Hvis ja → milepæl 1 lukket; hvis nej → symptomer (hvad/hvor/x-ray vs tomrum) → view-specifik jagt",
-    "ninfer-vision-subagent-resultat (9d8663da) — analyser af 6 sweep-rendre, supplerer brugerens dom",
     "Næste cyklus: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)",
     "Valgfrit: N09-lydfix (sudo apt install libasound2-dev) — ikke blokkere"
   ],
@@ -12,7 +11,7 @@
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
   "updatedAt": "2026-12-24T23:15:00.000Z",
-  "nextAction": "Afvent brugerens retest-dom + ninfer-resultat; derefter milepæl 1 lukket eller view-specifik jagt. Ny cyklus til startmenu/WebXR.",
+  "nextAction": "Afvent brugerens retest-dom; derefter milepæl 1 lukket eller view-specifik jagt. Ny cyklus til startmenu/WebXR.",
   "reason": "Cyklus 60/60 udtømt; trin (1) afsluttes af brugerens retest-dom på N09 (cull-fix deployet og verificeret); alle motor-side mistænkte er auditeret rene.",
   "next": "Retest-dom modtages → milepæl 1 lukket eller dybere jagt; derefter ny goal-cyklus (startmenu, WebXR, 3DCK, Amiga/C64)."
 }
