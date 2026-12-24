@@ -137,6 +137,17 @@
 
 ## Session log (newest first)
 
+### FCL opcode-dækning auditoreret 2026-12-24 (0c54df0)
+- `--smoke-fcl-coverage`: alle 937 programmer / 4067 instruktioner (objekt-fcl +
+  område-blokke + globale) er klassificeret mod VM-dispatch + dokument inert-mængde;
+  hard-fail på ukendte opcodes. Resultat: **0 ukendte, OK**.
+- Ægte hul fundet og lukket: **op20 SETVAR** (43 instruktioner) faldt i wildcard —
+  nu implementeret (`vars[source] = destination` + sync_mirrors, jf. JS
+  vr-fcl.js SETVAR) med unit-test.
+- Inert-mængden verificeret mod både ScummVM 8bitDetokeniser.cpp og JS
+  fcl_parser.js: 0/21/22/25/26/27/35/39/40/41/42/43/48 (DELAY blokerer i
+  originalen; tilstanden appliedes med det samme her).
+
 ### Status-HUD renderer endelig 2026-12-24 (40e21aa)
 - Statuslinje (top): `<nøgler> · <score %07d> · <styrke-tier> · <ødelagte ånder> med
   spillets egne CM-streng (141, 135+shield/6, 133, jf. castle.cpp:523-544);=beskedlinje (bund).
