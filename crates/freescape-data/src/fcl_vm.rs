@@ -119,6 +119,12 @@ pub struct FclEffects {
     /// samples live in a separate data file we don't have (the JS port
     /// synthesises too, vr-sound.js SOUND_TABLE).
     pub sounds: Vec<(u8, bool)>,
+    /// Animation requests: target object ids (group id OR a child id of the
+    /// group). Opcode 37 STARTANIM — ScummVM instruction.cpp:783 resolves the
+    /// id to its group and calls start() (active = true, step NOT reset).
+    /// LOOP (41) / AGAIN (42) are tokenised by the parser but implemented by
+    /// neither ScummVM nor the JS port — inert, correctly so.
+    pub anims: Vec<u8>,
 }
 
 /// Signed int8 comparison helper (ScummVM casts both sides to int8).
@@ -426,8 +432,13 @@ fn execute_effect(
             // source, sync = opcode 28). No state mutation here.
             fx.sounds.push((instr.source as u8, instr.opcode == 28));
         }
+        37 => {
+            // STARTANIM: record the target id for the engine (group or child
+            // id — the engine resolves it to the group, ScummVM-style).
+            fx.anims.push(instr.source as u8);
+        }
         // 25 SPFX, 26 REDRAW, 27 DELAY, 35 SCREEN,
-        // 36 SETFLAGS, 37 STARTANIM, 41 LOOP, 42 AGAIN, 48 EXECUTE:
+        // 36 SETFLAGS, 41 LOOP, 42 AGAIN, 48 EXECUTE:
         // engine-side or animation-system concerns; recorded as executed
         // but no state mutation here (milestone 2b scope: state + GOTO).
         _ => {}
@@ -800,5 +811,24 @@ mod tests {
         let mut st = FclState::default();
         execute_stream(&ins, Condition::Collided, &mut view, &mut st);
         assert_eq!(st.printed, vec![8]);
+    }
+
+    /// STARTANIM (opcode 37) records the target id in FclEffects.anims
+    /// (ScummVM instruction.cpp:783 — the engine resolves id → group).
+    #[test]
+    fn test_startanim_recorded() {
+        let instrs = vec![FclInstruction {
+            condition: Condition::Collided,
+            token: "STARTANIM",
+            opcode: 37,
+            source: 42,
+            destination: 0,
+            additional: 0,
+        }];
+        let mut view = TestView::new();
+        let mut state = FclState::default();
+        let fx = execute_stream(&instrs, Condition::Collided, &mut view, &mut state);
+        assert_eq!(fx.anims, vec![42]);
+        assert!(fx.executed);
     }
 }

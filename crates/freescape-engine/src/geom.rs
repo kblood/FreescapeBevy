@@ -218,7 +218,13 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
 
 /// Build all triangles of an area, grouped by mapped EGA colour index.
 /// Face colours go through the area's DB colour map (`map_ega_color`).
-pub fn build_area(groups: &mut ColourGroups, o: &FObject, scale: u8, color_map: &[[u8; 4]]) {
+pub fn build_area(
+    groups: &mut ColourGroups,
+    o: &FObject,
+    scale: u8,
+    color_map: &[[u8; 4]],
+    delta: [f32; 3],
+) {
     // Skip objects that are invisible at runtime but visible in the file
     // (0x80 = initially invisible: rendered only after FCL reveals them —
     // milestone 2 handles that; for now they stay hidden).
@@ -232,6 +238,18 @@ pub fn build_area(groups: &mut ColourGroups, o: &FObject, scale: u8, color_map: 
         4..=9 => pyramid(&mut tris, o, scale),
         10..=14 => polygon(&mut tris, o, scale),
         _ => {} // 0 entrance, 2 sensor, 15 group: no direct geometry
+    }
+    if delta != [0.0; 3] {
+        // Group animation: shift every vertex (ScummVM Group::assemble moves
+        // the origin for solids and the ordinates for polygons — a uniform
+        // vertex shift is equivalent for both).
+        for t in &mut tris {
+            for v in &mut t.v {
+                v[0] += delta[0];
+                v[1] += delta[1];
+                v[2] += delta[2];
+            }
+        }
     }
     for t in tris {
         // Key colour (raw index 0) is NEVER drawn — it is the transparency

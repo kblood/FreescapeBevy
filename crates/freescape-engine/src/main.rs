@@ -21,7 +21,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
 use freescape_data::{
-    AreaView, CastleDb, Condition, FclState, ObjState, parse_area_conditions,
+    AreaView, CastleDb, Condition, FclState, FObject, ObjState, parse_area_conditions,
     parse_area_objects, parse_dos_db, parse_fcl, parse_global_conditions,
     rolling_xor_decrypt,
 };
@@ -330,6 +330,12 @@ struct GameState {
     /// HUD message line (JS showHud equivalent) + seconds left.
     hud_message: String,
     hud_timer: f32,
+    /// Group animation runtime state, keyed by (area_id, group_id). Persists
+    /// across area re-entry (ScummVM area-owned Groups; JS initGroupAnimations
+    /// C2). Restart replaces GameState wholesale = Group::reset.
+    group_anims: HashMap<(u8, u8), GroupAnim>,
+    /// 5 Hz group-step accumulator (ScummVM: 50 Hz _ticks / 10 = 5 steps/s).
+    anim_acc: f32,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -480,7 +486,7 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
                 None => objects.clone(),
             }
         };
-        gs.areas.insert(area_id, AreaData {
+        let ad_new = AreaData {
             area_id,
             name,
             objects,
@@ -492,7 +498,9 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             condition_blocks,
             object_ids,
             default_states,
-        });
+        };
+        init_group_anims(gs, &ad_new);
+        gs.areas.insert(area_id, ad_new);
     }
     Some(())
 }
@@ -513,6 +521,25 @@ fn build_area_meshes(
 ) {
     let Some(ad) = gs.areas.get(&gs.current_area) else { return };
     let scale = area_scale(gd, ad.area_id);
+    // Group animation deltas: child id → offset (resolved lists match init).
+    let mut delta_map: HashMap<u8, [f32; 3]> = HashMap::new();
+    for g in ad
+        .objects
+        .iter()
+        .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
+    {
+        let Some(sta) = gs.group_anims.get(&(ad.area_id, g.id)) else {
+            continue;
+        };
+        let kids = resolved_kids(&ad.render_objects, g);
+        for (i, &ki) in kids.iter().enumerate() {
+            if let Some(d) = sta.deltas.get(i) {
+                if *d != [0.0; 3] {
+                    delta_map.insert(ad.render_objects[ki].id, *d);
+                }
+            }
+        }
+    }
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
     for o in &ad.render_objects {
         let st = gs.obj_states.get(&(ad.area_id, o.id))
@@ -521,7 +548,8 @@ fn build_area_meshes(
         if st.invisible || st.destroyed {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+        let delta = delta_map.get(&o.id).copied().unwrap_or([0.0; 3]);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta);
     }
     for (ci, tris) in groups.into_iter().enumerate() {
         if tris.is_empty() {
@@ -665,6 +693,8 @@ fn setup(
         keys_collected: Vec::new(),
         hud_message: String::new(),
         hud_timer: 0.0,
+        group_anims: HashMap::new(),
+        anim_acc: 0.0,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1120,7 +1150,7 @@ fn run_stream(
         area_ids,
         needs_rebuild,
     };
-    let fx = freescape_data::execute_stream(instrs, trigger, &mut view, fcl);
+    let mut fx = freescape_data::execute_stream(instrs, trigger, &mut view, fcl);
     if !fx.executed {
         return false;
     }
@@ -1148,8 +1178,36 @@ fn run_stream(
     let printed_last = fcl.printed.last().copied();
     let cinematic = fcl.cinematic.take();
     let has_goto = !fcl.gotos.is_empty();
+    let anim_targets = std::mem::take(&mut fx.anims);
     if let Some(p) = printed_last {
         set_hud(gs, &resolve_message(&gd.strings, &gd.riddles, p), 5.0);
+    }
+    // STARTANIM: resolve each target to its group (id match, else a child
+    // match) and start() it — active = true, step NOT reset (ScummVM
+    // Group::start; JS B118). Destroyed groups refuse (instruction.cpp:796).
+    for target in &anim_targets {
+        let area_id = gs.current_area;
+        let Some(ad) = gs.areas.get(&area_id) else {
+            continue;
+        };
+        let gid = ad
+            .objects
+            .iter()
+            .find(|o| o.obj_type == 15 && o.id == *target)
+            .map(|o| o.id)
+            .or_else(|| {
+                ad.objects
+                    .iter()
+                    .find(|o| o.obj_type == 15 && o.child_ids.contains(target))
+                    .map(|o| o.id)
+            });
+        if let Some(gid) = gid {
+            if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                if !st.destroyed {
+                    st.active = true;
+                }
+            }
+        }
     }
     if let Some(cin) = cinematic {
         println!("  [{}] cinematic chain: {} hops, tail from {}",
@@ -1255,6 +1313,8 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         keys_collected: Vec::new(),
         hud_message: String::new(),
         hud_timer: 0.0,
+        group_anims: HashMap::new(),
+        anim_acc: 0.0,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1269,6 +1329,252 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         "  RESTART: area {} entrance {}",
         gd.db.start_area, gd.db.start_entrance
     );
+}
+
+/// ScummVM group-step cadence: 50 Hz _ticks / 10 (freescape.cpp:448,
+/// area.cpp:238) = 5 steps per second of wall clock.
+const GROUP_STEP_SECS: f32 = 0.2;
+
+/// Runtime state of one type-15 group animation. File data is never mutated:
+/// `deltas` are per-child position offsets (metres) applied at mesh build,
+/// parallel to the group's RESOLVED child list (child ids present in the
+/// area's merged object set — JS initGroupAnimations skips missing children).
+#[derive(Clone)]
+struct GroupAnim {
+    /// Current op index; -1 = parked (rewound or finished).
+    step: i32,
+    active: bool,
+    deltas: Vec<[f32; 3]>,
+    /// Set by a 0x20 vis op: the group stays destroyed for the rest of the
+    /// run (JS C2; STARTANIM refuses destroyed groups, instruction.cpp:796).
+    destroyed: bool,
+}
+
+/// File-space origin of an object in metres (pos_units / max(1, scale)).
+fn file_origin(o: &FObject, s: f32) -> [f32; 3] {
+    [
+        o.pos_units[0] as f32 / s,
+        o.pos_units[1] as f32 / s,
+        o.pos_units[2] as f32 / s,
+    ]
+}
+
+/// Resolved child indices (into `objects`) for a group's child_ids, in order.
+fn resolved_kids(objects: &[FObject], g: &FObject) -> Vec<usize> {
+    g.child_ids
+        .iter()
+        .filter_map(|cid| objects.iter().position(|o| o.id == *cid))
+        .collect()
+}
+
+/// ScummVM Group::assemble (group.cpp:92-108): child world position =
+/// 32*opPos/scale + rigid offset (origins[i] - origins[0]). No world-Z flip
+/// here — that is the JS port's three.js convention. The delta is stored
+/// relative to the FILE origin so re-assembling from a new base is stable.
+fn assemble_group(geo: &AreaGeo, g: &FObject, st: &mut GroupAnim) {
+    let Some(op) = g.group_ops.get(st.step as usize) else {
+        return;
+    };
+    let s = geo.scale.max(1) as f32;
+    let base = [
+        op.position[0] as f32 / s,
+        op.position[1] as f32 / s,
+        op.position[2] as f32 / s,
+    ];
+    let kids = resolved_kids(&geo.objects, g);
+    if kids.is_empty() {
+        return;
+    }
+    let o0 = file_origin(&geo.objects[kids[0]], s);
+    for (i, &ki) in kids.iter().enumerate() {
+        if i >= st.deltas.len() {
+            break;
+        }
+        let ko = file_origin(&geo.objects[ki], s);
+        let new_origin = [
+            base[0] + ko[0] - o0[0],
+            base[1] + ko[1] - o0[1],
+            base[2] + ko[2] - o0[2],
+        ];
+        st.deltas[i] = [
+            new_origin[0] - ko[0],
+            new_origin[1] - ko[1],
+            new_origin[2] - ko[2],
+        ];
+    }
+}
+
+/// ScummVM Group::step (group.cpp:196-204): advance while active; park at
+/// the end (active = false, step = -1). After a rewind (step = -1) this
+/// resumes at op 0.
+fn step_group(st: &mut GroupAnim, ops_len: usize) {
+    if !st.active {
+        return;
+    }
+    // JS: `step < ops.length - 1` — with step = -1 (rewound) this is
+    // true, so the group resumes at op 0.
+    if (st.step as i64) + 1 < ops_len as i64 {
+        st.step += 1;
+    } else {
+        st.active = false;
+        st.step = -1;
+    }
+}
+
+/// First-build initialisation (JS initGroupAnimations / ScummVM Group ctor):
+/// every group of the area starts active at step 0; existing records persist
+/// across re-entries (C2). Called from area_data after the AreaData insert.
+fn init_group_anims(gs: &mut GameState, ad: &AreaData) {
+    for g in ad
+        .objects
+        .iter()
+        .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
+    {
+        gs.group_anims
+            .entry((ad.area_id, g.id))
+            .or_insert_with(|| GroupAnim {
+                step: 0,
+                active: true,
+                deltas: vec![[0.0; 3]; resolved_kids(&ad.render_objects, g).len()],
+                destroyed: false,
+            });
+    }
+}
+
+/// Step every active group of the current area once (5 Hz). Mirrors JS
+/// tickGroupAnimations + runGroupOp + ScummVM Group::run. Returns true when
+/// any op ran (the caller flags a mesh rebuild).
+fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
+    let area_id = gs.current_area;
+    let Ok(geo) = area_geo(gd, area_id) else {
+        return false;
+    };
+    // Which groups should step? (short-lived borrows of gs)
+    let todo: Vec<u8> = geo
+        .objects
+        .iter()
+        .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
+        .filter(|g| {
+            gs.group_anims
+                .get(&(area_id, g.id))
+                .is_some_and(|st| {
+                    st.active
+                        && st.step >= 0
+                        && (st.step as usize) < g.group_ops.len()
+                })
+        })
+        .map(|g| g.id)
+        .collect();
+    let mut changed = false;
+    for gid in todo {
+        let Some(g) = geo
+            .objects
+            .iter()
+            .find(|o| o.obj_type == 15 && o.id == gid)
+        else {
+            continue;
+        };
+        let ops_len = g.group_ops.len();
+        let step_now = gs
+            .group_anims
+            .get(&(area_id, gid))
+            .map(|st| st.step)
+            .unwrap_or(-1);
+        if step_now < 0 || step_now as usize >= ops_len {
+            continue;
+        }
+        // Op snapshot: file data is immutable, and the condition branch needs
+        // &mut gs for run_stream while `geo` (gd-level) stays borrowed.
+        let op = g.group_ops[step_now as usize].clone();
+        let mut rewound_stop = false;
+        if op.opcode == 0x80 || op.opcode == 0xFF {
+            if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                st.step = -1;
+                st.active = true;
+            }
+            if op.opcode == 0xFF {
+                rewound_stop = true;
+            }
+        }
+        if !rewound_stop {
+            // 0x01: run the op's condition FCL with the Collided trigger
+            // (JS runGroupOp: executeFCL(cond.instructions, area, 'COLLIDED')).
+            if op.opcode & 0x01 != 0 && !op.condition.is_empty() {
+                let instrs = freescape_data::parse_fcl(&op.condition);
+                run_stream(gd, gs, &instrs, Condition::Collided, "groupop", sfx);
+            }
+            // 0x10: assemble + park + step++; 0x00: assemble only.
+            if op.opcode & 0x10 != 0 {
+                if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                    assemble_group(&geo, g, st);
+                    st.active = false;
+                    st.step += 1;
+                }
+                changed = true;
+            } else if op.opcode == 0x00 {
+                if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                    assemble_group(&geo, g, st);
+                }
+                changed = true;
+            }
+            // 0x08 gate: make visible, then 0x20 destroy / 0x40 invisible
+            // (JS runGroupOp order: visible -> destroyed -> invisible).
+            if op.opcode & 0x08 != 0 {
+                let kids: Vec<u8> = g
+                    .child_ids
+                    .iter()
+                    .copied()
+                    .filter(|cid| geo.objects.iter().any(|o| o.id == *cid))
+                    .collect();
+                if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+                    if op.opcode & 0x20 != 0 {
+                        st.destroyed = true;
+                    }
+                }
+                for cid in &kids {
+                    let e = gs.obj_states.entry((area_id, *cid)).or_default();
+                    if op.opcode & 0x20 != 0 {
+                        e.destroyed = true;
+                    }
+                    if op.opcode & 0x40 != 0 {
+                        e.invisible = true;
+                    }
+                    if op.opcode & 0x08 != 0 {
+                        e.invisible = false;
+                    }
+                }
+                changed = true;
+            }
+        }
+        if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
+            step_group(st, ops_len);
+        }
+        changed = true;
+    }
+    changed
+}
+
+/// 5 Hz wall-clock group animation tick (JS tickGroupAnimations cadence).
+fn tick_group_anims(
+    mut gs: ResMut<GameState>,
+    gd: Res<GameData>,
+    mut sfx: ResMut<Sfx>,
+    time: Res<Time>,
+) {
+    if gs.game_over || gs.game_won {
+        return;
+    }
+    gs.anim_acc += time.delta_secs();
+    let mut changed = false;
+    while gs.anim_acc >= GROUP_STEP_SECS {
+        gs.anim_acc -= GROUP_STEP_SECS;
+        if step_area_groups(&mut gs, &gd, &mut sfx) {
+            changed = true;
+        }
+    }
+    if changed {
+        gs.needs_rebuild = true;
+    }
 }
 
 /// Show a HUD message for `secs` seconds (JS showHud(text, ms) equivalent).
@@ -1738,7 +2044,7 @@ fn smoke() -> i32 {
             Ok(objects) => {
                 let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
                 for o in &objects {
-                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map);
+                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3]);
                 }
                 let tris: usize = groups.iter().map(|g| g.len()).sum();
                 let cols = objects.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
@@ -1824,6 +2130,8 @@ fn smoke() -> i32 {
                     keys_collected: Vec::new(),
                     hud_message: String::new(),
                     hud_timer: 0.0,
+                    group_anims: HashMap::new(),
+                    anim_acc: 0.0,
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -2203,7 +2511,7 @@ fn render_view() -> i32 {
         if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
     }
     let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
 
@@ -2331,7 +2639,7 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
     }
     Ok(AreaGeo {
         area_id,
@@ -3327,7 +3635,7 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (player_control, portal_activation, portal_render, hud_update))
+        .add_systems(Update, (player_control, tick_group_anims, portal_activation, portal_render, hud_update))
         .run();
 }
 #[cfg(test)]
@@ -3355,6 +3663,8 @@ mod tests {
             keys_collected: Vec::new(),
             hud_message: String::new(),
             hud_timer: 0.0,
+            group_anims: HashMap::new(),
+            anim_acc: 0.0,
             timer: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
@@ -3373,8 +3683,69 @@ mod tests {
             child_ids,
             offset1: [0, 0, 0],
             offset2: [0, 0, 0],
+            group_ops: Vec::new(),
             fcl_bytes: Vec::new(),
         }
+    }
+
+    /// Synthetic AreaGeo for animation tests.
+    fn synth_geo(objects: Vec<freescape_data::FObject>, scale: u8) -> AreaGeo {
+        AreaGeo {
+            area_id: 1,
+            scale,
+            objects,
+            tris: Vec::new(),
+            sky: [0, 0, 0],
+            floor_y: 0.0,
+            centre: [0.0, 0.0],
+        }
+    }
+
+    #[test]
+    fn assemble_group_rigid_delta() {
+        // Two cubes at x=32 and x=64 (scale 1 → metres = units), one group
+        // whose op 0 is an assemble (0x10) at position [0,32,0].
+        let mut a = synth_obj(1, 1, vec![]);
+        a.pos_units = [32, 0, 0];
+        let mut b = synth_obj(1, 2, vec![]);
+        b.pos_units = [64, 0, 0];
+        let mut g = synth_obj(15, 20, vec![1, 2]);
+        g.group_ops = vec![freescape_data::GroupOp {
+            opcode: 0x10,
+            position: [0, 32, 0],
+            condition: Vec::new(),
+        }];
+        let geo = synth_geo(vec![a, b, g.clone()], 1);
+        let mut st = GroupAnim {
+            step: 0,
+            active: true,
+            deltas: vec![[0.0; 3]; 2],
+            destroyed: false,
+        };
+        assemble_group(&geo, &g, &mut st);
+        // Rigid: both children get the SAME delta = base - child0 origin
+        // = [0,32,0] - [32,0,0] = [-32, 32, 0].
+        assert_eq!(st.deltas[0], st.deltas[1]);
+        assert_eq!(st.deltas[0], [-32.0, 32.0, 0.0]);
+    }
+
+    #[test]
+    fn step_group_parks_and_resumes() {
+        let mut st = GroupAnim {
+            step: 1,
+            active: true,
+            deltas: vec![],
+            destroyed: false,
+        };
+        step_group(&mut st, 3);
+        assert_eq!((st.step, st.active), (2, true));
+        step_group(&mut st, 3);
+        assert_eq!((st.step, st.active), (-1, false)); // parked at end
+        // Rewind (step -1 + active) resumes at op 0.
+        st.step = -1;
+        st.active = true;
+        step_group(&mut st, 3);
+        assert_eq!((st.step, st.active), (0, true));
     }
 
     #[test]
