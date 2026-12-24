@@ -9,8 +9,8 @@
     "Derefter: gruppe-animationer (STARTANIM/LOOP/AGAIN-paced resume som JS deferred FCL), fald/gravity-død, HUD-message-visning i spillet",
     "Portal-tuning venter på visuel game-run; derefter WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 2,
+  "turns": 16,
   "maxTurns": 40,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T11:02:04.229Z"
+  "updatedAt": "2026-12-24T11:26:57.384Z"
 }

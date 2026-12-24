@@ -16,6 +16,8 @@
 use bevy::{
     input::mouse::AccumulatedMouseMotion,
     prelude::*,
+    sprite::{Anchor, Text2d},
+    text::{FontSize, TextColor, TextFont},
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
 use freescape_data::{
@@ -325,6 +327,9 @@ struct GameState {
     countdown: i64,
     countdown_acc: f32,
     keys_collected: Vec<u8>,
+    /// HUD message line (JS showHud equivalent) + seconds left.
+    hud_message: String,
+    hud_timer: f32,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -658,6 +663,8 @@ fn setup(
         countdown: CASTLE_COUNTDOWN_INIT,
         countdown_acc: 0.0,
         keys_collected: Vec::new(),
+        hud_message: String::new(),
+        hud_timer: 0.0,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -679,6 +686,21 @@ fn setup(
     commands.insert_resource(ActivePortals::default());
     // Audio device probe: None (silent) when no device — headless-safe.
     commands.insert_resource(Sfx(sfx::SoundBank::new()));
+
+    // HUD message line (Text2d, bottom centre — JS showHud equivalent).
+    // Anchor picks the viewport reference point; the Transform offsets it.
+    commands.spawn((
+        Text2d::new(""),
+        TextFont {
+            font_size: FontSize::Px(26.0),
+            ..default()
+        },
+        TextColor(Color::WHITE),
+        Anchor::BOTTOM_CENTER,
+        Transform::from_translation(Vec3::new(0.0, 48.0, 0.0)),
+        Visibility::Hidden,
+        HudText,
+    ));
 
     let sky = ad.sky;
     commands.spawn((
@@ -1123,8 +1145,12 @@ fn run_stream(
         }
     }
     // Last uses of the fcl/view borrows — then the cinematic can claim gs.
+    let printed_last = fcl.printed.last().copied();
     let cinematic = fcl.cinematic.take();
     let has_goto = !fcl.gotos.is_empty();
+    if let Some(p) = printed_last {
+        set_hud(gs, &resolve_message(&gd.strings, &gd.riddles, p), 5.0);
+    }
     if let Some(cin) = cinematic {
         println!("  [{}] cinematic chain: {} hops, tail from {}",
             label, cin.steps.len(), cin.trailing_from);
@@ -1227,6 +1253,8 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         countdown: CASTLE_COUNTDOWN_INIT,
         countdown_acc: 0.0,
         keys_collected: Vec::new(),
+        hud_message: String::new(),
+        hud_timer: 0.0,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1241,6 +1269,37 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         "  RESTART: area {} entrance {}",
         gd.db.start_area, gd.db.start_entrance
     );
+}
+
+/// Show a HUD message for `secs` seconds (JS showHud(text, ms) equivalent).
+fn set_hud(gs: &mut GameState, text: &str, secs: f32) {
+    gs.hud_message = text.to_string();
+    gs.hud_timer = secs;
+}
+
+/// HUD message entity marker (Text2d line at the bottom centre).
+#[derive(Component)]
+struct HudText;
+
+/// Decay the HUD timer and sync the Text2d entity.
+fn hud_update(
+    mut text_q: Query<(&mut Text2d, &mut Visibility), With<HudText>>,
+    mut gs: ResMut<GameState>,
+    time: Res<Time>,
+) {
+    if gs.hud_timer > 0.0 {
+        gs.hud_timer -= time.delta_secs();
+    }
+    for (mut t, mut vis) in text_q.iter_mut() {
+        if gs.hud_timer > 0.0 && !gs.hud_message.is_empty() {
+            if t.0 != gs.hud_message {
+                t.0 = gs.hud_message.clone();
+            }
+            *vis = Visibility::Visible;
+        } else {
+            *vis = Visibility::Hidden;
+        }
+    }
 }
 
 /// Castle Master per-tick rules, ScummVM-authentic: tryToCollectKey +
@@ -1264,6 +1323,11 @@ fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
             }
             gs.keys_collected.push(key_id);
             println!("  KEY COLLECTED ({}/10)", gs.keys_collected.len());
+            set_hud(
+                gs,
+                &format!("KEY COLLECTED ({}/10)", gs.keys_collected.len()),
+                2.0,
+            );
         }
         gs.fcl.vars[CASTLE_VAR_LAST_KEY] = 0;
     }
@@ -1294,10 +1358,9 @@ fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
     // countdown expired (message 1, the "OVERPOWERED" timeout).
     if gs.fcl.bits[CASTLE_WIN_BIT] != 0 || gs.current_area == CASTLE_WIN_AREA {
         gs.game_won = true;
-        println!(
-            "  GAME WON: {}",
-            resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_WIN)
-        );
+        let msg = resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_WIN);
+        println!("  GAME WON: {}", msg);
+        set_hud(gs, &msg, 8.0); // JS showEndScreen shows 8000 ms
         return;
     }
     if gs.fcl.shield == 0 {
@@ -1307,10 +1370,9 @@ fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
     }
     if gs.countdown <= 0 {
         gs.game_over = true;
-        println!(
-            "  GAME OVER (timeout): {}",
-            resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_TIMEOUT)
-        );
+        let msg = resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_TIMEOUT);
+        println!("  GAME OVER (timeout): {}", msg);
+        set_hud(gs, &msg, 6.0); // JS OVERPOWERED shows 6000 ms
     }
 }
 
@@ -1600,10 +1662,9 @@ fn player_control(
         let pmax = [player.pos.x + PR, floor_y + PH, player.pos.z + PR];
         if crushed_by_groups(&objects_snapshot, &states_snapshot, &shot_targets, pmin, pmax) {
             gs.game_over = true;
-            println!(
-                "  GAME OVER (crushed): {}",
-                resolve_message(&gd.strings, &gd.riddles, 3)
-            );
+            let msg = resolve_message(&gd.strings, &gd.riddles, 3);
+            println!("  GAME OVER (crushed): {}", msg);
+            set_hud(&mut gs, &msg, 5.0);
         }
     }
 
@@ -1761,6 +1822,8 @@ fn smoke() -> i32 {
                     countdown: CASTLE_COUNTDOWN_INIT,
                     countdown_acc: 0.0,
                     keys_collected: Vec::new(),
+                    hud_message: String::new(),
+                    hud_timer: 0.0,
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -3173,7 +3236,7 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (player_control, portal_activation, portal_render))
+        .add_systems(Update, (player_control, portal_activation, portal_render, hud_update))
         .run();
 }
 #[cfg(test)]
@@ -3199,6 +3262,8 @@ mod tests {
             countdown: CASTLE_COUNTDOWN_INIT,
             countdown_acc: 0.0,
             keys_collected: Vec::new(),
+            hud_message: String::new(),
+            hud_timer: 0.0,
             timer: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
