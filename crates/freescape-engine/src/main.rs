@@ -3218,6 +3218,7 @@ fn smoke() -> i32 {
     // areas and whether the win conditions are reachable: area 74 in the
     // graph, or any FCL site that SETs game bit 31.
     let mut reach: HashSet<u8> = HashSet::new();
+    let mut key_areas: HashSet<u8> = HashSet::new();
     let mut queue: Vec<u8> = vec![gd.db.start_area];
     reach.insert(gd.db.start_area);
     let mut setbit31 = 0usize;
@@ -3257,6 +3258,25 @@ fn smoke() -> i32 {
             .filter(|i| i.opcode == 12 && i.source == 31)
             .count();
     }
+    // Key pickup staging (SETVAR v32 = key id 1..=10) — scanned over ALL
+    // areas AFTER the BFS (a scan inside it would only see reachable
+    // areas, making the check vacuous).
+    for area in &gd.db.areas {
+        let Ok(geo) = area_geo(&gd, area.area_id) else { continue };
+        for o in &geo.objects {
+            if o.fcl_bytes.is_empty() {
+                continue;
+            }
+            for i in freescape_data::parse_fcl(&o.fcl_bytes) {
+                if i.opcode == 20
+                    && i.source == 32
+                    && (1..=10).contains(&(i.destination as i32))
+                {
+                    key_areas.insert(area.area_id);
+                }
+            }
+        }
+    }
     let unreachable: Vec<u8> = gd.db.areas.iter()
         .map(|a| a.area_id)
         .filter(|a| !reach.contains(a))
@@ -3274,6 +3294,17 @@ fn smoke() -> i32 {
         setbit31);
     if !unreachable.is_empty() {
         println!("  unreachable areas: {:?}", unreachable);
+    }
+    // Campaign completeness: every key-pickup site must live in a reachable
+    // area (the staged id 1..=10 is what var 31 counts toward the win).
+    let keys_off: Vec<u8> = key_areas.iter().copied().filter(|a| !reach.contains(a)).collect();
+    println!(
+        "key sites: {} staging areas, all reachable: {}",
+        key_areas.len(),
+        if keys_off.is_empty() { "yes" } else { "NO" }
+    );
+    if !keys_off.is_empty() {
+        println!("  KEYS IN UNREACHABLE AREAS: {:?}", keys_off);
     }
     // smoke-portal: P1 single-doorway pipeline on the first areas that have
     // an outgoing connection. "ok" = destination geometry visible through
@@ -3326,7 +3357,7 @@ fn smoke() -> i32 {
         }
     }
     println!("smoke-portal-sib: {} areas show >=1 activatable aperture, max siblings {}", sib_areas, sib_max);
-    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || (portal_tested > 0 && portal_ok == 0) {
+    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || !keys_off.is_empty() || (portal_tested > 0 && portal_ok == 0) {
         1
     } else {
         0
