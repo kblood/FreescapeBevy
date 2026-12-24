@@ -137,6 +137,17 @@
 
 ## Session log (newest first)
 
+### Crawl + sensor-polish 2026-12-24
+- **Crawl-stance** (ScummVM pressedKey castle.cpp:453-503): C-tast skifter
+  crawl/walk; crawl = halv fart (JS 50/100), 2.5-høj kasse, øje 2.0; rise i
+  lav passage afvises med besked 11 ("NOT ENOUGH ROOM"), shield <= 3 giver
+  besked 12; var 30 (k8bitVariableCrawling) spejlet. `blocked_by`/`blocked`
+  tar jetzt højde-parameter. Test `stance_height_gates_low_passages`.
+- **Fald-død UDSAT** (bevidst): vor motor har analytisk gulvplan uden hul —
+  ægte fald-død kræver gulv-højdekort + tyngdekraft = multi-level-milepæl.
+  Kampagnen er gennemspillbar uden; JS-parity-note i GOAL.md.
+
+
 ### N09-deploy 2026-12-24 (kørt)
 - **Castle Master kører på N09** (Kubuntu/Desk 09, T3-miljø `caldor-systemproductname`):
   `/home/caldor/Games/FreescapeBevy/{freescape-engine, data/, castlemaster.png}` +

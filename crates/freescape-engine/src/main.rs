@@ -51,6 +51,11 @@ mod sfx {
 const EYE_HEIGHT: f32 = 3.5;
 /// Walk speed, metres per second.
 const SPEED: f32 = 14.0;
+/// Crawl stance: half speed (JS stance speeds 50 vs 100), 2.5-unit box
+/// and a 2.0-unit eye (standing eye is 3.5).
+const CRAWL_SPEED_FRAC: f32 = 0.5;
+const CRAWL_HEIGHT: f32 = 2.5;
+const EYE_CRAWL: f32 = 2.0;
 /// Mouse sensitivity.
 const SENS: f32 = 0.0022;
 /// TIMEOUT trigger period, seconds (ScummVM: ~10 s).
@@ -175,11 +180,18 @@ fn polygon_passes_through(o: &freescape_data::FObject) -> bool {
 }
 
 /// First collider overlapping a player AABB centred at (x, z); None = free.
-fn blocked_by(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> Option<u8> {
+/// `height` is the stance height above the floor (5.0 standing, 2.5 crawling
+/// — ScummVM _playerHeightNumber / JS stance heightIndex).
+fn blocked_by(
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+    floor_y: f32,
+    x: f32,
+    z: f32,
+    height: f32,
+) -> Option<u8> {
     const PLAYER_RADIUS: f32 = 0.9;
-    const PLAYER_HEIGHT: f32 = 5.0;
     let pmin = [x - PLAYER_RADIUS, floor_y, z - PLAYER_RADIUS];
-    let pmax = [x + PLAYER_RADIUS, floor_y + PLAYER_HEIGHT, z + PLAYER_RADIUS];
+    let pmax = [x + PLAYER_RADIUS, floor_y + height, z + PLAYER_RADIUS];
     for (id, mn, mx) in colliders {
         if pmin[0] < mx[0] && pmax[0] > mn[0]
             && pmin[1] < mx[1] && pmax[1] > mn[1]
@@ -205,8 +217,14 @@ fn shot_hit(targets: &[(u8, [f32; 3], [f32; 3])], p: Vec3) -> Option<u8> {
     None
 }
 
-fn blocked(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> bool {
-    blocked_by(colliders, floor_y, x, z).is_some()
+fn blocked(
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+    floor_y: f32,
+    x: f32,
+    z: f32,
+    height: f32,
+) -> bool {
+    blocked_by(colliders, floor_y, x, z, height).is_some()
 }
 
 /// Non-collider shot targets whose volume contains the player (walk-through
@@ -357,6 +375,8 @@ struct GameState {
     sensor_acc: f32,
     /// Area-101 mouse creature (group 28) armed for the current visit.
     creature_armed: bool,
+    /// Crawl stance (ScummVM k8bitVariableCrawling var 30; JS heightIndex 0).
+    crawling: bool,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -625,12 +645,12 @@ fn build_area_meshes(
 
 /// Nudge a position out of colliders along ±x (used for spawn safety).
 fn nudge_out(ad: &AreaData, mut x: f32, z: f32) -> f32 {
-    if !blocked(&ad.colliders, ad.floor_y, x, z) {
+    if !blocked(&ad.colliders, ad.floor_y, x, z, 5.0) {
         return x;
     }
     for &dx in &[4.0f32, -4.0, 8.0, -8.0, 12.0, -12.0] {
         x += dx;
-        if !blocked(&ad.colliders, ad.floor_y, x, z) {
+        if !blocked(&ad.colliders, ad.floor_y, x, z, 5.0) {
             return x;
         }
         x -= dx;
@@ -727,6 +747,7 @@ fn setup(
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
+        crawling: false,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1350,6 +1371,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
+        crawling: false,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1979,6 +2001,47 @@ fn player_control(
         }
     }
 
+    // ── Crawl toggle (C): lower always; rise needs headroom ───────────
+    // ScummVM CastleEngine::pressedKey (castle.cpp:453-503): standing up in
+    // a low passage is refused with "NOT ENOUGH ROOM" (msg 11) and blocked
+    // entirely at shield <= 3 (msg 12); lowering into crawl always works
+    // (msg 13), standing back up announces walk (msg 14).
+    if keys.just_pressed(KeyCode::KeyC) && !gs.game_over && !gs.game_won {
+        let standing = !blocked_by(&colliders, floor_y, player.pos.x, player.pos.z, 5.0).is_some();
+        if gs.crawling {
+            if !standing {
+                set_hud(
+                    &mut gs,
+                    &resolve_message(&gd.strings, &gd.riddles, 11),
+                    2.5,
+                );
+            } else if gs.fcl.shield <= 3 {
+                set_hud(
+                    &mut gs,
+                    &resolve_message(&gd.strings, &gd.riddles, 12),
+                    2.5,
+                );
+            } else {
+                gs.crawling = false;
+                gs.fcl.vars[30] = 0;
+                set_hud(
+                    &mut gs,
+                    &resolve_message(&gd.strings, &gd.riddles, 14),
+                    2.0,
+                );
+            }
+        } else {
+            gs.crawling = true;
+            gs.fcl.vars[30] = 1;
+            set_hud(
+                &mut gs,
+                &resolve_message(&gd.strings, &gd.riddles, 13),
+                2.0,
+            );
+        }
+    }
+    let stance_h = if gs.crawling { CRAWL_HEIGHT } else { 5.0 };
+
     // ── Look ──────────────────────────────────────────────────────────
     player.yaw -= motion.delta.x * SENS;
     player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
@@ -2035,25 +2098,26 @@ fn player_control(
     let mut moved = false;
     let mut collided_obj: Option<u8> = None;
     if dir.length_squared() > 0.0 {
-        let step = dir.normalize() * SPEED * time.delta_secs();
+        let speed = SPEED * if gs.crawling { CRAWL_SPEED_FRAC } else { 1.0 };
+        let step = dir.normalize() * speed * time.delta_secs();
         moved = true;
         // Axis-separated movement: slide along walls.
-        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x + step.x, player.pos.z) {
+        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h) {
             collided_obj = Some(id);
         } else {
             player.pos.x += step.x;
         }
-        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x, player.pos.z + step.z) {
+        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x, player.pos.z + step.z, stance_h) {
             collided_obj = collided_obj.or(Some(id));
         } else {
             player.pos.z += step.z;
         }
     }
-    player.pos.y = floor_y + EYE_HEIGHT;
+    player.pos.y = floor_y + if gs.crawling { EYE_CRAWL } else { EYE_HEIGHT };
 
     // COLLIDED: object FCL on the blocked edge (once per collision), area +
     // global on every moved frame (ScummVM re-checks after each movement).
-    let now_blocked = blocked(&colliders, floor_y, player.pos.x, player.pos.z);
+    let now_blocked = blocked(&colliders, floor_y, player.pos.x, player.pos.z, stance_h);
     if let Some(id) = collided_obj {
         if !gs.was_blocked {
             println!("COLLIDED → object {} in area {}", id, gs.current_area);
@@ -2083,7 +2147,7 @@ fn player_control(
         &shot_targets,
         &collider_ids,
         (player.pos.x, player.pos.z),
-        player.pos.y - EYE_HEIGHT,
+        floor_y,
     );
     let entered: Vec<u8> = new_inside.difference(&gs.inside_ids).copied().collect();
     gs.inside_ids = new_inside;
@@ -2317,6 +2381,7 @@ fn smoke() -> i32 {
                     under_fire: false,
                     sensor_acc: 0.0,
                     creature_armed: false,
+                    crawling: false,
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -3853,6 +3918,7 @@ mod tests {
             under_fire: false,
             sensor_acc: 0.0,
             creature_armed: false,
+            crawling: false,
             timer: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
@@ -3891,6 +3957,17 @@ mod tests {
             condition_blocks: Vec::new(),
             default_states: HashMap::new(),
         }
+    }
+
+    #[test]
+    fn stance_height_gates_low_passages() {
+        // A ceiling plate at y 3.0..4.0 spanning the whole floor.
+        let colliders = vec![(7u8, [-10.0, 3.0, -10.0], [10.0, 4.0, 10.0])];
+        // Standing (5.0) is blocked; crawling (2.5) slips under.
+        assert_eq!(blocked_by(&colliders, 0.0, 0.0, 0.0, 5.0), Some(7));
+        assert_eq!(blocked_by(&colliders, 0.0, 0.0, 0.0, CRAWL_HEIGHT), None);
+        assert!(blocked(&colliders, 0.0, 0.0, 0.0, 5.0));
+        assert!(!blocked(&colliders, 0.0, 0.0, 0.0, CRAWL_HEIGHT));
     }
 
     #[test]
