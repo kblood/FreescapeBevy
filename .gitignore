@@ -10,3 +10,4 @@ ref-*.png
 cmp.py
 live*.png
 shots/
+selftest*.png
