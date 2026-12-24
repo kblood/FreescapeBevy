@@ -31,6 +31,64 @@ struct World {
     pitch: f32,
     /// Area floor height (lowest object bottom).
     floor_y: f32,
+    /// Solid AABBs of the area: (min, max) per collider.
+    colliders: Vec<([f32; 3], [f32; 3])>,
+}
+
+/// Player collision radius in metres.
+const PLAYER_RADIUS: f32 = 0.9;
+/// Player height above the floor for collision (eye + headroom).
+const PLAYER_HEIGHT: f32 = 5.0;
+
+/// Solid collider AABB for an object, or None if it doesn't block walking.
+///
+/// NOTE (castle-ir): the JS port distinguishes `solidBox` from the raw render
+/// extent; milestone 1 uses the render AABB. Refine when FCL portals land.
+fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f32; 3])> {
+    use freescape_data::world_coord;
+    let w = |r: u8| world_coord(r, scale) as f32 / 32.0;
+    let mn = [w(o.pos_units[0]), w(o.pos_units[1]), w(o.pos_units[2])];
+    let mx = [
+        mn[0] + w(o.size_units[0]),
+        mn[1] + w(o.size_units[1]),
+        mn[2] + w(o.size_units[2]),
+    ];
+    match o.obj_type {
+        1 => Some((mn, mx)), // cube: fully solid
+        3 => {
+            // rectangle: walls block, floors/ceilings (sy == 0) don't
+            if o.size_units[1] == 0 {
+                return None;
+            }
+            // inflate the zero-thickness axis so the wall is solid
+            let mut mn2 = mn;
+            let mut mx2 = mx;
+            for a in 0..3 {
+                if mx[a] - mn[a] < 0.01 {
+                    mn2[a] -= 0.25;
+                    mx2[a] += 0.25;
+                }
+            }
+            Some((mn2, mx2))
+        }
+        4..=9 => Some((mn, mx)), // pyramids: bounding box blocks
+        _ => None,
+    }
+}
+
+/// Would a player AABB centred at (x, z) overlap any collider?
+fn blocked(colliders: &[([f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> bool {
+    let pmin = [x - PLAYER_RADIUS, floor_y, z - PLAYER_RADIUS];
+    let pmax = [x + PLAYER_RADIUS, floor_y + PLAYER_HEIGHT, z + PLAYER_RADIUS];
+    for (mn, mx) in colliders {
+        if pmin[0] < mx[0] && pmax[0] > mn[0]
+            && pmin[1] < mx[1] && pmax[1] > mn[1]
+            && pmin[2] < mx[2] && pmax[2] > mn[2]
+        {
+            return true;
+        }
+    }
+    false
 }
 
 #[derive(Component)]
@@ -155,11 +213,30 @@ fn setup(
     let centre = (min + max) * 0.5;
     println!("area bounds: {:?} .. {:?}", min, max);
 
+    // Solid colliders from geometry objects.
+    let colliders: Vec<([f32; 3], [f32; 3])> = objects.iter()
+        .filter_map(|o| collider_aabb(o, area.scale))
+        .collect();
+    println!("colliders: {}", colliders.len());
+
+    // Spawn safety: if the centre is inside a collider, nudge along +x/-x.
+    let mut start = Vec3::new(centre.x, min.y + EYE_HEIGHT, centre.z);
+    if blocked(&colliders, min.y, start.x, start.z) {
+        for &dx in &[4.0f32, -4.0, 8.0, -8.0, 12.0, -12.0] {
+            start.x += dx;
+            if !blocked(&colliders, min.y, start.x, start.z) {
+                break;
+            }
+            start.x -= dx;
+        }
+    }
+
     commands.insert_resource(World {
-        pos: Vec3::new(centre.x, min.y + EYE_HEIGHT, centre.z),
+        pos: start,
         yaw: 0.0,
         pitch: 0.0,
         floor_y: min.y,
+        colliders,
     });
 
     commands.spawn((
@@ -169,7 +246,7 @@ fn setup(
             ..default()
         },
         MainCam,
-        Transform::from_translation(Vec3::new(centre.x, min.y + EYE_HEIGHT, centre.z)),
+        Transform::from_translation(start),
     ));
 
     // Sun: Freescape is unlit, but a soft directional light gives the flat
@@ -218,7 +295,14 @@ fn player_control(
     if keys.pressed(KeyCode::KeyA) { dir -= right; }
     if keys.pressed(KeyCode::KeyD) { dir += right; }
     if dir.length_squared() > 0.0 {
-        world.pos += dir.normalize() * SPEED * time.delta_secs();
+        let step = dir.normalize() * SPEED * time.delta_secs();
+        // Axis-separated movement: slide along walls.
+        if !blocked(&world.colliders, world.floor_y, world.pos.x + step.x, world.pos.z) {
+            world.pos.x += step.x;
+        }
+        if !blocked(&world.colliders, world.floor_y, world.pos.x, world.pos.z + step.z) {
+            world.pos.z += step.z;
+        }
     }
     world.pos.y = world.floor_y + EYE_HEIGHT;
 
@@ -228,7 +312,53 @@ fn player_control(
     }
 }
 
+/// Headless smoke test: parse the DB, build every area's geometry, print
+/// stats. Exit code 0 = all areas parsed and meshed. No window, no GPU.
+fn smoke() -> i32 {
+    let (dec, db) = load_db();
+    let lang_raw = std::fs::read(data_dir().join("CMLE")).expect("CMLE missing");
+    let lang_dec = rolling_xor_decrypt(&lang_raw, 24);
+    let strings = freescape_data::read_lang_strings(&lang_dec, 0x11, 400);
+
+    let mut total_objs = 0usize;
+    let mut total_tris = 0usize;
+    let mut total_colliders = 0usize;
+    let mut failed = 0usize;
+    for area in &db.areas {
+        let name = freescape_data::resolve_area_name(&strings, area.area_id, area.name_index)
+            .unwrap_or_default();
+        match parse_area_objects(&dec, area.offset, area.object_count, area.scale) {
+            Ok(objects) => {
+                let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+                for o in &objects {
+                    geom::build_area(&mut groups, o, area.scale, &db.color_map);
+                }
+                let tris: usize = groups.iter().map(|g| g.len()).sum();
+                let cols = objects.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
+                total_objs += objects.len();
+                total_tris += tris;
+                total_colliders += cols;
+                println!("area {:3} {:20} objs {:3} tris {:6} colliders {:3}", area.area_id, name, objects.len(), tris, cols);
+            }
+            Err(e) => {
+                eprintln!("area {} ({}): PARSE FAILED: {}", area.area_id, name, e);
+                failed += 1;
+            }
+        }
+    }
+    println!("smoke: {} areas, {} objects, {} triangles, {} colliders, {} failures",
+        db.areas.len(), total_objs, total_tris, total_colliders, failed);
+    if failed > 0 { 1 } else { 0 }
+}
+
 fn main() {
+    // --smoke: headless verification of the data + geometry pipeline (no
+    // window, no GPU). Prints stats and exits. NEVER run the plain binary
+    // from an agent shell — it opens a window and blocks.
+    if std::env::args().any(|a| a == "--smoke") {
+        std::process::exit(smoke());
+    }
+
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
