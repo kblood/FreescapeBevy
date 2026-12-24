@@ -137,6 +137,19 @@
 
 ## Session log (newest first)
 
+### N09-deploy LYKKEDES (b9ade76) + DIAG-compilefix (549a005) (2026-12-24)
+- **N09 koerer nu b9ade76**: intro/titelplade + HUD-koer + bevy_ui-migration
+  (wash-fix) + spawn-fix. Release-build groent (56.6s), smoke EXIT=0
+  (104 areas, 2533 objects, 0 failures), binar kopieret til install-mapten
+  (bak-turn41 taget). Brugeren kan playteste nu — husk "Tillad opstart"
+  ved Plasma-dialogen.
+- **DIAG-blok compile-fejl fundet af N09-testtargetet**: b9ade76's
+  FREESCAPE_DIAG-block brugte add_systems-tuple med save_to_disk — ikke en
+  gyldig Bevy-systemkonfiguration (release upaavirket: cfg(debug_assertions)).
+  Rettet i `549a005` med custom `diag_save_bmp` observer (parallel
+  session's tilgang, verificeret: 0 fejl, 21/21 tests). Fix-depleter
+  sendt til N09 via tmpfiles.org.
+
 ### bevy_ui-migration reddet + committet (b9ade76) — wash-fix verificeret (2026-12-24)
 - Parallel session havde migreret HUD + intro fra Camera2d/Text2d-overlay
   til **bevy_ui Node/Text** (ui_pass inde i Core3d) — det rettede
