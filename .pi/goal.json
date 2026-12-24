@@ -1,14 +1,12 @@
 {
-  "status": "done",
-  "goal": "Milepæl 2b + 3: FCL VM (globale conditions, GOTO, VIS/INVIS, bits/variabler) + navigationsgraf + kobling af VM til skydning af døre i freescape-engine",
-  "note": "Mål 2b + 3 komplet ved 9b0bee4. Turn 8 walk-through-arbejde (51 ikke-collider-døre) er nu committet. KORREKTION: en tidigare 'afslut'-instruktion kom fra en videresendt T3-agent-besked (flagget 'not the user'), ikke fra brugeren — brugeren bekræftede at de ikke sagde stop og bød om at fortsætte + committe.",
+  "status": "in_progress",
+  "goal": "Milepæl 3 (portals): see-through døre + headless selv-visuel kontrol (CPU-rasterizer → BMP). P0 aperture-detektion komplet.",
+  "note": "2b+3 was done at 9b0bee4. Now continuing the portal milestone. This session: 53eaeee (walk-through), b2fa76d (portal plan), 9d35e0c (aperture probe), 3e0546e (P0 aperture detection + golden, 46/46 tests green). User asked me to find a way to do my OWN visual verification (headless rasterizer) instead of handing every visual check to them. Working rules: commit after each finished step, keep tests green, use --smoke/headless (no GUI window), long builds in background with a log.",
   "steps": [
-    "2b.1 FCL VM: game state + execution — DONE 51224c1",
-    "2b.2 VM tests grønne — DONE (40/40 incl. fuzz 442f8f6)",
-    "3.1 Navigationsgraf — DONE 7f7c754 (KEY FINDING: ingen id-254 blobs i CM; navigation = COLLIDED GOTO på geometriske objekter, 275 kanter + 31 area-condition blocks, golden 0 mismatches)",
-    "3.2 Kobling: skydning af døre kører FCL — DONE b2bc817 (SHOT/COLLIDED/TIMEOUT + GOTO + mesh rebuild) + c0a69bc (entré-ankomst) + 74bf4d3 (PRINT CMLE) + 9b0bee4 (275 skysbare døre)",
-    "3.3 --smoke verificerer uden GUI — DONE f795e54 (obj-FCL 1766 runs/318 gotos) + 442f8f6 (fuzz)",
-    "Walk-through COLLIDED (51 ikke-collider-døre: inside_volumes + edge-detektion + ankomst-seed) — buildet + smoke-testet (exit 0, '51 walk-through covered'), NU COMMITTED",
-    "Verifikation: 40/40 tests grønne; smoke exit 0 (104 areas, 2533 objects, 275 nav-kanter, 275 shootable, 22 resolvet beskeder)"
+    "P0 — aperture detection (black-opening rule, field notes §4): DONE 3e0546e — 530 openings, golden 0 mismatches, 46/46 tests green",
+    "Selv-visuel kontrol: headless CPU-rasterizer (--render-view → BMP, kører før Bevy-init som --smoke) — IN PROGRESS",
+    "P1 — single-portal PoC (texture-based vs stencil — afventer brugeres valg) — PENDING",
+    "P2 — pose math (destTravelYawDeg) — PENDING",
+    "Åbne spørgsmål til brugeren: (1) texture-based vs stencil, (2) Quest som mål (P4 draw-call budget), (3) destination-room state freshness"
   ]
 }

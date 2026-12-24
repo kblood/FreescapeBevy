@@ -28,6 +28,7 @@ use std::path::PathBuf;
 
 mod geom;
 mod palette;
+mod raster;
 
 /// Eye height above the area floor, in metres (Freescape units / 32).
 const EYE_HEIGHT: f32 = 3.5;
@@ -1128,12 +1129,130 @@ fn smoke() -> i32 {
     }
 }
 
+/// Headless first-person render of an area to a BMP for **self visual
+/// verification** — no window, no GPU, no Bevy init (runs like `--smoke`).
+/// Usage:
+///   freescape-engine --render-view [area_id] [--yaw deg] [--pitch deg]
+///                    [--out path.bmp] [--w px] [--h px]
+/// Defaults: the DB's start area, yaw=0 pitch=0, render.bmp, 640x480.
+fn render_view() -> i32 {
+    let args: Vec<String> = std::env::args().collect();
+    let mut area_id: Option<u8> = None;
+    let mut yaw = 0.0f32;
+    let mut pitch = 0.0f32;
+    let mut out = String::from("render.bmp");
+    let mut w = 640usize;
+    let mut h = 480usize;
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--render-view" {
+            if i + 1 < args.len() {
+                if let Ok(id) = args[i + 1].parse::<u8>() {
+                    area_id = Some(id);
+                    i += 1;
+                }
+            }
+        } else if a == "--yaw" && i + 1 < args.len() {
+            yaw = args[i + 1].parse().unwrap_or(yaw);
+            i += 1;
+        } else if a == "--pitch" && i + 1 < args.len() {
+            pitch = args[i + 1].parse().unwrap_or(pitch);
+            i += 1;
+        } else if a == "--out" && i + 1 < args.len() {
+            out = args[i + 1].clone();
+            i += 1;
+        } else if a == "--w" && i + 1 < args.len() {
+            w = args[i + 1].parse().unwrap_or(w);
+            i += 1;
+        } else if a == "--h" && i + 1 < args.len() {
+            h = args[i + 1].parse().unwrap_or(h);
+            i += 1;
+        }
+        i += 1;
+    }
+
+    let gd = load_game_data();
+    let want = area_id.unwrap_or(gd.db.start_area);
+    let Some(area) = gd.db.areas.iter().find(|a| a.area_id == want) else {
+        eprintln!("render-view: area {} not found", want);
+        return 1;
+    };
+    let scale = area.scale;
+    let objects = match parse_area_objects(&gd.dec, area.offset, area.object_count, scale) {
+        Ok(o) => o,
+        Err(e) => {
+            eprintln!("render-view: parse area {}: {}", want, e);
+            return 1;
+        }
+    };
+    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+
+    // Bounds (skip entrance/group) for camera placement + floor height.
+    let mut min_p = [f32::MAX; 3];
+    let mut max_ps = [f32::MIN; 3];
+    for o in &objects {
+        if o.obj_type == 0 || o.obj_type == 15 {
+            continue;
+        }
+        for k in 0..3 {
+            let p = wc(o.pos_units[k]);
+            let s = wc(o.size_units[k]);
+            min_p[k] = min_p[k].min(p);
+            max_ps[k] = max_ps[k].max(p + s);
+        }
+    }
+    let floor_y = if min_p[0] == f32::MAX { 0.0 } else { min_p[1] };
+
+    // Triangles, skipping objects the file marks invisible/destroyed.
+    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+    for o in &objects {
+        if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
+            continue;
+        }
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+    }
+    let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
+
+    // Camera at the bounding-box centre, eye height.
+    let pos = [
+        (min_p[0] + max_ps[0]) * 0.5,
+        floor_y + EYE_HEIGHT,
+        (min_p[2] + max_ps[2]) * 0.5,
+    ];
+    let sky_f = palette::sky_colour(&gd.db.color_map, area.flags);
+    let sky = [
+        (sky_f[0] * 255.0) as u8,
+        (sky_f[1] * 255.0) as u8,
+        (sky_f[2] * 255.0) as u8,
+    ];
+    let mvp = raster::camera_mvp(pos, yaw, pitch, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    let r = raster::render(&tris, &mvp, sky, w, h);
+    if let Err(e) = r.save_bmp(&out) {
+        eprintln!("render-view: write {}: {}", out, e);
+        return 1;
+    }
+    let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
+        .unwrap_or_else(|| format!("area {}", area.area_id));
+    println!(
+        "render-view: area {} '{}' -> {} ({} tris, {}x{}, yaw={} pitch={}, pos=[{:.1},{:.1},{:.1}], floor_y={:.1}, sky=[{},{},{}], bounds=[{:.0},{:.0}]..[{:.0},{:.0}])",
+        want, name, out, tris.len(), w, h, yaw, pitch, pos[0], pos[1], pos[2], floor_y,
+        sky[0], sky[1], sky[2], min_p[0], min_p[2], max_ps[0], max_ps[2]
+    );
+    0
+}
+
 fn main() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
     // binary from an agent shell — it opens a window and blocks.
     if std::env::args().any(|a| a == "--smoke") {
         std::process::exit(smoke());
+    }
+    // --render-view: headless software render of an area to a BMP so the
+    // agent can visually verify its own work (no window, no GPU).
+    if std::env::args().any(|a| a == "--render-view") {
+        std::process::exit(render_view());
     }
 
     App::new()
