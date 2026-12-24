@@ -83,6 +83,19 @@ cargo build -p freescape-engine --features xr
 ./target/debug/freescape-engine --smoke-spawn-audit  # spawn safety: first-session hard gate + lethal-overlap info
 ```
 
+### Visual verification: GPU readback is the truth, DWM capture is not
+
+`tools/cap.ps1` (DWM `CopyFromScreen`) shows the Bevy scene **black/washed**
+and dims overlay text — it does NOT reflect what the renderer produced
+(verified 2026-12-24: cap showed 0% title yellow while the GPU readback
+showed 1.0% bright EGA yellow). The reliable capture is Bevy's own
+`Screenshot` readback: run with `FREESCAPE_DIAG=1` (and `FREESCAPE_NO_INTRO=1`
+for gameplay scenes without the title plate); after ~6 s the engine writes
+**`shots/diag.bmp`** (1280×720, the whole window incl. UI) — analyse that.
+Ground truth from it: area 1 = 40.5% geometry in EXACT EGA colours
+((170,170,170) 15.7%, (0,170,170) 9.6%, sky (0,0,0)); any washed grey
+((28,28,29)-family) in diag.bmp is a real renderer regression.
+
 ### N09 access (updated 2026-12-24)
 
 The old SSH route `caldor@192.168.50.17` now lands on **raspberrypi400** —

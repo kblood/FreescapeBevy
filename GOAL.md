@@ -137,6 +137,21 @@
 
 ## Session log (newest first)
 
+### Self-test: intro-tekst fixet + GPU-readback er sandhedskilden (2026-12-24)
+- **Intro-tekst laegdeling rettet**: baggrunden (90%-alpha) dækkede teksten
+  (title renderede i ~10% lysstyrke); ZIndex(-1) på rodnode crashed ui_pass
+  hardt. Fix: baggrunden ER centreringskolonnens node (børn tegnes over
+  forærerens baggrund). GPU-readback verificerer: 1.0% klar EGA-gullig
+  titel paa 76% moerk baggrund, teal-verden skimter igennem.
+- **DWM cap.ps1 er upaalidelig** (CopyFromScreen viser sort/vasket + stoer
+  tekstdaempning) — `FREESCAPE_DIAG=1` → `shots/diag.bmp` er sandhedskilden
+  (documenteret i AGENTS.md). Gameplay-scene verifieret: eksakte EGA-colors,
+  ingen wash.
+- **Subagentens yaw-fix landet** (477d294): "sortskaerms"-arealer (16/25/30/
+  36) var kigte-retning, ikke render-fejl — entrance_yaw() port af JS
+  positionRigForArrival. N09-redeploy (yaw + intro-fix) sendt via
+  tmpfiles.org under denne turn.
+
 ### N09-deploy LYKKEDES (b9ade76) + DIAG-compilefix (549a005) (2026-12-24)
 - **N09 koerer nu b9ade76**: intro/titelplade + HUD-koer + bevy_ui-migration
   (wash-fix) + spawn-fix. Release-build groent (56.6s), smoke EXIT=0
