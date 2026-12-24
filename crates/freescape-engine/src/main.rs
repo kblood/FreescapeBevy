@@ -4638,6 +4638,7 @@ fn portal_stats() -> i32 {
     let gd = load_game_data();
     let mut hist = [0i32; 4]; // -90, 0, 90, 180
     let mut off_grid = 0usize;
+    let mut off_grid_rots: Vec<f32> = Vec::new();
     let mut same_area = 0usize;
     let mut dead = 0usize;
     let mut no_apo = 0usize;
@@ -4709,8 +4710,18 @@ fn portal_stats() -> i32 {
                     } else {
                         ent_fb += 1;
                     }
-                    let q = (p.rotation / 90.0).round() * 90.0;
-                    if (p.rotation - q).abs() < 1.0 {
+                    // Normalise into (-180, 180] first: 270 == -90 and
+                    // -270 == 90, both grid-aligned — bucketing the raw
+                    // angle pushed them into off-grid.
+                    let mut r = p.rotation % 360.0;
+                    if r > 180.0 {
+                        r -= 360.0;
+                    }
+                    if r <= -180.0 {
+                        r += 360.0;
+                    }
+                    let q = (r / 90.0).round() * 90.0;
+                    if (r - q).abs() < 1.0 {
                         match q as i32 {
                             -90 => hist[0] += 1,
                             0 => hist[1] += 1,
@@ -4720,6 +4731,7 @@ fn portal_stats() -> i32 {
                         }
                     } else {
                         off_grid += 1;
+                        off_grid_rots.push(p.rotation);
                     }
                 }
                 None => dead += 1,
@@ -4737,6 +4749,18 @@ fn portal_stats() -> i32 {
     println!(
         "portal-stats: R histogram  -90:{}  0:{}  90:{}  180:{}  off-grid {}",
         hist[0], hist[1], hist[2], hist[3], off_grid
+    );
+    // Honest comparison: the B148 reference (257) matches our GRID-ONLY total
+    // exactly (271 - 14). The off-grid ones are entrance-fallback yaws at
+    // 5-degree granularity (parser rot[i] = 5*sizeUnits[i], mapCastleYaw port
+    // verified byte-identical vs vr-render.js) — data-driven, the reference
+    // histogram evidently did not count them.
+    let grid_total: usize = hist.iter().map(|&x| x as usize).sum();
+    println!(
+        "portal-stats: grid-only {} vs B148 total 257 {}  (off-grid rots: {:?})",
+        grid_total,
+        if grid_total == 257 { "MATCH" } else { "differ" },
+        off_grid_rots
     );
     println!("portal-stats: B148 reference  -90:79  0:59  90:59  180:60");
     0

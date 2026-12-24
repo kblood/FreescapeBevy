@@ -291,6 +291,16 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   implementering) ville have dræbt spilleren instant i ~358 spawns.
   Rigtigt fald-død kræver elevation (tyngdekraft + standing-on-geometry) =
   milestone-arbejde. Probe beholdt som informativ (`--smoke-floors`).
+- **2026-12-24** — Portal-stats parity-gennemgang: `--portal-stats` viser
+  271 connections, heraf 249 geometry-resolverede (ALLE grid-aligned) og 22
+  entrance-fallback, hvoraf 14 off-grid (rots 50/40/30/140/-130 — 5°-
+  granularity fra parserens `rot[i] = 5*sizeUnits[i]`, verificeret
+  byte-identisk mod JS parser.js:322 + mapCastleYaw vr-render.js:1879).
+  **Grid-only-total 257 = B148-referencens total 257 — MATCH**; reference-
+  histogrammen medregnede altså åbenlyst ikke off-grid. Per-bucket-
+ fordelingen afvider stadig (±7-8) uden B148-methodik at genoplive —
+  dokumenteret som åbent, men decode-stien er referat-faithful. Tool opdateret
+  med grid-only-comparison + off-grid-rotationsoversigt.
 - **2026-12-24** — Parity-trin, 3 commits: (1) **cinematic multi-hop GOTO**
   (e12e45a): VM detekterer GOTO-kæder adskilt kun af REDRAWs (11 kægestart i
   CM-data — drawbridge/church-roof-flingen er reel); engine takster hops à
