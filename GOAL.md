@@ -291,6 +291,12 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   implementering) ville have dræbt spilleren instant i ~358 spawns.
   Rigtigt fald-død kræver elevation (tyngdekraft + standing-on-geometry) =
   milestone-arbejde. Probe beholdt som informativ (`--smoke-floors`).
+- **2026-12-24** — WebXR-research (milepæl 4) konkluderet: ingen
+  OpenXR-crate understøtter Bevy 0.20 endnu; bevy_mod_openxr 0.6.0
+  targeter 0.19 med åben port-PR #212; browser-WebXR er ikke brugbar —
+  kun native OpenXR. Plan: følge/porte PR #212 (eller vendor 0.6.0 mod en
+  0.19-pinet gren) og afklare konflikter med overlay-Camera2d-HUD'en +
+  RenderLayers-portalerne. AGENTS.md milepæl 4 opdateret.
 - **2026-12-24** — Milepåls-status + åben post: portal-billedets Y-
   orientering i Bevy-passen (RenderTarget::Image → quad) er ikke endeligt
   afkræftet — kildescan (bevy_render/bevy_camera 0.20.1) og web-søgning gav

@@ -97,7 +97,7 @@ cargo build --release -p freescape-engine --no-default-features --features x11
 | 1 | Bevy renders areas: Freescape types 1–14, palettes, first-person walk (desktop) |
 | 2 | FCL VM in Rust, verified against ScummVM semantics |
 | 3 | Doorways + stencil portals (port of `vr-portals.js`) |
-| 4 | WebXR: native OpenXR (bevy_oxr) + wasm desktop build |
+| 4 | WebXR: native OpenXR only — no crate supports Bevy 0.20 yet (research 2026-12-24): bevy_mod_openxr 0.6.0 targets 0.19 with open port PR #212; browser WebXR not usable. Plan: watch/port PR #212 or vendor 0.6.0 against 0.19-pinned branch; check conflicts with the overlay Camera2d HUD + RenderLayers portals |
 | 5 | 3DCK I/II project loader on the same core |
 | 6 | Amiga backend (`retro-machine`), then C64 |
 
