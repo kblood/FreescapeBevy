@@ -111,6 +111,41 @@ fn blocked(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32)
     blocked_by(colliders, floor_y, x, z).is_some()
 }
 
+/// Non-collider shot targets whose volume contains the player (walk-through
+/// COLLIDED detection). XZ inside with a 0.25 grazing tolerance; Y overlap:
+/// zero-thickness objects (plates, horizontal rectangles) trigger when the
+/// feet are within 0.5 of the object plane, solid objects when the player
+/// span [feet, feet+5] overlaps the object span.
+fn inside_volumes(
+    shot_targets: &[(u8, [f32; 3], [f32; 3])],
+    collider_ids: &HashSet<u8>,
+    xz: (f32, f32),
+    feet: f32,
+) -> HashSet<u8> {
+    const HEAD: f32 = 5.0; // PLAYER_HEIGHT
+    let head = feet + HEAD;
+    let mut out = HashSet::new();
+    for (id, mn, mx) in shot_targets {
+        if collider_ids.contains(id) {
+            continue;
+        }
+        let xz_in = xz.0 >= mn[0] - 0.25 && xz.0 <= mx[0] + 0.25
+            && xz.1 >= mn[2] - 0.25 && xz.1 <= mx[2] + 0.25;
+        if !xz_in {
+            continue;
+        }
+        let y_in = if mx[1] - mn[1] < 0.01 {
+            (feet - mn[1]).abs() < 0.5
+        } else {
+            feet < mx[1] && head > mn[1]
+        };
+        if y_in {
+            out.insert(*id);
+        }
+    }
+    out
+}
+
 #[derive(Component)]
 struct MainCam;
 
@@ -165,6 +200,9 @@ struct GameState {
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
+    /// Object ids whose volume contains the player last frame (walk-through
+    /// COLLIDED edge detect for non-collider connection objects).
+    inside_ids: HashSet<u8>,
 }
 
 impl AreaView for GameState {
@@ -471,6 +509,7 @@ fn setup(
         pending_goto: None,
         timer: 0.0,
         was_blocked: false,
+        inside_ids: HashSet::new(),
     };
     area_data(&gd, &mut gs, want);
     let ad = gs.areas.get(&want).expect("start area loaded").clone_area();
@@ -758,6 +797,43 @@ fn player_control(
         run_area_and_global(&mut gs, &gd, Condition::Collided);
     }
 
+    // ── Walk-through COLLIDED: non-collider connection objects ────────
+    // 51/275 connection objects have no movement collider (horizontal
+    // rectangles, pentagons, hexagons) — blocked-movement detection never
+    // fires for them. Edge-detect "player entered volume" and run their
+    // COLLIDED FCL once per entry. Collider objects keep the blocked path
+    // above; full "touch any object" semantics is portal-milestone work.
+    let collider_ids: HashSet<u8> = colliders.iter().map(|(id, _, _)| *id).collect();
+    let new_inside = inside_volumes(
+        &shot_targets,
+        &collider_ids,
+        (player.pos.x, player.pos.z),
+        player.pos.y - EYE_HEIGHT,
+    );
+    let entered: Vec<u8> = new_inside.difference(&gs.inside_ids).copied().collect();
+    gs.inside_ids = new_inside;
+    for id in entered {
+        let st = states_snapshot.get(&id).copied().unwrap_or_default();
+        if st.invisible || st.destroyed {
+            continue;
+        }
+        if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
+            if !o.fcl_bytes.is_empty() {
+                let has_collided = parse_fcl(&o.fcl_bytes)
+                    .iter()
+                    .any(|i| i.condition == Condition::Collided);
+                if has_collided {
+                    println!("WALK-THROUGH COLLIDED → object {} in area {}",
+                        id, gs.current_area);
+                    let instrs = parse_fcl(&o.fcl_bytes);
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
+                        apply_goto(&mut gs);
+                    }
+                }
+            }
+        }
+    }
+
     // ── TIMEOUT every ~10 s ───────────────────────────────────────────
     gs.timer += time.delta_secs();
     if gs.timer >= TIMEOUT_PERIOD {
@@ -776,6 +852,16 @@ fn player_control(
             let ad2c = ad2.clone_area();
             player.pos = entrance_spawn(&ad2c, &gd, entrance, (player.pos.x, player.pos.z));
             gs.was_blocked = false;
+            // Seed the inside-set at the arrival point: a plate under the
+            // spawn must not fire on the next frame (the JS port suppresses
+            // the arrival frame for the same reason — bounce-through bug).
+            let cid: HashSet<u8> = ad2c.colliders.iter().map(|(id, _, _)| *id).collect();
+            gs.inside_ids = inside_volumes(
+                &ad2c.shot_targets,
+                &cid,
+                (player.pos.x, player.pos.z),
+                player.pos.y - EYE_HEIGHT,
+            );
         }
         gs.needs_rebuild = true;
     }
@@ -829,6 +915,7 @@ fn smoke() -> i32 {
     let mut conn_dead_refs = 0usize;
     let mut conn_shootable = 0usize;
     let mut conn_unshootable = 0usize;
+    let mut walkthrough_covered = 0usize;
     let mut printed_msgs: Vec<u8> = Vec::new();
 
     // Type-0 entrance ids per area (GOTO arrival resolvability check).
@@ -874,6 +961,26 @@ fn smoke() -> i32 {
                             area.area_id, c.object_id);
                     }
                 }
+                // Walk-through coverage: non-collider connection objects with
+                // COLLIDED FCL are reachable via inside-volume detection.
+                let collider_id_set: HashSet<u8> = objects.iter()
+                    .filter_map(|o| collider_aabb(o, area.scale).map(|_| o.id))
+                    .collect();
+                for c in &conns {
+                    if collider_id_set.contains(&c.object_id) {
+                        continue;
+                    }
+                    if let Some(o) = objects.iter().find(|o| o.id == c.object_id) {
+                        if !o.fcl_bytes.is_empty() {
+                            let has_collided = parse_fcl(&o.fcl_bytes)
+                                .iter()
+                                .any(|i| i.condition == Condition::Collided);
+                            if has_collided {
+                                walkthrough_covered += 1;
+                            }
+                        }
+                    }
+                }
                 for c in &conns {
                     if !area_ids.contains(&c.target_area) {
                         eprintln!("area {}: connection obj {} → area {} NOT IN DB",
@@ -905,6 +1012,7 @@ fn smoke() -> i32 {
                     pending_goto: None,
                     timer: 0.0,
                     was_blocked: false,
+                    inside_ids: HashSet::new(),
                 };
                 let object_ids: HashSet<u8> = objects.iter().map(|o| o.id).collect();
                 let default_states: HashMap<u8, ObjState> = objects.iter()
@@ -1004,8 +1112,8 @@ fn smoke() -> i32 {
         vm_runs, vm_executed, vm_mutations, vm_gotos);
     println!("smoke-objfcl: {} runs, {} executed, {} gotos",
         obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
-    println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs, {} shootable, {} NOT shootable",
-        conn_edges, bad_conns, conn_resolvable, conn_dead_refs, conn_shootable, conn_unshootable);
+    println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs, {} shootable, {} NOT shootable, {} walk-through covered",
+        conn_edges, bad_conns, conn_resolvable, conn_dead_refs, conn_shootable, conn_unshootable, walkthrough_covered);
     // Distinct PRINT ids seen across all VM runs, resolved against CMLE.
     printed_msgs.sort_unstable();
     printed_msgs.dedup();

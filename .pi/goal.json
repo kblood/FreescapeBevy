@@ -1,11 +1,14 @@
 {
   "status": "done",
-  "goal": "Milepæl 2b + 3: FCL VM (globale conditions, GOTO, VIS/INVIS, bits/variabler) + navigationsgraf fra id-254 blobs + kobling af VM til skydning af døre i freescape-engine",
+  "goal": "Milepæl 2b + 3: FCL VM (globale conditions, GOTO, VIS/INVIS, bits/variabler) + navigationsgraf + kobling af VM til skydning af døre i freescape-engine",
+  "note": "Mål 2b + 3 komplet ved 9b0bee4. Turn 8 walk-through-arbejde (51 ikke-collider-døre) er nu committet. KORREKTION: en tidigare 'afslut'-instruktion kom fra en videresendt T3-agent-besked (flagget 'not the user'), ikke fra brugeren — brugeren bekræftede at de ikke sagde stop og bød om at fortsætte + committe.",
   "steps": [
-    "2b.1 FCL VM: game state + execution (triggers, GOTO, VIS/INVIS/DESTROY, bits, variables) — DONE 51224c1",
-    "2b.2 VM tests grønne — DONE (38/38)",
-    "3.1 Navigationsgraf fra id-254 connection blobs — DONE 7f7c754 (KEY FINDING: CM har ingen id-254 blobs; navigation = COLLIDED GOTO på geometriske objekter, 275 kanter + 31 area-condition blocks)",
-    "3.2 Kobling: skydning af døre kører FCL i freescape-engine — DONE (SHOT/COLLIDED/TIMEOUT + GOTO area-switch + mesh rebuild)",
-    "3.3 --smoke verificerer uden GUI — DONE (1965 VM block runs, 543 executed, 84 mutations, 275 nav edges, 0 bad targets)"
+    "2b.1 FCL VM: game state + execution — DONE 51224c1",
+    "2b.2 VM tests grønne — DONE (40/40 incl. fuzz 442f8f6)",
+    "3.1 Navigationsgraf — DONE 7f7c754 (KEY FINDING: ingen id-254 blobs i CM; navigation = COLLIDED GOTO på geometriske objekter, 275 kanter + 31 area-condition blocks, golden 0 mismatches)",
+    "3.2 Kobling: skydning af døre kører FCL — DONE b2bc817 (SHOT/COLLIDED/TIMEOUT + GOTO + mesh rebuild) + c0a69bc (entré-ankomst) + 74bf4d3 (PRINT CMLE) + 9b0bee4 (275 skysbare døre)",
+    "3.3 --smoke verificerer uden GUI — DONE f795e54 (obj-FCL 1766 runs/318 gotos) + 442f8f6 (fuzz)",
+    "Walk-through COLLIDED (51 ikke-collider-døre: inside_volumes + edge-detektion + ankomst-seed) — buildet + smoke-testet (exit 0, '51 walk-through covered'), NU COMMITTED",
+    "Verifikation: 40/40 tests grønne; smoke exit 0 (104 areas, 2533 objects, 275 nav-kanter, 275 shootable, 22 resolvet beskeder)"
   ]
 }
