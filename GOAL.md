@@ -3,7 +3,7 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity — portals (headless + Bevy path), riddles, SOUND, cinematic GOTO, solidBox D1 and win/lose rules DONE — next: restart/end after win/lose + crush death
+## Current milestone: parity — engine complete through sensors/ghosts + N09 deploy DONE — next: crawl stance, fall death, then portal/HUD visual tuning
 
 **Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting**
 
@@ -136,6 +136,19 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### N09-deploy 2026-12-24 (kørt)
+- **Castle Master kører på N09** (Kubuntu/Desk 09, T3-miljø `caldor-systemproductname`):
+  `/home/caldor/Games/FreescapeBevy/{freescape-engine, data/, castlemaster.png}` +
+  genvej `/home/caldor/Skrivebord/castlemaster.desktop` (IKON: EGA-borg fra
+  `tools/make_icon.py`).
+- Build-recept: `cargo build --release -p freescape-engine --no-default-features
+  --features x11` (winit kræver eksplicit backend når Bevy køres uden default
+  features; `x11`-feature nu i Cargo.toml). Lydfri pga. fravær af libasound2-dev.
+- Overførsel: kilde-tar.gz via Pi-deling (192.168.50.17) + temp `http.server`
+  port 8772 — verificeret sha256 på begge ender. Rust (rustup minimal) installeret
+  på N09 i sessionen.
+
 
 ### 2026-12-24 (turn 16+): HUD, campaign audit, group animations
 - **HUD** (`7c0d6cf`): Text2d beskedlinje (bevy_sprite/bevy_text) nederst
