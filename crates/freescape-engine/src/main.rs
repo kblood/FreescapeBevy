@@ -545,6 +545,7 @@ fn setup(
     commands.insert_resource(gd);
     commands.insert_resource(gs);
     commands.insert_resource(Player { pos: start, yaw: 0.0, pitch: 0.0 });
+    commands.insert_resource(ActivePortals::default());
 
     let sky = ad.sky;
     commands.spawn((
@@ -591,6 +592,54 @@ struct Player {
     pos: Vec3,
     yaw: f32,
     pitch: f32,
+}
+
+/// Active portals for the main camera (P3 activation rule — the same
+/// scan_active_from math the headless smoke tests verify). Step B/C will
+/// spawn destination cameras + textured aperture quads from this list.
+#[derive(Resource, Default)]
+struct ActivePortals {
+    /// (screen fraction, aperture object id, target area), small→large.
+    list: Vec<(f32, u8, u8)>,
+}
+
+fn portal_activation(
+    player: Res<Player>,
+    gd: Res<GameData>,
+    gs: Res<GameState>,
+    windows: Single<&Window, With<PrimaryWindow>>,
+    mut actives: ResMut<ActivePortals>,
+) {
+    let Some(ad) = gs.areas.get(&gs.current_area) else {
+        return;
+    };
+    let scale = area_scale(&gd, ad.area_id);
+    let res = windows.into_inner().physical_size();
+    let w = (res.x as usize).max(1);
+    let h = (res.y as usize).max(1);
+    // Camera3d default: 60° vertical FOV. Player yaw/pitch are radians in
+    // the same convention as raster::camera_mvp (0 = -Z, +yaw toward -X).
+    let list: Vec<(f32, u8, u8)> = scan_active_from(
+        &ad.render_objects,
+        scale,
+        ad.area_id,
+        [player.pos.x, player.pos.y, player.pos.z],
+        player.yaw.to_degrees(),
+        player.pitch.to_degrees(),
+        60.0,
+        w as f32 / h as f32,
+        w,
+        h,
+    )
+    .into_iter()
+    .map(|(f, c, _)| (f, c.object_id, c.target_area))
+    .collect();
+    if list.len() != actives.list.len()
+        || list.iter().zip(actives.list.iter()).any(|(a, b)| a.1 != b.1)
+    {
+        println!("portals-bevy: {} active: {:?}", list.len(), list);
+    }
+    actives.list = list;
 }
 
 /// Resolve an FCL PRINT message id to display text.
@@ -1972,21 +2021,26 @@ fn edge_val(edge: usize, p: [f32; 2], w: f32, h: f32) -> f32 {
 /// aperture silhouette covers >= PORTAL_MIN_SCREEN_FRAC of the screen
 /// (vr-portals.js findActivePortalsIn activation), sorted small→large and
 /// capped at MAX_SIBLINGS. Projection-only — no destination rendering.
-fn scan_active_portals(
-    src: &AreaGeo,
+fn scan_active_from(
+    objects: &[freescape_data::FObject],
+    scale: u8,
+    src_area_id: u8,
     cam: [f32; 3],
-    yaw: f32,
+    yaw_deg: f32,
+    pitch_deg: f32,
+    fov_deg: f32,
+    aspect: f32,
     w: usize,
     h: usize,
 ) -> Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> {
-    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+    let mvp = raster::camera_mvp(cam, yaw_deg, pitch_deg, fov_deg, aspect, 0.1, 2000.0);
+    let wcs = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
     let mut out: Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> = Vec::new();
-    for c in freescape_data::object_connections(&src.objects) {
-        if c.target_area == src.area_id {
+    for c in freescape_data::object_connections(objects) {
+        if c.target_area == src_area_id {
             continue;
         }
-        let Some(apo) = src.objects.iter().find(|o| o.id == c.object_id) else {
+        let Some(apo) = objects.iter().find(|o| o.id == c.object_id) else {
             continue;
         };
         let dmin = [
@@ -2025,6 +2079,28 @@ fn scan_active_portals(
     out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     out.truncate(MAX_SIBLINGS);
     out
+}
+
+/// Headless convenience: the smoke/rasterizer scan at fov 70, pitch 0.
+fn scan_active_portals(
+    src: &AreaGeo,
+    cam: [f32; 3],
+    yaw: f32,
+    w: usize,
+    h: usize,
+) -> Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> {
+    scan_active_from(
+        &src.objects,
+        src.scale,
+        src.area_id,
+        cam,
+        yaw,
+        0.0,
+        70.0,
+        w as f32 / h as f32,
+        w,
+        h,
+    )
 }
 
 /// Candidate viewpoints for the sibling scan: room centre at 8 yaws, plus
@@ -2413,6 +2489,58 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, player_control)
+        .add_systems(Update, (player_control, portal_activation))
         .run();
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Bevy activation must reproduce the verified headless result:
+    /// area 2's door-approach viewpoint activates obj 1 at frac ≈ 0.325
+    /// (640×480, fov 70, pitch 0). Same math drives the Bevy system.
+    #[test]
+    fn activation_matches_headless_a2() {
+        let gd = load_game_data();
+        let src = area_geo(&gd, 2).expect("area 2 loads");
+        // Replicate portal_viewpoints' door-approach placement for obj 1.
+        let apo = src.objects.iter().find(|o| o.id == 1).expect("obj 1");
+        let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+        let amin = [
+            wcs(apo.pos_units[0]),
+            wcs(apo.pos_units[1]),
+            wcs(apo.pos_units[2]),
+        ];
+        let amax = [
+            amin[0] + wcs(apo.size_units[0]),
+            amin[1] + wcs(apo.size_units[1]),
+            amin[2] + wcs(apo.size_units[2]),
+        ];
+        let ctr = [
+            (amin[0] + amax[0]) * 0.5,
+            (amin[1] + amax[1]) * 0.5,
+            (amin[2] + amax[2]) * 0.5,
+        ];
+        let dx = ctr[0] - src.centre[0];
+        let dz = ctr[2] - src.centre[1];
+        let len = (dx * dx + dz * dz).sqrt();
+        let dist = 6.0f32.min(len * 0.7);
+        let cam = [
+            ctr[0] + dx / len * dist,
+            src.floor_y + EYE_HEIGHT,
+            ctr[2] + dz / len * dist,
+        ];
+        let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
+        let act = scan_active_from(
+            &src.objects, src.scale, src.area_id, cam, yaw, 0.0, 70.0,
+            640.0 / 480.0, 640, 480,
+        );
+        let found = act.iter().find(|(_, c, _)| c.object_id == 1);
+        let (frac, _, _) = found.expect("obj 1 must activate at the door-approach viewpoint");
+        assert!(
+            (frac - 0.325).abs() < 0.05,
+            "frac {} should be ≈ 0.325 (headless reference)",
+            frac
+        );
+    }
 }
