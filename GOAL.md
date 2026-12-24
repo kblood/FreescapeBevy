@@ -137,6 +137,31 @@
 
 ## Session log (newest first)
 
+### 2026-12-24 (turn 16+): HUD, campaign audit, group animations
+- **HUD** (`7c0d6cf`): Text2d beskedlinje (bevy_sprite/bevy_text) nederst
+  centreret; wired til PRINT (5 s), key collected (2 s), win (8 s),
+  timeout (6 s), crush (5 s) — JS showHud-parity. Position/størrelse venter
+  på visuel game-run.
+- **smoke-reach campaign-audit** (`0a78877`): BFS over ALLE GOTOs fra start:
+  **103/104 areas reachable** (kun 255 GLOBAL utilgængelig — korrekt),
+  **win area 74 REACHABLE**, 0 SETBIT-31 sites (win fired på area-id).
+  Finding: 44:o41 (type-1) har 14 COLLIDED gotos hvor den FØRSTE peger
+  tilbage på 44 — first-only scanning (object_connections) ville missede
+  44→45 SHRINE-kanten.
+- **Group ops parser** (`d7d7425`): `FObject.group_ops` (rewind 0x80/0xFF,
+  condition 0x01, move) fra type-15-halen — **eksakt JS-parity: 33 grupper,
+  525 ops (25/38/462)**; fcl_bytes forbliver tom for type 15.
+- **Gruppe-animationssystem** (`4147aa2`): `GroupAnim { step, active,
+  deltas, destroyed }` per (area, group) i GameState; persist on re-entry
+  (JS C2), restart = Group::reset. 5 Hz tick (ScummVM 50/10): rewind,
+  condition (run_stream Collided), assemble (rigid delta, group.cpp:92-108),
+  vis ops i JS-rækkefølge. STARTANIM (37) i VM + engine-resolver (id →
+  group, active uden step-reset, destroyed nægtes). geom::build_area med
+  vertex-delta. 18 STARTANIM-sites i CM-data. 3 nye tests (resume-testen
+  fandt en rigtig bug: step=-1 skal resumé ved op 0). 11/11 + 47/47 + 8
+  golden grønne; boot ren.
+- **Derefter**: animations-bevidste colliders, sensors/ghosts, crawl.
+
 - **2026-12-24** — Parity-trin, 3 commits: (1) **cinematic multi-hop GOTO**
   (e12e45a): VM detekterer GOTO-kæder adskilt kun af REDRAWs (11 kægestart i
   CM-data — drawbridge/church-roof-flingen er reel); engine takster hops à

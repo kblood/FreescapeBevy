@@ -1,16 +1,16 @@
 {
   "status": "in_progress",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
-  "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: færdiggør P2-pose (build + --portal-stats histogram vs B148 {-90:79, 0:59, 90:59, 180:60} + smoke + commit), derefter P3 siblings/aktivering, så Bevy-render-stien. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
+  "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: animations-bevidste colliders (drawbridge skal være gangbar når sænket — step_area_groups skal opdatere ad.colliders/shot_targets eller colliders skal rebuildes med deltas), derefter sensors/ghosts. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
     "P0-P4 portal-milepæl DONE headless; Bevy portal-stil DONE compile+boot (e31c313, 1a452fa)",
-    "Parity DONE: riddles (f7cd66f), SOUND VM+engine (440bccb, d766bcd), cinematic GOTO (e12e45a), solidBox D1 (dc456a3), win/lose rules (c5a07e8)",
-    "NÆSTE: restart/end-efter win/lose (endGame → restart-kæde) + crush-død (crushCheckAfterReveal) — begge ScummVM-authoritative (castle.cpp:434-450, vr-fcl.js:32-50)",
-    "Derefter: gruppe-animationer (STARTANIM/LOOP/AGAIN-paced resume som JS deferred FCL), fald/gravity-død, HUD-message-visning i spillet",
+    "Parity DONE: riddles (f7cd66f), SOUND VM+engine (440bccb, d766bcd), cinematic GOTO (e12e45a), solidBox D1 (dc456a3), win/lose+crush+restart (c5a07e8, b9b65e0)",
+    "DONE denne turn: HUD Text2d beskedlinje (7c0d6cf), smoke-reach campaign-audit 103/104 + win-area 74 REACHABLE (0a78877), group-ops parser JS-parit 33/525 (d7d7425), gruppe-animationssystem 5 Hz ScummVM/JS-parity (4147aa2)",
+    "NÆSTE: animations-bevidste colliders (grupperede flyttere skal opdatere碰撞), derefter sensors/ghosts (26 spirits), crawl (var 30)",
     "Portal-tuning venter på visuel game-run; derefter WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
   "turns": 16,
   "maxTurns": 40,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T11:26:57.384Z"
+  "updatedAt": "2026-12-24T12:05:00.000Z"
 }
