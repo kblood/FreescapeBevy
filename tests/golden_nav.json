@@ -1,0 +1,3603 @@
+{
+ "total_connections": 275,
+ "total_area_condition_blocks": 31,
+ "total_area_condition_instrs": 205,
+ "areas": [
+  {
+   "area_id": 1,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 20,
+     "target_entrance": 14
+    },
+    {
+     "object_id": 3,
+     "target_area": 1,
+     "target_entrance": 42
+    },
+    {
+     "object_id": 24,
+     "target_area": 4,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 30,
+     "target_area": 43,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 54,
+     "target_area": 96,
+     "target_entrance": 139
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 16,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 15,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 10,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 5,
+     "target_area": 2,
+     "target_entrance": 53
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 23,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 1,
+     "target_entrance": 26
+    },
+    {
+     "object_id": 3,
+     "target_area": 24,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 4,
+     "target_area": 11,
+     "target_entrance": 24
+    },
+    {
+     "object_id": 7,
+     "target_area": 33,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 25,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 20,
+     "target_entrance": 16
+    },
+    {
+     "object_id": 4,
+     "target_area": 15,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 26,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 20,
+     "target_entrance": 18
+    },
+    {
+     "object_id": 4,
+     "target_area": 13,
+     "target_entrance": 4
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 30,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 10,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 6,
+     "target_area": 29,
+     "target_entrance": 14
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 36,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 35,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 37,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 38,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 37,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 3,
+     "target_area": 39,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 40,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 39,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 4,
+     "target_area": 20,
+     "target_entrance": 24
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 41,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 33,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 4,
+     "target_area": 20,
+     "target_entrance": 23
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 50,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 49,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 51,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 52,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 51,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 3,
+     "target_area": 53,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 54,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 53,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 3,
+     "target_area": 55,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 55,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 54,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 56,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 6,
+     "target_area": 59,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 56,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 49,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 3,
+     "target_area": 55,
+     "target_entrance": 4
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 61,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 53,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 62,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 51,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 3,
+     "target_area": 63,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 82,
+     "target_entrance": 227
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 63,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 62,
+     "target_entrance": 4
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 69,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 68,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 4,
+     "target_area": 70,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 72,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 68,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 4,
+     "target_area": 67,
+     "target_entrance": 3
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 74,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 73,
+     "target_entrance": 4
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 84,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 85,
+     "target_entrance": 136
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 20,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 2,
+     "target_entrance": 7
+    },
+    {
+     "object_id": 9,
+     "target_area": 1,
+     "target_entrance": 18
+    },
+    {
+     "object_id": 15,
+     "target_area": 25,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 17,
+     "target_area": 26,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 19,
+     "target_area": 40,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 20,
+     "target_area": 41,
+     "target_entrance": 5
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 47,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 33,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 3,
+     "target_area": 48,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 48,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 48,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 47,
+     "target_entrance": 41
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 86,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 85,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 3,
+     "target_area": 87,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 4,
+     "target_area": 91,
+     "target_entrance": 135
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 88,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 87,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 89,
+     "target_entrance": 135
+    },
+    {
+     "object_id": 6,
+     "target_area": 95,
+     "target_entrance": 242
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 89,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 88,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 90,
+     "target_entrance": 136
+    },
+    {
+     "object_id": 4,
+     "target_area": 91,
+     "target_entrance": 134
+    },
+    {
+     "object_id": 6,
+     "target_area": 97,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 90,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 89,
+     "target_entrance": 134
+    },
+    {
+     "object_id": 4,
+     "target_area": 96,
+     "target_entrance": 242
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 91,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 89,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 3,
+     "target_area": 86,
+     "target_entrance": 136
+    },
+    {
+     "object_id": 4,
+     "target_area": 92,
+     "target_entrance": 135
+    },
+    {
+     "object_id": 7,
+     "target_area": 93,
+     "target_entrance": 242
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 92,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 85,
+     "target_entrance": 7
+    },
+    {
+     "object_id": 4,
+     "target_area": 91,
+     "target_entrance": 136
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 93,
+   "connections": [
+    {
+     "object_id": 12,
+     "target_area": 91,
+     "target_entrance": 6
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 94,
+   "connections": [
+    {
+     "object_id": 4,
+     "target_area": 87,
+     "target_entrance": 135
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        32,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        5
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        12
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        13
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        11
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 44,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        12
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        13
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        11
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        5
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 95,
+   "connections": [
+    {
+     "object_id": 8,
+     "target_area": 88,
+     "target_entrance": 134
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 96,
+   "connections": [
+    {
+     "object_id": 7,
+     "target_area": 90,
+     "target_entrance": 5
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 58,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 21,
+     "target_entrance": 27
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 97,
+   "connections": [],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 19,
+       "args": [
+        252
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        126
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 15,
+       "args": [
+        13
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 11,
+   "connections": [
+    {
+     "object_id": 1,
+     "target_area": 23,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 11,
+     "target_area": 97,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 17,
+     "target_area": 13,
+     "target_entrance": 6
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 45,
+   "connections": [
+    {
+     "object_id": 9,
+     "target_area": 45,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 98,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 85,
+     "target_entrance": 135
+    },
+    {
+     "object_id": 5,
+     "target_area": 100,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 99,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 101,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 23,
+     "target_area": 87,
+     "target_entrance": 134
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 87,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 86,
+     "target_entrance": 134
+    },
+    {
+     "object_id": 3,
+     "target_area": 88,
+     "target_entrance": 136
+    },
+    {
+     "object_id": 5,
+     "target_area": 98,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 7,
+     "target_area": 94,
+     "target_entrance": 242
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 99,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 98,
+     "target_entrance": 19
+    },
+    {
+     "object_id": 3,
+     "target_area": 99,
+     "target_entrance": 18
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 100,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 98,
+     "target_entrance": 20
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 102,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 83,
+     "target_entrance": 32
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 80,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 81,
+     "target_entrance": 229
+    },
+    {
+     "object_id": 3,
+     "target_area": 27,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 7,
+     "target_area": 103,
+     "target_entrance": 20
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 103,
+   "connections": [
+    {
+     "object_id": 10,
+     "target_area": 80,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 11,
+     "target_area": 8,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 12,
+     "target_area": 81,
+     "target_entrance": 10
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 9,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 10,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 8,
+     "target_entrance": 4
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 28,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 10,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 29,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        12,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        5
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        19
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        13,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        6
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        17
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        14,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        7
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        16
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        15,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        8
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        15
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        16,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        9
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        18
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        22,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        40
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        31
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        23,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        39
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        32
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        24,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        38
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        33
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        25,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        37
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        34
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        26,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        36
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 3,
+       "args": [
+        35
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 30,
+       "args": [
+        30
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        12,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        13,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        14,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        15,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        16,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        22,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        23,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        24,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        25,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        26,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        10
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        30
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 29,
+   "connections": [
+    {
+     "object_id": 19,
+     "target_area": 28,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 20,
+     "target_area": 30,
+     "target_entrance": 16
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 12,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 13,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 8,
+     "target_entrance": 6
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 81,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 80,
+     "target_entrance": 228
+    },
+    {
+     "object_id": 3,
+     "target_area": 82,
+     "target_entrance": 229
+    },
+    {
+     "object_id": 4,
+     "target_area": 14,
+     "target_entrance": 32
+    },
+    {
+     "object_id": 9,
+     "target_area": 103,
+     "target_entrance": 16
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 82,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 81,
+     "target_entrance": 228
+    },
+    {
+     "object_id": 3,
+     "target_area": 75,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 62,
+     "target_entrance": 5
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 35,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 34,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 36,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 14,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 14,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 35,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 31,
+     "target_area": 81,
+     "target_entrance": 227
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 47,
+       "args": [
+        29,
+        12
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 19,
+       "args": [
+        2
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        127
+       ]
+      },
+      {
+       "type": "ACTIVATED",
+       "opcode": 15,
+       "args": [
+        13
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 44,
+       "args": []
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        119
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 34,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 35,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 33,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 6,
+     "target_area": 12,
+     "target_entrance": 6
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 59,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 55,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 25,
+     "target_area": 70,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 27,
+     "target_area": 70,
+     "target_entrance": 7
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 76,
+   "connections": [
+    {
+     "object_id": 5,
+     "target_area": 68,
+     "target_entrance": 7
+    },
+    {
+     "object_id": 6,
+     "target_area": 68,
+     "target_entrance": 8
+    },
+    {
+     "object_id": 7,
+     "target_area": 19,
+     "target_entrance": 13
+    },
+    {
+     "object_id": 8,
+     "target_area": 43,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 77,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 42,
+     "target_entrance": 41
+    },
+    {
+     "object_id": 4,
+     "target_area": 37,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 78,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 43,
+     "target_entrance": 48
+    },
+    {
+     "object_id": 4,
+     "target_area": 19,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 75,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 67,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 5,
+     "target_area": 82,
+     "target_entrance": 230
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 18,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 65,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 24,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 49,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 23,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 6,
+     "target_area": 65,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 66,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 65,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 3,
+     "target_area": 67,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 71,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 65,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 4,
+     "target_area": 70,
+     "target_entrance": 3
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 4,
+   "connections": [
+    {
+     "object_id": 1,
+     "target_area": 1,
+     "target_entrance": 27
+    },
+    {
+     "object_id": 20,
+     "target_area": 84,
+     "target_entrance": 139
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 6,
+   "connections": [
+    {
+     "object_id": 1,
+     "target_area": 15,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 5,
+     "target_area": 39,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 7,
+     "target_area": 39,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 15,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 25,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 3,
+     "target_area": 16,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 6,
+     "target_entrance": 2
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 53,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 52,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 54,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 60,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 61,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 9,
+     "target_area": 37,
+     "target_entrance": 22
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 68,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 72,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 4,
+     "target_area": 69,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 2,
+     "target_entrance": 42
+    },
+    {
+     "object_id": 9,
+     "target_area": 76,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 10,
+     "target_area": 76,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 11,
+     "target_area": 53,
+     "target_entrance": 11
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 8,
+   "connections": [
+    {
+     "object_id": 3,
+     "target_area": 9,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 5,
+     "target_area": 12,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 7,
+     "target_area": 103,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 11,
+     "target_area": 2,
+     "target_entrance": 17
+    },
+    {
+     "object_id": 19,
+     "target_area": 27,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 21,
+     "target_area": 97,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 60,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 53,
+     "target_entrance": 5
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 5,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 1,
+     "target_entrance": 26
+    },
+    {
+     "object_id": 3,
+     "target_area": 2,
+     "target_entrance": 38
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 7,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 2,
+     "target_entrance": 37
+    },
+    {
+     "object_id": 3,
+     "target_area": 2,
+     "target_entrance": 48
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 17,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 13,
+     "target_entrance": 7
+    },
+    {
+     "object_id": 6,
+     "target_area": 32,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 14,
+       "args": [
+        32,
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        11
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        10
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 44,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        10
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        11
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 32,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 17,
+     "target_entrance": 25
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 39,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 38,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 40,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 6,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 7,
+     "target_area": 6,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 42,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 37,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 40,
+     "target_area": 77,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 57,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 49,
+     "target_entrance": 9
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 70,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 69,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 4,
+     "target_area": 71,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 5,
+     "target_area": 59,
+     "target_entrance": 24
+    },
+    {
+     "object_id": 8,
+     "target_area": 59,
+     "target_entrance": 26
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 83,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 2,
+     "target_entrance": 47
+    },
+    {
+     "object_id": 14,
+     "target_area": 95,
+     "target_entrance": 139
+    },
+    {
+     "object_id": 30,
+     "target_area": 102,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 73,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 65,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 3,
+     "target_area": 74,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        22
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        23
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        24
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        25
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        26
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        27
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        28
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        29
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        30
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        31
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        32
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        33
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        34
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        35
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        36
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        38
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        39
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        40
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        41
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        42
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        43
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        44
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        45
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        46
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        47
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        48
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        49
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        50
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        51
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        52
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        53
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 5,
+       "args": [
+        54
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 11,
+       "args": [
+        1,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        22
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        23
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        24
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        25
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        26
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        27
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        28
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        29
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        30
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        31
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        32
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        33
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 44,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 11,
+       "args": [
+        1,
+        2
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        45
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        46
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        47
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        48
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        49
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        50
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        51
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        52
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        53
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        54
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 44,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        34
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        35
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        36
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        37
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        38
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        39
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        40
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        41
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        42
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        43
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 4,
+       "args": [
+        44
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 45,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 45,
+       "args": []
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 9,
+       "args": [
+        1
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 35,
+       "args": [
+        0
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 46,
+       "args": [
+        1,
+        3
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 20,
+       "args": [
+        1,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 21,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 49,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 3,
+     "target_area": 58,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 31,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 10,
+     "target_entrance": 20
+    },
+    {
+     "object_id": 3,
+     "target_area": 104,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 85,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 98,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 104,
+     "target_entrance": 229
+    },
+    {
+     "object_id": 4,
+     "target_area": 86,
+     "target_entrance": 135
+    },
+    {
+     "object_id": 6,
+     "target_area": 92,
+     "target_entrance": 136
+    },
+    {
+     "object_id": 11,
+     "target_area": 84,
+     "target_entrance": 242
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 104,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 31,
+     "target_entrance": 229
+    },
+    {
+     "object_id": 3,
+     "target_area": 85,
+     "target_entrance": 134
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 2,
+   "connections": [
+    {
+     "object_id": 1,
+     "target_area": 20,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 11,
+     "target_area": 93,
+     "target_entrance": 139
+    },
+    {
+     "object_id": 16,
+     "target_area": 8,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 21,
+     "target_area": 3,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 22,
+     "target_area": 5,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 33,
+     "target_area": 83,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 41,
+     "target_area": 68,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 43,
+     "target_area": 13,
+     "target_entrance": 12
+    },
+    {
+     "object_id": 46,
+     "target_area": 7,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 52,
+     "target_area": 16,
+     "target_entrance": 6
+    },
+    {
+     "object_id": 57,
+     "target_area": 83,
+     "target_entrance": 28
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 20,
+       "args": [
+        5,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 3,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 2,
+     "target_entrance": 37
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 10,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 9,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 28,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 16,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 9,
+     "target_area": 30,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 19,
+     "target_area": 31,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 13,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 12,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 26,
+     "target_entrance": 5
+    },
+    {
+     "object_id": 5,
+     "target_area": 11,
+     "target_entrance": 21
+    },
+    {
+     "object_id": 9,
+     "target_area": 17,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 10,
+     "target_area": 22,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 11,
+     "target_area": 2,
+     "target_entrance": 45
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 9,
+       "args": [
+        6
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 46,
+       "args": [
+        6,
+        2
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        29
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 20,
+       "args": [
+        6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 19,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 78,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 12,
+     "target_area": 76,
+     "target_entrance": 3
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 30,
+       "args": [
+        25
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 14,
+       "args": [
+        20,
+        1
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 13,
+       "args": [
+        20
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 27,
+       "args": [
+        50
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 18,
+       "args": [
+        60,
+        7
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 26,
+       "args": []
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 27,
+       "args": [
+        10
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 18,
+       "args": [
+        60,
+        6
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 22,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 13,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 27,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 8,
+     "target_entrance": 9
+    },
+    {
+     "object_id": 4,
+     "target_area": 80,
+     "target_entrance": 227
+    },
+    {
+     "object_id": 17,
+     "target_area": 27,
+     "target_entrance": 28
+    },
+    {
+     "object_id": 23,
+     "target_area": 94,
+     "target_entrance": 139
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 33,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 23,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 34,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 6,
+     "target_area": 41,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 46,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 9,
+     "target_area": 47,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 9,
+       "args": [
+        6
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 46,
+       "args": [
+        6,
+        2
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        29
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 20,
+       "args": [
+        6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 37,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 36,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 38,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 5,
+     "target_area": 42,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 77,
+     "target_entrance": 2
+    },
+    {
+     "object_id": 9,
+     "target_area": 44,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 20,
+     "target_area": 10,
+     "target_entrance": 27
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 43,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 76,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 38,
+     "target_area": 1,
+     "target_entrance": 58
+    },
+    {
+     "object_id": 46,
+     "target_area": 78,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 44,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 37,
+     "target_entrance": 10
+    },
+    {
+     "object_id": 41,
+     "target_area": 44,
+     "target_entrance": 34
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 46,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 33,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 49,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 24,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 3,
+     "target_area": 50,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 56,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 57,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 8,
+     "target_area": 21,
+     "target_entrance": 26
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 31,
+       "args": [
+        16
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 28,
+       "args": [
+        22
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        16
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        15
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        17
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        18
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 9,
+       "args": [
+        6
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 46,
+       "args": [
+        6,
+        2
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        30
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 20,
+       "args": [
+        6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 51,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 50,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 52,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 62,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 9,
+     "target_area": 64,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 64,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 51,
+     "target_entrance": 8
+    }
+   ],
+   "area_conditions": []
+  },
+  {
+   "area_id": 65,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 24,
+     "target_entrance": 7
+    },
+    {
+     "object_id": 3,
+     "target_area": 66,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 6,
+     "target_area": 71,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 7,
+     "target_area": 18,
+     "target_entrance": 1
+    },
+    {
+     "object_id": 9,
+     "target_area": 73,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 9,
+       "args": [
+        6
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 46,
+       "args": [
+        6,
+        2
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 34,
+       "args": [
+        30
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 20,
+       "args": [
+        6,
+        0
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 67,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 66,
+     "target_entrance": 4
+    },
+    {
+     "object_id": 4,
+     "target_area": 72,
+     "target_entrance": 3
+    },
+    {
+     "object_id": 5,
+     "target_area": 75,
+     "target_entrance": 1
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "COLLIDED",
+       "opcode": 30,
+       "args": [
+        15
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 30,
+       "args": [
+        16
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 30,
+       "args": [
+        17
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 30,
+       "args": [
+        18
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 11,
+       "args": [
+        15,
+        0
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 15,
+       "args": [
+        22
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 37,
+       "args": [
+        8
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 34,
+       "args": [
+        22
+       ]
+      },
+      {
+       "type": "COLLIDED",
+       "opcode": 20,
+       "args": [
+        15,
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 30,
+       "args": [
+        15
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        15
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        10
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 35,
+       "args": [
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 30,
+       "args": [
+        16
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        16
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        12
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 35,
+       "args": [
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 30,
+       "args": [
+        17
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        17
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        13
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 35,
+       "args": [
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 30,
+       "args": [
+        18
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 5,
+       "args": [
+        18
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 4,
+       "args": [
+        14
+       ]
+      },
+      {
+       "type": "TIMEOUT",
+       "opcode": 35,
+       "args": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 101,
+   "connections": [
+    {
+     "object_id": 2,
+     "target_area": 98,
+     "target_entrance": 21
+    }
+   ],
+   "area_conditions": [
+    {
+     "instrs": [
+      {
+       "type": "TIMEOUT",
+       "opcode": 37,
+       "args": [
+        27
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "area_id": 255,
+   "connections": [
+    {
+     "object_id": 166,
+     "target_area": 11,
+     "target_entrance": 3
+    }
+   ],
+   "area_conditions": []
+  }
+ ]
+}

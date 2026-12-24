@@ -7,10 +7,14 @@
 //
 // Dataset notes (verified 2026-12-24):
 // - Per-area type-0 objects in CMEDF all have objSize 9 → no inline FCL.
-//   Navigation lives in the id-254 connection blobs (not FCL).
-// - The game's FCL lives in the GLOBAL condition table: GBCT at 0x48
-//   (u16 LE) → [numConds] followed by [len, FCL bytes]+ blocks. ScummVM
-//   runs these every collision/shot/10s-timer (executeLocalGlobalConditions).
+// - Castle Master has NO id-254 connection blobs (0 areas). Navigation
+//   comes from GEOMETRIC objects with COLLIDED GOTO FCL (objectConnections,
+//   275 edges) — see parser.js lines ~463-476.
+// - Area-level condition blocks live at area_offset + c_ptr (same
+//   [numConds][len,bytes]+ format as GBCT): 33 blocks, 205 instructions.
+// - The game's global FCL lives in the GLOBAL condition table: GBCT at
+//   0x48 (u16 LE) → [numConds] followed by [len, FCL bytes]+ blocks.
+//   ScummVM runs these every collision/shot/10s-timer.
 //
 // This script does NOT reimplement parsing — it imports
 // rollingXorDecrypt + parseFCLCondition from the reference implementation
@@ -69,3 +73,47 @@ if (dbInstrs !== totalInstrs) {
   console.error('WARNING: block walk disagrees with parseCastleDosDB globalConditions');
   process.exitCode = 1;
 }
+
+// --- Navigation golden: objectConnections + areaConditions --------------
+// CM navigation = geometric objects with COLLIDED GOTO (no id-254 blobs).
+// Area conditions: parser.js parses them at area_offset + c_ptr into
+// areaConditions (one parseFCLCondition result per block entry).
+const nav = [];
+let navConns = 0, navBlocks = 0, navInstrs = 0;
+for (const area of db.areas) {
+  const conns = [];
+  for (const [objId, c] of Object.entries(area.objectConnections || {})) {
+    conns.push({
+      object_id: Number(objId),
+      target_area: c.areaId,
+      target_entrance: c.entranceId,
+    });
+  }
+  navConns += conns.length;
+
+  const blocksOut = [];
+  for (const ac of area.areaConditions || []) {
+    // One golden entry per BLOCK (parseFCLCondition result); runs inside
+    // the block are flattened, each instruction carrying its run's type.
+    const instrs = [];
+    for (const cond of ac.conditions || []) {
+      for (const i of cond.instructions || []) {
+        instrs.push({ type: cond.type, opcode: i.opcode, args: i.args ?? [] });
+      }
+    }
+    blocksOut.push({ instrs });
+  }
+  navBlocks += blocksOut.length;
+  navInstrs += blocksOut.reduce((s, b) => s + b.instrs.length, 0);
+
+  nav.push({ area_id: area.id, connections: conns, area_conditions: blocksOut });
+}
+
+writeFileSync('tests/golden_nav.json', JSON.stringify({
+  total_connections: navConns,
+  total_area_condition_blocks: navBlocks,
+  total_area_condition_instrs: navInstrs,
+  areas: nav,
+}, null, 1));
+console.log(`nav golden: ${navConns} objectConnections, ${navBlocks} area-condition ` +
+  `blocks, ${navInstrs} instructions`);
