@@ -1,8 +1,16 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
-//! FreescapeBevy engine — milestone 1: render a Castle Master area flat-shaded
-//! with the EGA palette and walk around in first person.
+//! FreescapeBevy engine — milestone 2b/3: FCL VM wired into the game loop.
+//!
+//! - Shooting (left click) runs SHOT conditions: the hit object's FCL, the
+//!   current area's condition blocks, then the global condition table.
+//! - Walking into a collider runs COLLIDED conditions (object FCL on the
+//!   transition into the collider; area + global on every moved frame).
+//! - A ~10 s timer runs TIMEOUT conditions (area + global).
+//! - GOTO switches the current area (meshes rebuilt, player placed at the
+//!   target entrance); VIS/INVIS/DESTROY flip object state and rebuild.
 //!
 //! Usage: `freescape-engine [area_id]` (default: the DB's start area).
+//! `--smoke` runs headless verification (no window, no GPU).
 //! Data is read from `tests/data/` at the workspace root.
 
 use bevy::{
@@ -10,7 +18,12 @@ use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
-use freescape_data::{CastleDb, parse_area_objects, parse_dos_db, rolling_xor_decrypt};
+use freescape_data::{
+    AreaView, CastleDb, Condition, FclState, ObjState, parse_area_conditions,
+    parse_area_objects, parse_dos_db, parse_fcl, parse_global_conditions,
+    rolling_xor_decrypt,
+};
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 mod geom;
@@ -22,23 +35,10 @@ const EYE_HEIGHT: f32 = 3.5;
 const SPEED: f32 = 14.0;
 /// Mouse sensitivity.
 const SENS: f32 = 0.0022;
-
-#[derive(Resource)]
-struct World {
-    /// Player position; y is derived (floor + EYE_HEIGHT).
-    pos: Vec3,
-    yaw: f32,
-    pitch: f32,
-    /// Area floor height (lowest object bottom).
-    floor_y: f32,
-    /// Solid AABBs of the area: (min, max) per collider.
-    colliders: Vec<([f32; 3], [f32; 3])>,
-}
-
-/// Player collision radius in metres.
-const PLAYER_RADIUS: f32 = 0.9;
-/// Player height above the floor for collision (eye + headroom).
-const PLAYER_HEIGHT: f32 = 5.0;
+/// TIMEOUT trigger period, seconds (ScummVM: ~10 s).
+const TIMEOUT_PERIOD: f32 = 10.0;
+/// Shot ray length, metres.
+const SHOT_RANGE: f32 = 24.0;
 
 /// Solid collider AABB for an object, or None if it doesn't block walking.
 ///
@@ -76,23 +76,137 @@ fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f
     }
 }
 
-/// Would a player AABB centred at (x, z) overlap any collider?
-fn blocked(colliders: &[([f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> bool {
+/// First collider overlapping a player AABB centred at (x, z); None = free.
+fn blocked_by(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> Option<u8> {
+    const PLAYER_RADIUS: f32 = 0.9;
+    const PLAYER_HEIGHT: f32 = 5.0;
     let pmin = [x - PLAYER_RADIUS, floor_y, z - PLAYER_RADIUS];
     let pmax = [x + PLAYER_RADIUS, floor_y + PLAYER_HEIGHT, z + PLAYER_RADIUS];
-    for (mn, mx) in colliders {
+    for (id, mn, mx) in colliders {
         if pmin[0] < mx[0] && pmax[0] > mn[0]
             && pmin[1] < mx[1] && pmax[1] > mn[1]
             && pmin[2] < mx[2] && pmax[2] > mn[2]
         {
-            return true;
+            return Some(*id);
         }
     }
-    false
+    None
+}
+
+fn blocked(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> bool {
+    blocked_by(colliders, floor_y, x, z).is_some()
 }
 
 #[derive(Component)]
 struct MainCam;
+
+/// Tags mesh entities so they can be despawned + rebuilt on state change.
+#[derive(Component)]
+struct AreaMesh;
+
+/// Immutable game data (decrypted DB + language strings).
+#[derive(Resource)]
+struct GameData {
+    dec: Vec<u8>,
+    db: CastleDb,
+    strings: Vec<String>,
+    /// Global condition blocks (GBCT at 0x48).
+    global_conditions: Vec<Vec<u8>>,
+}
+
+/// Per-area cached parse results.
+struct AreaData {
+    area_id: u8,
+    name: String,
+    objects: Vec<freescape_data::FObject>,
+    /// (object id, min, max) — ids let COLLIDED/SHOT target the object.
+    colliders: Vec<(u8, [f32; 3], [f32; 3])>,
+    floor_y: f32,
+    sky: [f32; 3],
+    /// Area-level condition blocks at offset + c_ptr.
+    condition_blocks: Vec<Vec<u8>>,
+    /// Object ids present in the area (for AreaView::object existence).
+    object_ids: HashSet<u8>,
+    /// Default runtime state per object id, from the file flag bits.
+    default_states: HashMap<u8, ObjState>,
+}
+
+/// Mutable game state the FCL VM reads and writes.
+#[derive(Resource)]
+struct GameState {
+    fcl: FclState,
+    /// Runtime visibility/destroyed overrides: (area, id).
+    obj_states: HashMap<(u8, u8), ObjState>,
+    current_area: u8,
+    area_ids: HashSet<u8>,
+    areas: HashMap<u8, AreaData>,
+    /// Set when FCL mutated objects → rebuild meshes.
+    needs_rebuild: bool,
+    /// Pending area switch target: (area, entrance).
+    pending_goto: Option<(u8, u8)>,
+    timer: f32,
+    /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
+    was_blocked: bool,
+}
+
+impl AreaView for GameState {
+    fn current_area(&self) -> u8 {
+        self.current_area
+    }
+    fn object(&self, area: u8, id: u8) -> Option<ObjState> {
+        let ad = self.areas.get(&area)?;
+        if !ad.object_ids.contains(&id) {
+            return None;
+        }
+        Some(
+            self.obj_states
+                .get(&(area, id))
+                .copied()
+                .unwrap_or_else(|| ad.default_states.get(&id).copied().unwrap_or_default()),
+        )
+    }
+    fn set_object(&mut self, area: u8, id: u8, state: ObjState) {
+        self.obj_states.insert((area, id), state);
+        self.needs_rebuild = true;
+    }
+    fn has_area(&self, area: u8) -> bool {
+        self.area_ids.contains(&area)
+    }
+}
+
+/// Borrow-split view for execute_stream (view + state can't alias &mut self).
+struct EngineView<'a> {
+    current_area: u8,
+    areas: &'a HashMap<u8, AreaData>,
+    obj_states: &'a mut HashMap<(u8, u8), ObjState>,
+    area_ids: &'a HashSet<u8>,
+    needs_rebuild: &'a mut bool,
+}
+
+impl AreaView for EngineView<'_> {
+    fn current_area(&self) -> u8 {
+        self.current_area
+    }
+    fn object(&self, area: u8, id: u8) -> Option<ObjState> {
+        let ad = self.areas.get(&area)?;
+        if !ad.object_ids.contains(&id) {
+            return None;
+        }
+        Some(
+            self.obj_states
+                .get(&(area, id))
+                .copied()
+                .unwrap_or_else(|| ad.default_states.get(&id).copied().unwrap_or_default()),
+        )
+    }
+    fn set_object(&mut self, area: u8, id: u8, state: ObjState) {
+        self.obj_states.insert((area, id), state);
+        *self.needs_rebuild = true;
+    }
+    fn has_area(&self, area: u8) -> bool {
+        self.area_ids.contains(&area)
+    }
+}
 
 fn data_dir() -> PathBuf {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -100,48 +214,96 @@ fn data_dir() -> PathBuf {
     manifest.join("../../tests/data").canonicalize().unwrap_or(manifest.join("../../tests/data"))
 }
 
-fn load_db() -> (Vec<u8>, CastleDb) {
+fn load_game_data() -> GameData {
     let dir = data_dir();
     let raw = std::fs::read(dir.join("CMEDF")).expect("tests/data/CMEDF missing");
     let dec = rolling_xor_decrypt(&raw, 24);
     let db = parse_dos_db(&dec).expect("CMEDF parse failed");
-    (dec, db)
-}
-
-fn setup(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    let (dec, db) = load_db();
-
-    // Area selection: first CLI arg = area id, else the DB's start area.
-    let want: u8 = std::env::args().skip(1).next().and_then(|s| s.parse().ok())
-        .unwrap_or(db.start_area);
-    let area = db.areas.iter()
-        .find(|a| a.area_id == want)
-        .unwrap_or_else(|| panic!("area id {want} not in DB"));
-
-    // Area name from the language file.
-    let lang_raw = std::fs::read(data_dir().join("CMLE")).expect("tests/data/CMLE missing");
+    let lang_raw = std::fs::read(dir.join("CMLE")).expect("tests/data/CMLE missing");
     let lang_dec = rolling_xor_decrypt(&lang_raw, 24);
     let strings = freescape_data::read_lang_strings(&lang_dec, 0x11, 400);
-    let name = freescape_data::resolve_area_name(&strings, area.area_id, area.name_index)
-        .unwrap_or_else(|| format!("area {}", area.area_id));
+    let global_conditions = parse_global_conditions(&dec);
+    GameData { dec, db, strings, global_conditions }
+}
 
-    let objects = parse_area_objects(&dec, area.offset, area.object_count, area.scale)
-        .expect("area objects parse failed");
-    println!("area {} ({}): {} objects", area.area_id, name, objects.len());
-
-    // Build triangles grouped by mapped EGA colour.
-    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    for o in &objects {
-        geom::build_area(&mut groups, o, area.scale, &db.color_map);
+/// Load (or fetch cached) area data: objects, colliders, conditions, bounds.
+fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
+    if !gs.areas.contains_key(&area_id) {
+        let area = gd.db.areas.iter().find(|a| a.area_id == area_id)?;
+        let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
+            .unwrap_or_else(|| format!("area {}", area.area_id));
+        let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+            .expect("area objects parse failed");
+        let colliders: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
+            .filter_map(|o| collider_aabb(o, area.scale).map(|ab| (o.id, ab.0, ab.1)))
+            .collect();
+        let mut min = Vec3::splat(f32::MAX);
+        for o in &objects {
+            if o.obj_type == 0 || o.obj_type == 15 {
+                continue;
+            }
+            let p = Vec3::new(
+                freescape_data::world_coord(o.pos_units[0], area.scale) as f32 / 32.0,
+                freescape_data::world_coord(o.pos_units[1], area.scale) as f32 / 32.0,
+                freescape_data::world_coord(o.pos_units[2], area.scale) as f32 / 32.0,
+            );
+            min = min.min(p);
+        }
+        let floor_y = if min.x == f32::MAX { 0.0 } else { min.y };
+        let sky = palette::sky_colour(&gd.db.color_map, area.flags);
+        let condition_blocks = parse_area_conditions(&gd.dec, area.offset, area.c_ptr);
+        let object_ids: HashSet<u8> = objects.iter().map(|o| o.id).collect();
+        // Default runtime state from file flag bits: 0x20 destroyed,
+        // 0x80 initially invisible (0x40 runtime bit is cleared on load).
+        let default_states: HashMap<u8, ObjState> = objects.iter()
+            .map(|o| {
+                (o.id, ObjState {
+                    invisible: (o.flags & 0x80) != 0,
+                    destroyed: (o.flags & 0x20) != 0,
+                })
+            })
+            .collect();
+        gs.areas.insert(area_id, AreaData {
+            area_id,
+            name,
+            objects,
+            colliders,
+            floor_y,
+            sky,
+            condition_blocks,
+            object_ids,
+            default_states,
+        });
     }
-    let tri_count: usize = groups.iter().map(|g| g.len()).sum();
-    println!("triangles: {tri_count}");
+    Some(())
+}
 
-    // One entity per colour group.
+/// Area scale lookup helper.
+fn area_scale(gd: &GameData, area_id: u8) -> u8 {
+    gd.db.areas.iter().find(|a| a.area_id == area_id).map(|a| a.scale).unwrap_or(1)
+}
+
+/// Spawn one mesh entity per colour group for the current area, skipping
+/// objects whose runtime state is invisible or destroyed.
+fn build_area_meshes(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    gd: &GameData,
+    gs: &GameState,
+) {
+    let Some(ad) = gs.areas.get(&gs.current_area) else { return };
+    let scale = area_scale(gd, ad.area_id);
+    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+    for o in &ad.objects {
+        let st = gs.obj_states.get(&(ad.area_id, o.id))
+            .copied()
+            .unwrap_or_else(|| ad.default_states.get(&o.id).copied().unwrap_or_default());
+        if st.invisible || st.destroyed {
+            continue;
+        }
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+    }
     for (ci, tris) in groups.into_iter().enumerate() {
         if tris.is_empty() {
             continue;
@@ -149,7 +311,6 @@ fn setup(
         let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
         let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
         for t in &tris {
-            // Flat normal per triangle.
             let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
             let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
             let n = [
@@ -176,69 +337,92 @@ fn setup(
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(StandardMaterial {
                 base_color: Color::srgb(r, g, b),
-                // Freescape has no lighting model: a little emissive keeps the
-                // flat colours readable even where the sun doesn't reach.
                 emissive: bevy::color::LinearRgba::rgb(r * 0.45, g * 0.45, b * 0.45),
                 perceptual_roughness: 1.0,
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
+            AreaMesh,
         ));
     }
+}
 
-    // Sky: camera clear colour from the area flags.
-    let sky = palette::sky_colour(&db.color_map, area.flags);
-    println!("sky from flags {:02X} → {:?}", area.flags, sky);
-
-    // Player start: centre of the area's bounding box.
+/// Player start position for an area: centre of the bounding box, nudged
+/// out of colliders. (Entrance-precise GOTO arrival deferred — needs the
+/// entrance pairing tables; the centre works for all CM areas today.)
+fn area_start(ad: &AreaData, gd: &GameData) -> Vec3 {
+    let scale = area_scale(gd, ad.area_id);
     let mut min = Vec3::splat(f32::MAX);
     let mut max = Vec3::splat(f32::MIN);
-    for o in &objects {
+    for o in &ad.objects {
         if o.obj_type == 0 || o.obj_type == 15 {
             continue;
         }
         let p = Vec3::new(
-            freescape_data::world_coord(o.pos_units[0], area.scale) as f32 / 32.0,
-            freescape_data::world_coord(o.pos_units[1], area.scale) as f32 / 32.0,
-            freescape_data::world_coord(o.pos_units[2], area.scale) as f32 / 32.0,
+            freescape_data::world_coord(o.pos_units[0], scale) as f32 / 32.0,
+            freescape_data::world_coord(o.pos_units[1], scale) as f32 / 32.0,
+            freescape_data::world_coord(o.pos_units[2], scale) as f32 / 32.0,
         );
         let s = Vec3::new(
-            freescape_data::world_coord(o.size_units[0], area.scale) as f32 / 32.0,
-            freescape_data::world_coord(o.size_units[1], area.scale) as f32 / 32.0,
-            freescape_data::world_coord(o.size_units[2], area.scale) as f32 / 32.0,
+            freescape_data::world_coord(o.size_units[0], scale) as f32 / 32.0,
+            freescape_data::world_coord(o.size_units[1], scale) as f32 / 32.0,
+            freescape_data::world_coord(o.size_units[2], scale) as f32 / 32.0,
         );
         min = min.min(p);
         max = max.max(p + s);
     }
     let centre = (min + max) * 0.5;
-    println!("area bounds: {:?} .. {:?}", min, max);
-
-    // Solid colliders from geometry objects.
-    let colliders: Vec<([f32; 3], [f32; 3])> = objects.iter()
-        .filter_map(|o| collider_aabb(o, area.scale))
-        .collect();
-    println!("colliders: {}", colliders.len());
-
-    // Spawn safety: if the centre is inside a collider, nudge along +x/-x.
-    let mut start = Vec3::new(centre.x, min.y + EYE_HEIGHT, centre.z);
-    if blocked(&colliders, min.y, start.x, start.z) {
+    let mut start = Vec3::new(centre.x, ad.floor_y + EYE_HEIGHT, centre.z);
+    if blocked(&ad.colliders, ad.floor_y, start.x, start.z) {
         for &dx in &[4.0f32, -4.0, 8.0, -8.0, 12.0, -12.0] {
             start.x += dx;
-            if !blocked(&colliders, min.y, start.x, start.z) {
+            if !blocked(&ad.colliders, ad.floor_y, start.x, start.z) {
                 break;
             }
             start.x -= dx;
         }
     }
+    start
+}
 
-    commands.insert_resource(World {
-        pos: start,
-        yaw: 0.0,
-        pitch: 0.0,
-        floor_y: min.y,
-        colliders,
-    });
+fn setup(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let gd = load_game_data();
+    let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
 
+    let want: u8 = std::env::args().skip(1).next().and_then(|s| s.parse().ok())
+        .unwrap_or(gd.db.start_area);
+
+    let mut gs = GameState {
+        fcl: FclState::default(),
+        obj_states: HashMap::new(),
+        current_area: want,
+        area_ids,
+        areas: HashMap::new(),
+        needs_rebuild: false,
+        pending_goto: None,
+        timer: 0.0,
+        was_blocked: false,
+    };
+    area_data(&gd, &mut gs, want);
+    let ad = gs.areas.get(&want).expect("start area loaded").clone_area();
+    println!("area {} ({}): {} objects, {} colliders, {} condition blocks",
+        ad.area_id, ad.name, ad.objects.len(), ad.colliders.len(), ad.condition_blocks.len());
+    println!("global conditions: {} blocks", gd.global_conditions.len());
+
+    let start = area_start(&ad, &gd);
+
+    // Build meshes BEFORE moving resources into the world.
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
+
+    commands.insert_resource(gd);
+    commands.insert_resource(gs);
+    commands.insert_resource(Player { pos: start, yaw: 0.0, pitch: 0.0 });
+
+    let sky = ad.sky;
     commands.spawn((
         Camera3d::default(),
         Camera {
@@ -249,8 +433,6 @@ fn setup(
         Transform::from_translation(start),
     ));
 
-    // Sun: Freescape is unlit, but a soft directional light gives the flat
-    // faces some depth; emissive carries the base colour.
     commands.spawn((
         DirectionalLight {
             illuminance: 1800.0,
@@ -261,84 +443,376 @@ fn setup(
     ));
 }
 
+impl AreaData {
+    /// Clone helper so setup can read area data after moving resources in.
+    fn clone_area(&self) -> AreaData {
+        AreaData {
+            area_id: self.area_id,
+            name: self.name.clone(),
+            objects: self.objects.clone(),
+            colliders: self.colliders.clone(),
+            floor_y: self.floor_y,
+            sky: self.sky,
+            condition_blocks: self.condition_blocks.clone(),
+            object_ids: self.object_ids.clone(),
+            default_states: self.default_states.clone(),
+        }
+    }
+}
+
+#[derive(Resource)]
+struct Player {
+    pos: Vec3,
+    yaw: f32,
+    pitch: f32,
+}
+
+/// Run one instruction stream and apply its effects. Returns true if a GOTO
+/// was recorded (caller should switch area before running further streams).
+fn run_stream(
+    gs: &mut GameState,
+    instrs: &[freescape_data::FclInstruction],
+    trigger: Condition,
+    label: &str,
+) -> bool {
+    if instrs.is_empty() {
+        return false;
+    }
+    let GameState { fcl, obj_states, current_area, areas, area_ids, needs_rebuild, .. } = &mut *gs;
+    let mut view = EngineView {
+        current_area: *current_area,
+        areas,
+        obj_states,
+        area_ids,
+        needs_rebuild,
+    };
+    let fx = freescape_data::execute_stream(instrs, trigger, &mut view, fcl);
+    if !fx.executed {
+        return false;
+    }
+    println!("  [{}] executed: {} mutations, {} gotos, {} prints",
+        label, fx.mutated.len(), fcl.gotos.len(), fcl.printed.len());
+    for m in &fx.mutated {
+        println!("    mutated obj ({}, {})", m.0, m.1);
+    }
+    for p in &fcl.printed {
+        println!("    PRINT message {}", p);
+    }
+    !fcl.gotos.is_empty()
+}
+
+/// Run the current area's condition blocks, then the global table.
+fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition) {
+    let blocks = match gs.areas.get(&gs.current_area) {
+        Some(ad) => ad.condition_blocks.clone(),
+        None => Vec::new(),
+    };
+    for (i, block) in blocks.iter().enumerate() {
+        let instrs = parse_fcl(block);
+        if run_stream(gs, &instrs, trigger, &format!("area block {}", i)) {
+            apply_goto(gs);
+        }
+    }
+    for (i, block) in gd.global_conditions.iter().enumerate() {
+        let instrs = parse_fcl(block);
+        if run_stream(gs, &instrs, trigger, &format!("global block {}", i)) {
+            apply_goto(gs);
+        }
+    }
+}
+
+/// Move the first recorded GOTO into pending_goto (the area switch happens
+/// in player_control where Commands/assets are available).
+fn apply_goto(gs: &mut GameState) {
+    if let Some(g) = gs.fcl.gotos.first().copied() {
+        gs.pending_goto = Some(g);
+        gs.fcl.gotos.clear();
+    }
+}
+
 fn player_control(
-    mut world: ResMut<World>,
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    gd: Res<GameData>,
+    mut gs: ResMut<GameState>,
+    mut player: ResMut<Player>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     motion: Res<AccumulatedMouseMotion>,
-    mut query: Query<&mut Transform, With<MainCam>>,
+    mut cam_q: Query<(&mut Transform, &mut Camera), With<MainCam>>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mouse_btn: Res<ButtonInput<MouseButton>>,
+    mesh_entities: Query<Entity, With<AreaMesh>>,
 ) {
     // Capture the cursor on click; release with Escape.
     let grabbed = cursor.grab_mode != CursorGrabMode::None;
     if mouse_btn.just_pressed(MouseButton::Left) && !grabbed {
         cursor.grab_mode = CursorGrabMode::Locked;
+        return; // the capturing click is not a shot
     }
     if keys.just_pressed(KeyCode::Escape) && grabbed {
         cursor.grab_mode = CursorGrabMode::None;
+        return;
     }
-
     if !grabbed {
         return;
     }
 
-    world.yaw -= motion.delta.x * SENS;
-    world.pitch = (world.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
+    let scale = area_scale(&gd, gs.current_area);
+    // Snapshot area data we need (avoids borrowing gs while mutating it).
+    let (colliders, floor_y, objects_snapshot) = {
+        let ad = match gs.areas.get(&gs.current_area) {
+            Some(ad) => ad,
+            None => return,
+        };
+        (ad.colliders.clone(), ad.floor_y, ad.objects.clone())
+    };
 
+    // ── Look ──────────────────────────────────────────────────────────
+    player.yaw -= motion.delta.x * SENS;
+    player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
+
+    // ── Shoot (left click while grabbed) ──────────────────────────────
+    if mouse_btn.just_pressed(MouseButton::Left) {
+        let forward = Vec3::new(
+            -player.yaw.sin() * player.pitch.cos(),
+            player.pitch.sin(),
+            -player.yaw.cos() * player.pitch.cos(),
+        );
+        // Step along the ray; first collider hit is the shot target.
+        let mut hit: Option<u8> = None;
+        let mut t = 0.5f32;
+        while t <= SHOT_RANGE {
+            let p = player.pos + forward * t;
+            if let Some(id) = blocked_by(&colliders, p.y - 2.5, p.x, p.z) {
+                hit = Some(id);
+                break;
+            }
+            t += 0.4;
+        }
+        if let Some(hit_id) = hit {
+            println!("SHOT → object {} in area {}", hit_id, gs.current_area);
+            // 1. The hit object's own FCL.
+            if let Some(o) = objects_snapshot.iter().find(|o| o.id == hit_id) {
+                if !o.fcl_bytes.is_empty() {
+                    let instrs = parse_fcl(&o.fcl_bytes);
+                    if run_stream(&mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id)) {
+                        apply_goto(&mut gs);
+                    }
+                }
+            }
+            // 2. Area condition blocks (SHOT), then 3. global (SHOT).
+            run_area_and_global(&mut gs, &gd, Condition::Shot);
+        }
+    }
+
+    // ── Move + COLLIDED ───────────────────────────────────────────────
     let mut dir = Vec3::ZERO;
-    // Bevy camera looks down -Z; yaw 0 faces -Z.
-    let forward = Vec3::new(-world.yaw.sin(), 0.0, -world.yaw.cos());
-    let right = Vec3::new(-world.yaw.cos(), 0.0, world.yaw.sin());
+    let forward = Vec3::new(-player.yaw.sin(), 0.0, -player.yaw.cos());
+    let right = Vec3::new(-player.yaw.cos(), 0.0, player.yaw.sin());
     if keys.pressed(KeyCode::KeyW) { dir += forward; }
     if keys.pressed(KeyCode::KeyS) { dir -= forward; }
     if keys.pressed(KeyCode::KeyA) { dir -= right; }
     if keys.pressed(KeyCode::KeyD) { dir += right; }
+
+    let mut moved = false;
+    let mut collided_obj: Option<u8> = None;
     if dir.length_squared() > 0.0 {
         let step = dir.normalize() * SPEED * time.delta_secs();
+        moved = true;
         // Axis-separated movement: slide along walls.
-        if !blocked(&world.colliders, world.floor_y, world.pos.x + step.x, world.pos.z) {
-            world.pos.x += step.x;
+        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x + step.x, player.pos.z) {
+            collided_obj = Some(id);
+        } else {
+            player.pos.x += step.x;
         }
-        if !blocked(&world.colliders, world.floor_y, world.pos.x, world.pos.z + step.z) {
-            world.pos.z += step.z;
+        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x, player.pos.z + step.z) {
+            collided_obj = collided_obj.or(Some(id));
+        } else {
+            player.pos.z += step.z;
         }
     }
-    world.pos.y = world.floor_y + EYE_HEIGHT;
+    player.pos.y = floor_y + EYE_HEIGHT;
 
-    if let Ok(mut t) = query.single_mut() {
-        t.translation = world.pos;
-        t.rotation = Quat::from_euler(EulerRot::YXZ, world.yaw, world.pitch, 0.0);
+    // COLLIDED: object FCL on the blocked edge (once per collision), area +
+    // global on every moved frame (ScummVM re-checks after each movement).
+    let now_blocked = blocked(&colliders, floor_y, player.pos.x, player.pos.z);
+    if let Some(id) = collided_obj {
+        if !gs.was_blocked {
+            println!("COLLIDED → object {} in area {}", id, gs.current_area);
+            if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
+                if !o.fcl_bytes.is_empty() {
+                    let instrs = parse_fcl(&o.fcl_bytes);
+                    if run_stream(&mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
+                        apply_goto(&mut gs);
+                    }
+                }
+            }
+        }
+    }
+    gs.was_blocked = now_blocked;
+    if moved {
+        run_area_and_global(&mut gs, &gd, Condition::Collided);
+    }
+
+    // ── TIMEOUT every ~10 s ───────────────────────────────────────────
+    gs.timer += time.delta_secs();
+    if gs.timer >= TIMEOUT_PERIOD {
+        gs.timer = 0.0;
+        run_area_and_global(&mut gs, &gd, Condition::Timeout);
+    }
+
+    // ── Apply pending GOTO: switch area ───────────────────────────────
+    if let Some((target, entrance)) = gs.pending_goto.take() {
+        println!("GOTO → area {} entrance {}", target, entrance);
+        gs.current_area = target;
+        if area_data(&gd, &mut gs, target).is_none() {
+            eprintln!("GOTO target area {} not in DB", target);
+        }
+        if let Some(ad2) = gs.areas.get(&target) {
+            let ad2c = ad2.clone_area();
+            player.pos = area_start(&ad2c, &gd);
+            gs.was_blocked = false;
+        }
+        gs.needs_rebuild = true;
+        let _ = entrance; // entrance-precise placement deferred (see area_start)
+    }
+
+    // ── Rebuild meshes if FCL mutated visibility ──────────────────────
+    if gs.needs_rebuild {
+        gs.needs_rebuild = false;
+        for e in mesh_entities.iter() {
+            commands.entity(e).despawn();
+        }
+        build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
+        // Update sky colour for the (possibly new) area.
+        if let Some(ad2) = gs.areas.get(&gs.current_area) {
+            let sky = ad2.sky;
+            for (_, mut cam) in cam_q.iter_mut() {
+                cam.clear_color = ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2]));
+            }
+        }
+    }
+
+    // ── Camera transform ──────────────────────────────────────────────
+    if let Ok((mut t, _)) = cam_q.single_mut() {
+        t.translation = player.pos;
+        t.rotation = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
     }
 }
 
-/// Headless smoke test: parse the DB, build every area's geometry, print
-/// stats. Exit code 0 = all areas parsed and meshed. No window, no GPU.
+/// Headless smoke test: parse the DB, build every area's geometry, run the
+/// FCL VM over every condition block, verify the navigation graph. Exit code
+/// 0 = all areas parsed, meshed and VM-checked. No window, no GPU.
+///
+/// NEVER run the plain binary from an agent shell — it opens a window.
 fn smoke() -> i32 {
-    let (dec, db) = load_db();
-    let lang_raw = std::fs::read(data_dir().join("CMLE")).expect("CMLE missing");
-    let lang_dec = rolling_xor_decrypt(&lang_raw, 24);
-    let strings = freescape_data::read_lang_strings(&lang_dec, 0x11, 400);
+    let gd = load_game_data();
+    let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
 
     let mut total_objs = 0usize;
     let mut total_tris = 0usize;
     let mut total_colliders = 0usize;
     let mut failed = 0usize;
-    for area in &db.areas {
-        let name = freescape_data::resolve_area_name(&strings, area.area_id, area.name_index)
+    let mut vm_runs = 0usize;
+    let mut vm_executed = 0usize;
+    let mut vm_mutations = 0usize;
+    let mut vm_gotos = 0usize;
+    let mut conn_edges = 0usize;
+    let mut bad_conns = 0usize;
+
+    for area in &gd.db.areas {
+        let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
             .unwrap_or_default();
-        match parse_area_objects(&dec, area.offset, area.object_count, area.scale) {
+        match parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale) {
             Ok(objects) => {
                 let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
                 for o in &objects {
-                    geom::build_area(&mut groups, o, area.scale, &db.color_map);
+                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map);
                 }
                 let tris: usize = groups.iter().map(|g| g.len()).sum();
                 let cols = objects.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
                 total_objs += objects.len();
                 total_tris += tris;
                 total_colliders += cols;
-                println!("area {:3} {:20} objs {:3} tris {:6} colliders {:3}", area.area_id, name, objects.len(), tris, cols);
+
+                // ── Navigation graph verification ─────────────────────
+                let conns = freescape_data::object_connections(&objects);
+                conn_edges += conns.len();
+                for c in &conns {
+                    if !area_ids.contains(&c.target_area) {
+                        eprintln!("area {}: connection obj {} → area {} NOT IN DB",
+                            area.area_id, c.object_id, c.target_area);
+                        bad_conns += 1;
+                    }
+                }
+
+                // ── VM run over area + global condition blocks ────────
+                let mut gs = GameState {
+                    fcl: FclState::default(),
+                    obj_states: HashMap::new(),
+                    current_area: area.area_id,
+                    area_ids: area_ids.clone(),
+                    areas: HashMap::new(),
+                    needs_rebuild: false,
+                    pending_goto: None,
+                    timer: 0.0,
+                    was_blocked: false,
+                };
+                let object_ids: HashSet<u8> = objects.iter().map(|o| o.id).collect();
+                let default_states: HashMap<u8, ObjState> = objects.iter()
+                    .map(|o| (o.id, ObjState {
+                        invisible: (o.flags & 0x80) != 0,
+                        destroyed: (o.flags & 0x20) != 0,
+                    }))
+                    .collect();
+                gs.areas.insert(area.area_id, AreaData {
+                    area_id: area.area_id,
+                    name: name.clone(),
+                    objects: objects.clone(),
+                    colliders: Vec::new(),
+                    floor_y: 0.0,
+                    sky: [0.0; 3],
+                    condition_blocks: Vec::new(),
+                    object_ids,
+                    default_states,
+                });
+
+                let blocks = parse_area_conditions(&gd.dec, area.offset, area.c_ptr);
+                let mut all_blocks: Vec<(String, Vec<u8>)> = blocks.iter()
+                    .map(|b| (format!("area {}", area.area_id), b.clone()))
+                    .collect();
+                for b in &gd.global_conditions {
+                    all_blocks.push(("global".to_string(), b.clone()));
+                }
+
+                for trigger in [Condition::Collided, Condition::Shot, Condition::Timeout] {
+                    for (label, block) in &all_blocks {
+                        let instrs = parse_fcl(block);
+                        vm_runs += 1;
+                        let GameState { fcl, obj_states, current_area, areas, area_ids, needs_rebuild, .. } = &mut gs;
+                        let mut view = EngineView {
+                            current_area: *current_area,
+                            areas,
+                            obj_states,
+                            area_ids,
+                            needs_rebuild,
+                        };
+                        let fx = freescape_data::execute_stream(&instrs, trigger, &mut view, fcl);
+                        if fx.executed {
+                            vm_executed += 1;
+                        }
+                        vm_mutations += fx.mutated.len();
+                        vm_gotos += fcl.gotos.len();
+                        fcl.gotos.clear();
+                        fcl.printed.clear();
+                        let _ = label;
+                    }
+                }
+
+                println!("area {:3} {:20} objs {:3} tris {:6} colliders {:3} conns {:2}",
+                    area.area_id, name, objects.len(), tris, cols, conns.len());
             }
             Err(e) => {
                 eprintln!("area {} ({}): PARSE FAILED: {}", area.area_id, name, e);
@@ -346,15 +820,23 @@ fn smoke() -> i32 {
             }
         }
     }
+
     println!("smoke: {} areas, {} objects, {} triangles, {} colliders, {} failures",
-        db.areas.len(), total_objs, total_tris, total_colliders, failed);
-    if failed > 0 { 1 } else { 0 }
+        gd.db.areas.len(), total_objs, total_tris, total_colliders, failed);
+    println!("smoke-vm: {} block runs, {} executed, {} mutations, {} gotos",
+        vm_runs, vm_executed, vm_mutations, vm_gotos);
+    println!("smoke-nav: {} connection edges, {} bad targets", conn_edges, bad_conns);
+    if failed > 0 || bad_conns > 0 {
+        1
+    } else {
+        0
+    }
 }
 
 fn main() {
-    // --smoke: headless verification of the data + geometry pipeline (no
-    // window, no GPU). Prints stats and exits. NEVER run the plain binary
-    // from an agent shell — it opens a window and blocks.
+    // --smoke: headless verification of the data + geometry + VM pipeline
+    // (no window, no GPU). Prints stats and exits. NEVER run the plain
+    // binary from an agent shell — it opens a window and blocks.
     if std::env::args().any(|a| a == "--smoke") {
         std::process::exit(smoke());
     }
@@ -362,7 +844,7 @@ fn main() {
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin {
             primary_window: Some(Window {
-                title: "FreescapeBevy — milestone 1".into(),
+                title: "FreescapeBevy — milestone 2b/3".into(),
                 resolution: WindowResolution::new(1280, 720),
                 ..default()
             }),

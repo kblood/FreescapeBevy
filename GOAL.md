@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: 2 — FCL parse done, VM execution next
+## Current milestone: 2b + 3 DONE — next: portals (milestone 3 in plan) or VM refinement
 
-**Status: FCL parser + golden verified vs JS reference (2026-12-24), 25/25 tests green**
+**Status: FCL VM + navigation graph + engine wiring complete (2026-12-24), 38/38 tests green, smoke verifies headless**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -17,37 +17,70 @@
 - [x] **FCL parse (milestone 2a)**: `fcl.rs` (ScummVM 8bitDetokeniser
       semantics), `global_fcl.rs` (GBCT table), golden vs JS reference:
       6 blocks / 44 instructions, 0 mismatches (`fdf0602`)
+- [x] **FCL VM (milestone 2b)**: `fcl_vm.rs` — execute_stream over AreaView;
+      triggers (COLLIDED/SHOT/TIMEOUT; ACTIVATED never engine-wide), skip
+      regions (VARNOTEQ/BITNOTEQ/INVISQ/VISQ/RINVIS/RVIS/IFGTEQ/IFLTEQ +
+      ELSE/ENDIF, signed int8), VIS/INVIS/TOGVIS/DESTROY (local+remote),
+      GOTO (no early-out), bits 1..=32, score/energy/shield vars (int8/int32
+      arg widths per ScummVM), PRINT. 9 VM unit tests (`51224c1`)
+- [x] **Navigation graph (milestone 3.1)**: `connections.rs` —
+      object_connections (COLLIDED GOTO on types 1–14), parse_area_conditions
+      (offset + c_ptr), golden_nav: 275 connections, 31 blocks, 205 instrs,
+      0 mismatches (`7f7c754`)
+- [x] **Engine wiring (milestone 3.2/3.3)**: shot (raycast → object FCL +
+      area + global SHOT blocks), collision (object COLLIDED on edge +
+      area/global per moved frame), TIMEOUT ~10 s, GOTO area switch with
+      mesh rebuild + sky update, VIS/INVIS/DESTROY honoured in mesh build.
+      Smoke: 1965 VM block runs, 543 executed, 84 mutations, 275 nav edges,
+      0 bad targets
 - [x] Scheduled wake-up task: daily 04:15
 
-### KEY FINDING (do not re-derive)
-Castle Master DOS entrances carry NO inline FCL (all type-0 objects are
-objSize 9). Navigation = id-254 connection blobs (entranceId→targetArea
-pairs). The game's FCL = GLOBAL condition table: GBCT u16 LE at 0x48 →
-[numConds][len, FCL bytes]+ (6 blocks, 44 instructions in CMEDF). ScummVM
-runs these every collision/shot/10s-timer (executeLocalGlobalConditions).
+### KEY FINDINGS (do not re-derive)
+1. **Castle Master has NO id-254 connection blobs** (0 areas — the mechanism
+   exists in the JS parser for other Freescape games). Navigation =
+   geometric objects (types 1–14) with **COLLIDED GOTO** FCL: 275
+   objectConnections. Type-15 groups carry animation opcodes (NOT FCL —
+   parsing them as FCL hallucinates GOTOs); type-0 objects are classified
+   as entrances/signs/interactive and never reach the `objects` array.
+2. **Area-level condition blocks** live at `area_offset + c_ptr` (same
+   `[numConds][len,bytes]+` format as GBCT): 31 blocks, 205 instructions.
+3. Castle Master entrances (type 0) carry NO inline FCL (all objSize 9).
+   The global FCL table: GBCT u16 LE at 0x48 → 6 blocks, 44 instructions.
+4. FCL flag byte = condition (top 2 bits) + opcode (low 6 bits) — ONE byte.
+   Test bytes must combine them (0x00|14 = 14), never separate flag+opcode.
+5. ADDVAR arg widths (ScummVM): opcode 1 score = 3-byte POSITIVE int32
+   (0xFFFFFF = +16777215, no sign extension); opcodes 2/19 energy/shield =
+   int8 (250 = -6). Score unclamped; energy/shield clamped [0, max].
+6. BITNOTEQ semantics: "skip region if bit != value" — region RUNS when
+   bit == value (easy to invert when writing tests).
 
-### Next steps (milestone 2b — FCL VM)
-1. Game-state model: bits, variables (score v61, energy v62, shield v63),
-   object visibility/destroyed flags, current area.
-2. VM execution of global conditions: COLLIDED/TIMEOUT/SHOT/ACTIVATED
-   triggers; GOTO (area transition), VIS/INVIS/TOGVIS/DESTROY object
-   state, SETBIT/CLEARBIT/TOGGLEBIT, PRINT (message id), SOUND.
-3. Entrance classification: parse the id-254 connection blobs into the
-   navigation graph (JS: parser.js connectionMap; export_new areas have
-   `connections`).
-4. Wire the VM into freescape-engine: shooting a door runs its FCL.
+### Next steps
+1. **Portals (plan milestone 3)**: doorway rendering + stencil portals
+   (port `vr-portals.js` design; read the B147–B178 field notes first).
+2. VM refinement: entrance-precise GOTO arrival (currently area centre),
+   PRINT text resolution from CMLE strings, SOUND/SPFX engine effects,
+   cinematic GOTO (multi-step) handling.
+3. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
+4. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
 - Group offsets use `v > 127 ? v - 255 : v` (128 → -127, not two's complement)
 - Export file order ≠ DB offset order; match areas by `area_id`
 - Golden `origin`/`size` are f64 (scale division can be fractional)
-- FCL flag byte = condition (top 2 bits) + opcode (low 6 bits) — ONE byte
 - Bevy 0.20 API: `Camera { clear_color }` separate from `Camera3d::default()`;
   `AccumulatedMouseMotion` resource; `CursorOptions.grab_mode`;
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+- **2026-12-24** — Milestone 2b + 3 COMPLETE. FCL VM (fcl_vm.rs, 9 tests),
+  navigation graph (connections.rs + golden_nav: 275 conns / 31 blocks /
+  205 instrs / 0 mismatches), engine wiring (SHOT/COLLIDED/TIMEOUT + GOTO
+  area switch + mesh rebuild). Smoke: 1965 VM runs, 543 executed, 84
+  mutations, 275 nav edges, 0 bad. KEY FINDING: no id-254 blobs in CM —
+  navigation is COLLIDED GOTO on geometric objects; groups/entrances must
+  be excluded (animation-opcode bytes parse as hallucinated GOTOs).
 
 - **2026-12-24** — Milestone 2a: FCL parser (ScummVM semantics) + GBCT
   global-condition table + golden vs JS reference (6 blocks, 44 instrs,
