@@ -14,6 +14,12 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_mesh", "bevy_shader",
     "bevy_camera", "bevy_color", "keyboard", "mouse", "tonemapping_luts", "zstd_rust",
     "bevy_sprite", "bevy_sprite_render", "bevy_text", "default_font",
+    # UI (Node+Text) renders through ui_pass INSIDE the Core3d graph — the
+    # supported way to draw HUD over a 3D camera. The old Camera2d overlay
+    # added a second camera whose compositing washed the 3D pass out
+    # ((28,28,29)-grey blocks instead of exact EGA colours; see 2026-12-24
+    # capture experiments live_noui/live_notext).
+    "bevy_ui", "bevy_ui_render",
 ] }
 rodio = { version = "0.23.0", optional = true }
 # OpenXR via bevy_mod_openxr (community crate, awtterpip/bevy_oxr). Pinned to
