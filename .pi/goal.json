@@ -10,11 +10,11 @@
     "Afvent: brugernes playtest-feedback → portal see-through/Y-flip + HUD/rikke-læsbarhed tuning",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 44,
+  "turns": 52,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T16:55:00.000Z",
-  "nextAction": "N09 koerer nyeste kode (549a005: intro + HUD-koer + bevy_ui wash-fix + DIAG-fix, 19/19 tests, smoke EXIT=0). Afvent: brugernes playtest-feedback (portal see-through/Y-flip, HUD/rikke-laesbarhed) + screenshot-subagentens rapport.",
-  "reason": "Kode fuldt lande og deployet paa N09 (549a005: intro, HUD-koer, bevy_ui wash-fix, DIAG-fix; 19/19 tests, smoke EXIT=0). Alt autonome arbejde er goert — naeste skridt kraever brugeren: (1) playtest paa N09 (klik \"Tillad opstart\" ved Plasma-dialogen) og rapporter portal see-through/Y-flip + HUD/rikke-laesbarhed, (2) evt. WebXR-headset-test (milepael 4, kraever native OpenXR-runtime + WGPU_BACKEND=vulkan).",
+  "updatedAt": "2026-12-24T17:12:00.000Z",
+  "nextAction": "Spillet kører på 4CE (desktop-4ce4b1r) — brugeren playtester her (intro-plade + gameplay + --bot autopilot). N09-deploy udsat (brugeren ikke ved N09; paste-blok klar hvis nødvend).",
+  "reason": "Afventer brugernes playtest-feedback på 4CE: portal see-through/Y-flip + HUD/rikke-læsbarhed. Alt kode er landet og verificeret (GPU-readback: intro-tekst lys, gameplay i eksakte EGA-colors, yaw-fix).",
   "next": "Subagent + playtest-feedback afventes."
 }
