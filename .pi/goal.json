@@ -1,18 +1,17 @@
 {
   "status": "active",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 61 (NY cyklus): Bruger-retest: cull-fix virkede ('Det hjalp') men skyder ser ødelagt ud (ingen synligt skud/hit-feedback) og græs er sort men burde være grønt. Græs rettet (432cc1b): udendørs ground-fill-plan (JS vr-render.js:1809-1825 struktur) med ScummVM _colorPair-farvesemantik (castle.cpp:354-357) — zone 1 ground=7=paper → pair 0x18 → grøn (0,170,0); verificeret i GPU-readback (40.3% af billedet, øvrige farver eksakte EGA). Himmel: sort er korrekt parity for zone 1 (sky-nibble 1 → mapEGAColor(1)=0 → EGA[0]). Næste: shot-tracer.",
+  "note": "2026-12-24 turn 62 (cyklus-turn 2): Shot-tracer landet — Tracer-component + spawn_shot_tracer (orienteret 6 cm-box, JS's 1 px-linje var næsten usynlig — bevidst afvigelse) + tick_tracers (fade mod sort, AlphaMode ikke offentligt re-exporteret i bevy 0.20). Spawn i skudblokken med JS-håndl-offset (fremad 0.1875, ned 0.125, højre 0.125 m). Verifikation: bot 20 s → 5 tracer-linjer, 0 panics; DIAG-readback → (255,238,187) = 1.2% af billedet (præcis 0xffeecc); 21/21 tests; smoke exit 0. Ground fill uændret (grøn 40.3%).",
   "steps": [
-    "Shot-tracer + hit-feedback (JS-paritet: spawnShotTracer vr-controllers.js:558-588, 220 ms fade; flashShotFeedback vr-game.js:913-930)",
-    "Fælles N09-deploy (ground fill + tracer) via delegate (litterbox/catbox .zip-rute, sender-side sha256)",
-    "Bruger-retest på N09: synligt skud? græs grønt?",
+    "Fælles N09-deploy af ground fill (432cc1b) + shot-tracer via delegate (litterbox/catbox .zip-rute, sender-side sha256)",
+    "Bruger-retest på N09: synligt skud? græs grønt? himmel OK?",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 1,
+  "turns": 2,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T21:55:43Z",
-  "nextAction": "Implementér shot-tracer (synlig skudlinje + hit-feedback) i FreescapeBevy, derefter fælles deploy af ground fill + tracer til N09.",
-  "reason": "Aktiv cyklus — næste konkrete trin er shot-tracer.",
-  "next": "Shot-tracer → fælles N09-deploy → bruger-retest."
+  "updatedAt": "2026-12-24T21:55:54.968Z",
+  "nextAction": "Byg deploy-bundle (ground fill + tracer), upload til litterbox/catbox, verifikation sender-side sha256, og send til N09-delegate.",
+  "reason": "Aktiv cyklus — trin 1 (shot-tracer) done; trin 2 (fælles N09-deploy) er næste konkrete trin.",
+  "next": "N09-deploy → bruger-retest (synligt skud? grønt græs?) → derefter startmenu/WebXR."
 }

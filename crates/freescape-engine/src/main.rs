@@ -234,6 +234,111 @@ fn shot_hit(targets: &[(u8, [f32; 3], [f32; 3])], p: Vec3) -> Option<u8> {
     None
 }
 
+/// Shot tracer state — parity with JS `spawnShotTracer`/`updateTracers`
+/// (vr-controllers.js:558-588): warm-white 0xffeecc streak, 220 ms
+/// lifetime with a linear opacity fade.
+#[derive(Component)]
+struct Tracer {
+    remaining: f32,
+}
+
+const TRACER_LIFE: f32 = 0.22;
+const TRACER_COLOR: [f32; 3] = [1.0, 238.0 / 255.0, 187.0 / 255.0]; // 0xffeecc
+
+/// Spawn a tracer streak from `origin` along `dir` for `dist` metres.
+/// `lifetime` overrides TRACER_LIFE (the DIAG test hook uses a long life).
+fn spawn_shot_tracer(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    origin: Vec3,
+    dir: Vec3,
+    dist: f32,
+    lifetime: f32,
+) {
+    let dir = dir.normalize_or_zero();
+    if dir == Vec3::ZERO || dist <= 0.0 {
+        return;
+    }
+    let end = origin + dir * dist;
+    // Oriented thin box: JS uses a 1 px THREE.Line (vr-controllers.js:560),
+    // but a 1 px streak is nearly invisible on a modern GPU (N09 playtest:
+    // "can't see any shot") — a 6 cm streak reads clearly from any angle.
+    // Deviation from the JS 1 px line is deliberate; colour/lifetime match.
+    let up_ref = if dir.y.abs() > 0.99 { Vec3::X } else { Vec3::Y };
+    let right = dir.cross(up_ref).normalize();
+    let up = right.cross(dir).normalize();
+    let r = 0.03;
+    let corners: [Vec3; 8] = [
+        origin - right * r - up * r,
+        origin + right * r - up * r,
+        origin + right * r + up * r,
+        origin - right * r + up * r,
+        end - right * r - up * r,
+        end + right * r - up * r,
+        end + right * r + up * r,
+        end - right * r + up * r,
+    ];
+    // 4 side quads + 2 end caps → 12 triangles (36 unindexed vertices).
+    let quads: [(usize, usize, usize, usize); 6] = [
+        (0, 1, 5, 4),
+        (1, 2, 6, 5),
+        (2, 3, 7, 6),
+        (3, 0, 4, 7),
+        (0, 3, 2, 1),
+        (4, 5, 6, 7),
+    ];
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(36);
+    for &(a, b, c, d) in &quads {
+        for &vi in &[a, b, c, a, c, d] {
+            let v = corners[vi];
+            positions.push([v.x, v.y, v.z]);
+        }
+    }
+    let mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 36]);
+    commands.spawn((
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(TRACER_COLOR[0], TRACER_COLOR[1], TRACER_COLOR[2]),
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, 0.0, 0.0),
+        Tracer { remaining: lifetime },
+    ));
+}
+
+/// Fade + expire tracers (JS updateTracers: opacity = remaining / 220 ms).
+fn tick_tracers(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut q: Query<(Entity, &mut Tracer, &MeshMaterial3d<StandardMaterial>)>,
+) {
+    let dt = time.delta_secs();
+    for (e, mut tr, mat) in &mut q {
+        tr.remaining -= dt;
+        if tr.remaining <= 0.0 {
+            commands.entity(e).despawn();
+            continue;
+        }
+        if let Some(mut m) = materials.get_mut(&mat.0) {
+            // Darkening fade: JS fades opacity over 220 ms, but bevy
+            // 0.20 does not publicly re-export AlphaMode, so darken
+            // toward black — reads as a fade on the dark EGA scenes.
+            let a = (tr.remaining / TRACER_LIFE).clamp(0.0, 1.0);
+            m.base_color = Color::srgb(
+                TRACER_COLOR[0] * a, TRACER_COLOR[1] * a, TRACER_COLOR[2] * a);
+        }
+    }
+}
+
 fn blocked(
     colliders: &[(u8, [f32; 3], [f32; 3])],
     floor_y: f32,
@@ -2696,6 +2801,7 @@ fn player_control(
         // rectangles, pentagons and hexagons are shootable doors). The ray
         // passes through runtime-invisible/destroyed objects.
         let mut hit: Option<u8> = None;
+        let mut hit_t = SHOT_RANGE;
         let mut t = 0.5f32;
         while t <= SHOT_RANGE {
             let p = player.pos + forward * t;
@@ -2703,11 +2809,29 @@ fn player_control(
                 let st = states_snapshot.get(&id).copied().unwrap_or_default();
                 if !st.invisible && !st.destroyed {
                     hit = Some(id);
+                    hit_t = t;
                     break;
                 }
             }
             t += 0.4;
         }
+        // Tracer — JS parity (vr-game.js:1121-1137): streak from a
+        // hand-offset near the eye to the impact point, or full shot range
+        // on a miss. JS offsets in raw units /32: forward 6 → 0.1875 m,
+        // down 4 → 0.125 m, right 4 → 0.125 m.
+        let right_h = Vec3::new(player.yaw.cos(), 0.0, -player.yaw.sin());
+        let tracer_origin =
+            player.pos + forward * 0.1875 - Vec3::Y * 0.125 + right_h * 0.125;
+        spawn_shot_tracer(
+            &mut commands,
+            &mut meshes,
+            &mut materials,
+            tracer_origin,
+            forward,
+            hit_t,
+            TRACER_LIFE,
+        );
+        println!("tracer: dist={:.1} hit={:?}", hit_t, hit);
         if let Some(hit_id) = hit {
             println!("SHOT → object {} in area {}", hit_id, gs.current_area);
             // 1. The hit object's own FCL.
@@ -5601,7 +5725,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, portal_activation, portal_render, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -5619,10 +5743,32 @@ fn main() {
 
 /// One-shot: request a primary-window screenshot at t>5 s (FREESCAPE_DIAG).
 #[cfg(debug_assertions)]
-fn diag_screenshot_trigger(mut commands: Commands, time: Res<Time>) {
+fn diag_screenshot_trigger(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    cam_q: Query<&Transform, With<MainCam>>,
+) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static DONE: AtomicBool = AtomicBool::new(false);
     if time.elapsed_secs() > 5.0 && !DONE.swap(true, Ordering::Relaxed) {
+        // Test hook: a long-lived tracer 10 m ahead of the camera so the
+        // GPU readback can prove the streak renders (pixel check for a
+        // 0xffeecc-ish warm white).
+        if let Ok(cam) = cam_q.single() {
+            let fwd = cam.rotation * (-Vec3::Z);
+            spawn_shot_tracer(
+                &mut commands,
+                &mut meshes,
+                &mut materials,
+                cam.translation + fwd * 0.5,
+                fwd,
+                10.0,
+                10.0,
+            );
+            println!("DIAG tracer spawned (test hook)");
+        }
         commands.spawn(
             bevy::render::view::window::screenshot::Screenshot::primary_window(),
         );

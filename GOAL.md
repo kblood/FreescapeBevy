@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity-tuning — bruger-playtest N09: cull-fix bekræftet ("Det hjalp"); græs grønt (432cc1b) — næst: shot-tracer + hit-feedback, derefter fælles N09-deploy
+## Current milestone: parity-tuning — bruger-playtest N09: cull-fix bekræftet ("Det hjalp"); græs grønt (432cc1b) + shot-tracer landet (turn 62) — næst: fælles N09-deploy + bruger-retest
 
-**Status: ny goal-cyklus (turn 61) efter bruger-retest — ground fill landet (432cc1b: udendørs plan + ScummVM _colorPair-farvesemantik, grøn (0,170,0) verificeret i GPU-readback); himmel: sort er korrekt parity for zone 1; resterende: shot-tracer + crosshair/hit-feedback, derefter fælles deploy til N09**
+**Status: ny goal-cyklus (turn 62) — ground fill landet (432cc1b: grøn (0,170,0) verificeret i GPU-readback) og shot-tracer landet (21/21 tests, bot-log + DIAG-piksler (255,238,187) verificeret); næste: fælles N09-deploy (bundle → litterbox/catbox → delegate) og bruger-retest**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -136,6 +136,38 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 62: shot-tracer landet — synligt skud med JS-paritet (2026-12-24)
+
+- Brugerens punkt (1) fra retesten: "ingen synligt skud, kan ikke se
+  hvor jeg rammer". JS-reference: `spawnShotTracer`
+  (vr-controllers.js:558-588) — varmhvid 0xffeecc-linje fra camera +
+  håndl-offset (fremad 6, ned 4, højre 4 raw-unit /32), 220 ms fade,
+  `depthTest: false`; `flashShotFeedback` (vr-game.js:913-930)
+  crosshair-flash + centreret beskedbanner.
+- **Implementering** (main.rs): `Tracer`-component +
+  `spawn_shot_tracer` (orienteret tynd box 6 cm tværsnit — bevidst
+  afvigelse fra JS's 1 px-linje, der er næsten usynlig på moderne
+  GPU; farve/lifetime matcher) + `tick_tracers` (fade mod sort over
+  220 ms — bevy 0.20 re-exporter ikke AlphaMode offentligt, så
+  blend-alpha er utilgængelig; på mørke EGA-scener læses en
+  toning-ned som et fade). Spawn i `player_control`'s skudblok:
+  tracer_origin = eye + forward×0.1875 − Y×0.125 + right×0.125
+  (JS-offsetter i meter), dist = hit-t eller SHOT_RANGE; println
+  "tracer: dist=… hit=…". Hit-feedback: PRINT-FCL → HUD eksisterer
+  allerede (run_stream → set_hud); miss giver ingen besked (JS-
+  paritet).
+- **DIAG-test-hook**: `diag_screenshot_trigger`-spawner nu en
+  langtidstracer (10 s) 10 m foran kameraet før screenshot — gør
+  GPU-readback i stand til at bevise at streaken renderer.
+- **Verifikation**: (a) `--bot 20`: 5 tracer-linjer (5 skud —
+  random-sigte, alle miss), 0 panics. (b) DIAG-readback:
+  **(255,238,187) = 1.2% af billedet** — præcis 0xffeecc;
+  ground fill uændret (grøn 40.3% størst). (c) 21/21 tests,
+  smoke exit 0.
+- **Næste**: fælles N09-deploy af ground fill (432cc1b) + tracer
+  via delegate (litterbox/catbox .zip-rute, sender-side sha256),
+  derefter bruger-retest.
 
 ### Turn 61: græs grønt — udendørs ground fill med _colorPair-farve (432cc1b) (2026-12-24)
 
