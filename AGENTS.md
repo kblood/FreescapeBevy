@@ -108,6 +108,29 @@ Ground truth from it: area 1 = 40.5% geometry in EXACT EGA colours
 ((170,170,170) 15.7%, (0,170,170) 9.6%, sky (0,0,0)); any washed grey
 ((28,28,29)-family) in diag.bmp is a real renderer regression.
 
+### Visual verification: vision subagent route (main model has no vision)
+
+The session's main model (`basalt-n09/qwen4`) does NOT support images — the
+read tool omits image attachments for it ("Current model does not support
+images"), and the model catalog tags qwen4 `[reasoning]` only. The user
+states Qwen4 *should* have vision — investigate the Basalt/Desk 09
+capability registration next session; do NOT switch the main model (user
+instruction 2026-12-24).
+
+Working route: spawn a vision subagent on a local ollama model, e.g.
+`ollama/qwen3.5:9b` (ollama runs on 4CE at localhost:11434; pulled vision
+models include qwen3.5:9b/4b, ministral-3:3b, minicpm-v:8b,
+llama3.2-vision:11b). Verified 2026-12-24 twice: it described
+shots/diag.bmp (amber crosshair centre, green grass, black sky — matching
+the pixel analysis) and shots/gate_auto.bmp (yellow plaque visible, dark
+window rectangles, no z-fighting) accurately. Use it to LOOK at renders
+instead of relying on the user's eyes.
+
+`--render-view` facts: the CPU rasteriser does NOT show Bevy-scene objects
+(crosshair, tracer, ground-fill plane) — only area geometry. Yaw convention
+is the Bevy camera one: **yaw 0 = −Z**; the area-1 gate from the spawn
+(14, −125) needs yaw ≈ 240 (the `--auto` sweep picks yaw 225 / pitch 20).
+
 ### N09 access (updated 2026-12-24)
 
 The old SSH route `caldor@192.168.50.17` now lands on **raspberrypi400** —

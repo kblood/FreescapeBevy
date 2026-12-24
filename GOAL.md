@@ -137,6 +137,60 @@
 
 ## Session log (newest first)
 
+### Turn 68: Bruger-retest #3 + vision-route + port-FCL dekoded — feedback-paritet implementeret — OPGAVE PAUSET af bruger (2026-12-24)
+
+- **Bruger-retest af deploy #4**: "Stadigt ingen effekt. Sigtekornet er der." —
+  sigtekort ✓ synligt; skud i "hullet på muren ved porten" triggede stadig intet.
+- **Vision-route fundet**: hovedmodellen `basalt-n09/qwen4` har ingen vision
+  (harness: "Current model does not support images"; kataloget sætter kun
+  `[reasoning]` på qwen4). Brugerens oplysning: Qwen4 *bør* have vision →
+  **undersøg næste session** (capability-registrering for Basalt/Desk 09-
+  endpointen, eller understøtter den ikke billedinput?). Virkende alternativ:
+  vision-subagent på `ollama/qwen3.5:9b` (lokalt ollama på 4CE,
+  localhost:11434; pullet: qwen3.5:9b/4b, ministral-3:3b, minicpm-v:8b,
+  llama3.2-vision:11b m.fl.). Verificeret to gange: diag.bmp (rav sigtekort i
+  centre, grønt græs, sort himmel — stemmer med pixelanalyse) og
+  gate_auto.bmp (gul plade synlig, mørke "vindue"-rektangler, ingen
+  z-fighting, "castle wall with a gate").
+- **Rodårsag til "ingen effekt" (data + vision)**: brugeren skød de mørke
+  "vindue"-rektangler / lintelen (ingen SHOT-FCL → tavshed er korrekt data),
+  ikke den gule plade. Port-FCL dekoded via parser.js:
+  - **Plade id 28** (type 3, SHOT:22): SYNCSND 3 + TOGVIS 16/19/21/22
+    (tærskel/lintel/dørposter — porten åbnes visuelt) + TOGVIS 20,29 +
+    BITNOTEQ 17,1 + GOTO 1,32 + REDRAW (dumpede listen viser 9+ instruktioner
+    — eventuelt SETBIT 30 længere nede; dumpet ikke fuldført).
+  - **Bue id 2** (type 13, SHOT:3): VISQ 19 (spring over hvis lintel synlig)
+    + BITNOTEQ 30,1 + GOTO 20,14 — normalt tavshed, data-korrekt.
+    COLLIDED: GOTO 20,14 + CLEARBIT 17 (gå gennem åben port).
+  - **Lintel 19 / mur 12**: ingen FCL — JS viser "Hit object 19"/"Hit object 12".
+- **JS-parity-gap implementeret (commit denne turn)**:
+  (a) generel skud-feedback — "Miss" ved bom, "Hit object N" når FCL-programmet
+  ikke giver egen feedback (vr-game.js:1152-1174; fclProducedFeedback =
+  SHOT-blok findes på ramt objekt); 1500 ms på HUD-linjen.
+  (b) area-+ globale SHOT-betingelser fyres på HVERT skud uanset hit/miss
+  (ScummVM movement.cpp:244 executeLocalGlobalConditions(true, false, false);
+  vr-game.js:1176 + vr-controllers.js:551 fireShotGlobalConditions) — kørt
+  tidligere kun ved hit.
+  (c) sigtekort .firing-flash — 140 ms hvide bjælker (ShotFlash-resource +
+  CrosshairBar-markering + tick_crosshair_flash i Update).
+  Verificeret: build ✓, 22/22 tests ✓, --smoke exit 0 ✓. Mangler:
+  DIAG/bot-verifikation, N09-deploy #5, bruger-retest.
+- **Deferred**: (d) polygonOffset(-1,-1)-parity for flade objekter
+  (vr-render.js:174-181, B23 — type 3 + 11-14 vinder mod coplanare vægflader);
+  rasterizer-view viser ingen z-fighting, men Bevy GPU-scenen er ikke
+  verificeret ved porten. SHOT_RANGE 24 m vs JS 8192 (~256 m).
+- **render-view-fakta**: yaw 0 = −Z (Bevy-kamera-konvention); port fra
+  spawn (14,−125) ≈ yaw 240; --auto-sweep valgte yaw 225 / pitch 20
+  (146696 geometri-pixels); rasterizer = CPU (ingen sigtekort/tracer/
+  ground-fill); 123 trekanter er et fast delmængde.
+- **Bruger pausede opgaven**: "Du skal ikke skifte model, vi skal have
+  fundet ud af hvorfor du ikke har Vision. Det burde Qwen 4 nemlig have.
+  Men lad os pause din opgave. Få opdateret dine md filer omkring denne
+  opgave til næste session" → goal sat til blocked; næste session:
+  (1) vision-undersøgelse, (2) DIAG/bot + deploy #5 + retest med
+  plade-instruktion (skyd den gule plade til højre for portalåbningen,
+  ~7-8 m op — ikke de mørke vinduer).
+
 ### Turn 67: N09-deploy #4 — SUCCES (ray-parity + sigtekort) — afventer bruger-retest (2026-12-24)
 
 - **Håndovering (turn 66)**: bundle `freescape_turn65` (570707 bytes,
