@@ -2454,6 +2454,102 @@ fn player_control(
 /// hits render AABBs of LOCAL types 1..=14 only — entrances (0), groups
 /// (15) and global-area objects are NOT hittable, so any ACTIVATED object
 /// outside that set is a parity hole worth listing.
+/// Real-data execution smoke: run EVERY FCL program in the game against real
+/// area state under each trigger, catching panics per program. The vars-wrap
+/// bug (indices past the fixed table) showed synthetic fuzzing misses real
+/// data shapes — this closes that hole. Hard-fails on any panic.
+fn smoke_exec_all() -> i32 {
+    use std::collections::HashMap;
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let gd = load_game_data();
+    let triggers = [
+        Condition::Collided,
+        Condition::Shot,
+        Condition::Activated,
+        Condition::Timeout,
+    ];
+    let mut panics: Vec<String> = Vec::new();
+    let mut executed = 0usize;
+    let mut programs = 0usize;
+
+    for area in &gd.db.areas {
+        let objs = match parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale) {
+            Ok(o) => o,
+            Err(_) => continue,
+        };
+        // Real view seeded from the area's objects (default states).
+        let mut states: HashMap<u8, freescape_data::ObjState> = HashMap::new();
+        for o in objs.iter() {
+            states.insert(
+                o.id,
+                freescape_data::ObjState {
+                    invisible: false,
+                    destroyed: false,
+                },
+            );
+        }
+        struct RealView {
+            area_id: u8,
+            states: HashMap<u8, freescape_data::ObjState>,
+        }
+        impl freescape_data::AreaView for RealView {
+            fn current_area(&self) -> u8 { self.area_id }
+            fn object(&self, _area: u8, id: u8) -> Option<freescape_data::ObjState> {
+                self.states.get(&id).copied()
+            }
+            fn set_object(&mut self, _area: u8, id: u8, st: freescape_data::ObjState) {
+                self.states.insert(id, st);
+            }
+            fn has_area(&self, a: u8) -> bool { a == self.area_id || a == 255 }
+        }
+
+        for o in objs.iter() {
+            if o.fcl_bytes.is_empty() {
+                continue;
+            }
+            let instrs = parse_fcl(&o.fcl_bytes);
+            for trig in triggers {
+                programs += 1;
+                let mut view = RealView { area_id: area.area_id, states: states.clone() };
+                let mut fcl = freescape_data::FclState::default();
+                let r = catch_unwind(AssertUnwindSafe(|| {
+                    freescape_data::execute_stream(&instrs, trig, &mut view, &mut fcl)
+                }));
+                match r {
+                    Ok(_) => executed += 1,
+                    Err(e) => {
+                        let msg = if let Some(s) = e.downcast_ref::<&str>() {
+                            (*s).to_string()
+                        } else if let Some(s) = e.downcast_ref::<String>() {
+                            s.clone()
+                        } else {
+                            "non-string panic".to_string()
+                        };
+                        panics.push(format!("a{}/o{} {:?}: {}", area.area_id, o.id, trig, msg));
+                    }
+                }
+            }
+        }
+    }
+
+    println!(
+        "exec-all: {} program/trigger runs, {} ok, {} panics",
+        programs,
+        executed,
+        panics.len()
+    );
+    if panics.is_empty() {
+        println!("exec-all: OK");
+        0
+    } else {
+        for p in panics.iter().take(30) {
+            println!("  PANIC {}", p);
+        }
+        1
+    }
+}
+
 /// Message-text coverage audit ("beskedtekster"): every PRINT (op34) operand
 /// in the data must resolve — msg < 129 indexes the CMLE string table,
 /// msg >= 129 indexes the riddle bank (msg - 129, max 126 with a u8 operand).
@@ -4340,6 +4436,9 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--smoke-messages") {
         std::process::exit(smoke_messages());
+    }
+    if std::env::args().any(|a| a == "--smoke-exec-all") {
+        std::process::exit(smoke_exec_all());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
