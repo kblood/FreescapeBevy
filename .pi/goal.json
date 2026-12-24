@@ -1,17 +1,17 @@
 {
-  "status": "active",
+  "status": "blocked",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 63 (cyklus-turn 3): N09-deploy #3 håndoveret til delegate — bundle freescape_turn62 (551027 bytes, sha256 e15e4ffd...ed724, sender-side verificeret på både litterbox https://litter.catbox.moe/p19lu9.zip og catbox https://files.catbox.moe/2d2egc.zip) dækkler ground fill (432cc1b) + shot-tracer (a775791); main.rs-blob 3f94ff1d..., geom.rs uændret 512e78fa.... Target commit a775791. Delegate kører (taskId remote-followup...ab398c71); rapport ventes via wake. Trin 3 (bruger-retest) kræver brugeren efter deploy.",
+  "note": "2026-12-24 turn 64 (cyklus-turn 4): N09-deploy #3 SUCCES — delegerapport verificeret: download-sha256 e15e4ffd...ed724 match; commit a775791; blobs 3f94ff1d/512e78fa; kilde-tjek ground-fill x1 + spawn_shot_tracer x3; x11-build exit 0; tests 49+6+19 grønt; binær 956dfd1d...237ca7 (ny); --smoke 0 failures; spawn-audit CLEAR; app ikke startet (constraint). Trin (1) tracer og (2) deploy er complete; trin (3) bruger-retest kræver brugeren.",
   "steps": [
-    "Afvent N09-delegate rapport (deploy #3: build/test/install/smoke) — verificér binær-sha256 + ground-fill/tracer-kildekrav",
-    "Bruger-retest på N09 (genvejen klikket): synligt skud (varmhvid streak)? græs grønt? himmel OK?",
+    "Bruger-retest på N09 (klik genvejen): (a) synligt skud — varmhvid streak ved affyring? (b) græs grønt ved horisonten? (c) himmel sort (korrekt for zone 1)?",
+    "Hvis retest-fejl: symptomer → ny parity-jagt (flip/cull/merge er lukkede; næste mistænkte: view-specifik rendering)",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 3,
+  "turns": 4,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T21:59:20.072Z",
-  "nextAction": "Vent på delegate-rapport for deploy #3; verificér; derefter bruger-retest.",
-  "reason": "Aktiv cyklus — trin 2 (N09-deploy) håndoveret og kører; trin 3 (bruger-retest) venter på brugeren.",
-  "next": "Delegate-rapport → verificér → bruger-retest → milepæl-afslutning eller ny cyklus."
+  "updatedAt": "2026-12-24T21:59:47.726Z",
+  "nextAction": "Afvent brugerens retest-dom på N09 — deploy #3 er installeret og verificeret; brugeren skal selv starte spillet.",
+  "reason": "Trin (1) shot-tracer og (2) fælles N09-deploy er fuldført og verificeret (binær 956dfd1d..., smoke 0 failures). Trin (3) er brugerens retest — kræver brugeren, som skal klikke skrivebords-genvejen.",
+  "next": "Retest-dom → milepæl lukket eller ny parity-cyklus; derefter startmenu/WebXR/3DCK/Amiga-C64."
 }

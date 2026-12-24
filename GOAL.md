@@ -137,6 +137,36 @@
 
 ## Session log (newest first)
 
+### Turn 63-64: N09-deploy #3 — SUCCES (ground fill + tracer) — afventer bruger-retest (2026-12-24)
+
+- **Håndovering (turn 63)**: bundle `freescape_turn62` (551027 bytes,
+  sha256 `e15e4ffd…ed724`) uploadet til litterbox (`p19lu9.zip`) +
+  catbox (`2d2egc.zip`), byte-verificeret sender-side. Dækkede ground
+  fill (432cc1b) + shot-tracer (a775791); main.rs-blob `3f94ff1d…`,
+  geom.rs uændret `512e78fa…`. Sendt til N09-delegen (environmentId
+  krævet — kjent faldgrube).
+- **Delegerapport (turn 64, run ordinal 4, fuldført 22:00:03Z)**:
+  - Download-sha256 match (det fejlslagne host i instruksionen blev
+    opdaget og rettet undervejs — `litter.catbox.moe`).
+  - Commit-linje `a775791` ✓; blob-hashs `3f94ff1d…`/`512e78fa…` ✓.
+  - Backups `.bak-turn62` ×3; installerede filer re-hashet til
+    forventede blobs.
+  - Kilde-tjek: `ground-fill` ×1, `spawn_shot_tracer` ×3 ✓.
+  - x11-release-build exit 0; tests exit 0 (49 data + 6 golden +
+    19 engine — de 2 audio-gated sfx-tests køres ikke på N09, som
+    kendt).
+  - Installéret binær sha256 `956dfd1d…237ca7` (ander end deploy #2's
+    `4bf2a296…` = ny binær).
+  - `--smoke` exit 0 (104 areas, 2533 objects, 11204 triangles, 1896
+    colliders, 0 failures); `--smoke-spawn-audit` "first-session spawn
+    CLEAR" (6 lethal overlaps som info).
+  - Window-appen blev ikke startet (constraint overholdt); rollback
+    dokumenteret (bak-turn62).
+- **Status**: goals trin (1) tracer og (2) deploy er fuldført; trin
+  (3) bruger-retest kræver brugeren → goal blocked. Brugeren skal
+  klikke skrivebords-genvejen og tjekke: (a) varmhvid streak ved skud,
+  (b) grønt græs ved horisonten, (c) sort himmel (korrekt for zone 1).
+
 ### Turn 62: shot-tracer landet — synligt skud med JS-paritet (2026-12-24)
 
 - Brugerens punkt (1) fra retesten: "ingen synligt skud, kan ikke se
