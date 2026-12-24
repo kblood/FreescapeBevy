@@ -301,6 +301,17 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
  fordelingen afvider stadig (±7-8) uden B148-methodik at genoplive —
   dokumenteret som åbent, men decode-stien er referat-faithful. Tool opdateret
   med grid-only-comparison + off-grid-rotationsoversigt.
+  EFTERFYLDELSE: field-note §6 afslører, at referencen målte "all 262
+  portals" (referencen har altså selv 5 uforklarede: 262-257) via
+  tools/portal-ground-truth.mjs — et JS-harness der kræver puppeteer
+  (ikke installeret; ~150 MB Chromium er ikke proportionalt for en
+  comparison). Vores 271 er CONNECTIONS (første COLLIDED GOTO pr. objekt),
+  referencen tælles portaler — forskellig telleenhed forklarer total- og
+  bucket-deltaerne. Decode-stien forbliver verificeret byte-identisk; en
+  per-bucket-efuldmøstring kan først klares med puppeteer-harness. B148
+  selv var et REVERTED snap-forsøg (|R|~90→0 roterede ~198 dørveje
+  forkert) — histogrammet er "measured JS reference", ikke guld-standard.
+
 - **2026-12-24** — Parity-trin, 3 commits: (1) **cinematic multi-hop GOTO**
   (e12e45a): VM detekterer GOTO-kæder adskilt kun af REDRAWs (11 kægestart i
   CM-data — drawbridge/church-roof-flingen er reel); engine takster hops à

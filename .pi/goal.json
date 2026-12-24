@@ -9,10 +9,10 @@
     "Udsat: fald-død (kræver gulv-højdekort+tyngdekraft = multi-level-milepæl)",
     "Derefter: ånd-død via SHOT, startmenu, visuel tuning; WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 56,
+  "turns": 57,
   "maxTurns": 60,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T14:24:43.121Z",
+  "updatedAt": "2026-12-24T14:26:08.954Z",
   "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4.",
   "reason": "reached maxTurns (40) without being marked done",
   "next": "Afvent WebXR-research. N09 = 19919eb (riddle-HUD) verificeret; 8772-server nedlagt. Derefter bruger-playtest (portal see-through + HUD/rikader) → tuning; WebXR-milepæl 4."
