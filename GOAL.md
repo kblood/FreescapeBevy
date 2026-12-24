@@ -137,6 +137,19 @@
 
 ## Session log (newest first)
 
+### ACTIVATED/Brug-mekanik (F-tast) 2026-12-24
+Fundet via integrationstest paa ægte data: sensor 125 (flags 0xC0) er
+FIL-usynlig — spøgelsessektoren armør først når obj 36's ACTIVATED-program
+(KVIS 125) gør den synlig. Motor manglede hele activate-stien (ScummVM
+activate() / JS interactPressed, KeyF):
+- F-tast: gaze-ray, første live render-AABB inden for 1250/8192 af skud-
+  rækkvidden ("use" kun på hold); miss = besked 7, hit uden kørt ACTIVATED-
+  program = besked 8.
+- `sensor_area_full_loop_real_data`: hacker hele den ægte kæde — fil-usynlig
+  sensor → F-aktivering → drain → skud på hoved 192 → sensor død + v28 +
+  15000 + dele INVIS + drain stopper. 17/17 engine + 8 suites grønne.
+
+
 ### Første rigtige spillesession — fejl fundet og rettet 2026-12-24
 Brugerens første kørsel (N09) rapporterede: vaskefarvet "ikke-Castle-Master"-look,
 kan ikke gå rundt, ingen GUI. Skørmfangst+pixelsanalyse (tools/cap.ps1) bekræftede:

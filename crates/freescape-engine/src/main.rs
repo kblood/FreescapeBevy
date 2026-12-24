@@ -767,7 +767,7 @@ fn setup(
     // session had no visible way to learn the controls).
     set_hud(
         &mut gs,
-        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · C: crawl · ESC: release · R: restart",
+        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
         12.0,
     );
     let ad = gs.areas.get(&want).expect("start area loaded").clone_area();
@@ -1395,7 +1395,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     // session had no visible way to learn the controls).
     set_hud(
         gs,
-        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · C: crawl · ESC: release · R: restart",
+        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
         12.0,
     );
     player.yaw = 0.0;
@@ -2102,6 +2102,70 @@ fn player_control(
             }
             // 2. Area condition blocks (SHOT), then 3. global (SHOT).
             run_area_and_global(&mut gs, &gd, Condition::Shot, &mut sfx);
+        }
+    }
+
+    // ── Activate (F): ScummVM activate() / JS interactPressed ─────────
+    // Gaze ray, first live render-AABB hit within the SHORT reach
+    // (1250/8192 of the shot ray — "use" only works up close). Miss →
+    // message 7 ("out of reach"); hit whose ACTIVATED program does not
+    // run → message 8 ("no effect"). Levers, gate buttons and the
+    // sensor-area triggers (e.g. area 62 obj 36 → VIS sensor 125) live
+    // here.
+    if keys.just_pressed(KeyCode::KeyF) && !gs.game_over && !gs.game_won {
+        let forward = Vec3::new(
+            -player.yaw.sin() * player.pitch.cos(),
+            player.pitch.sin(),
+            -player.yaw.cos() * player.pitch.cos(),
+        );
+        let reach = SHOT_RANGE * 1250.0 / 8192.0;
+        let mut hit: Option<u8> = None;
+        let mut t = 0.3f32;
+        while t <= reach {
+            let p = player.pos + forward * t;
+            if let Some(id) = shot_hit(&shot_targets, p) {
+                let st = states_snapshot.get(&id).copied().unwrap_or_default();
+                if !st.invisible && !st.destroyed {
+                    hit = Some(id);
+                    break;
+                }
+            }
+            t += 0.2;
+        }
+        let mut executed = false;
+        match hit {
+            None => set_hud(
+                &mut gs,
+                &resolve_message(&gd.strings, &gd.riddles, 7),
+                1.5,
+            ),
+            Some(id) => {
+                if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
+                    if !o.fcl_bytes.is_empty() {
+                        let instrs = parse_fcl(&o.fcl_bytes);
+                        if instrs.iter().any(|i| i.condition == Condition::Activated) {
+                            if run_stream(
+                                &gd,
+                                &mut gs,
+                                &instrs,
+                                Condition::Activated,
+                                &format!("act {}", id),
+                                &mut sfx,
+                            ) {
+                                executed = true;
+                                apply_goto(&mut gs);
+                            }
+                        }
+                    }
+                }
+                if !executed {
+                    set_hud(
+                        &mut gs,
+                        &resolve_message(&gd.strings, &gd.riddles, 8),
+                        1.5,
+                    );
+                }
+            }
         }
     }
 
@@ -4065,6 +4129,79 @@ mod tests {
             condition_blocks: Vec::new(),
             default_states: HashMap::new(),
         }
+    }
+
+    #[test]
+    fn sensor_area_full_loop_real_data() {
+        // End-to-end on REAL CM data: area 62 carries sensor 125, which
+        // pulls ghost groups 195/212 in. The whole spirit loop must work
+        // through the engine's own paths (area_data import → sensor_tick
+        // drain → hit-object SHOT stream → sensor death → drain stops).
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.area_ids = gd.db.areas.iter().map(|a| a.area_id).collect();
+        gs.current_area = 62;
+        area_data(&gd, &mut gs, 62).expect("area 62 loads");
+        let mut sfx = Sfx(None);
+        // The sensor is FILE-invisible (flags 0xC0): the haunt only arms
+        // once object 36's ACTIVATED program makes it visible — the F-key
+        // activate path (ScummVM activate(), JS interactPressed).
+        sensor_tick(&mut gs, 2.5);
+        assert!(!gs.under_fire, "file-invisible sensor does not haunt yet");
+        let trig = gs.areas[&62]
+            .objects
+            .iter()
+            .find(|o| o.id == 36)
+            .expect("trigger object 36");
+        let t_instrs = parse_fcl(&trig.fcl_bytes);
+        assert!(
+            t_instrs.iter().any(|i| i.condition == Condition::Activated && i.source == 125),
+            "obj 36 carries ACTIVATED VIS 125"
+        );
+        run_stream(
+            &gd,
+            &mut gs,
+            &t_instrs,
+            Condition::Activated,
+            "act 36",
+            &mut sfx,
+        );
+        // Now haunted: shield drains on the 2.0 s cadence.
+        sensor_tick(&mut gs, 2.5);
+        assert!(gs.under_fire, "activated sensor haunts the area");
+        assert_eq!(gs.fcl.shield, 15, "one 2.0 s drain tick");
+        // Shoot the ghost head (192): its SHOT program is the death script.
+        let head = gs.areas[&62]
+            .objects
+            .iter()
+            .find(|o| o.id == 192)
+            .expect("head 192 imported into area 62");
+        assert!(!head.fcl_bytes.is_empty(), "head carries the death program");
+        let instrs = parse_fcl(&head.fcl_bytes);
+        run_stream(
+            &gd,
+            &mut gs,
+            &instrs,
+            Condition::Shot,
+            "test shot",
+            &mut sfx,
+        );
+        // Sensor 125 destroyed → the haunt ends; v28 and score moved.
+        let st = gs.obj_states.get(&(62, 125)).copied().unwrap_or_default();
+        assert!(st.destroyed, "sensor 125 destroyed by the head program");
+        assert_eq!(gs.fcl.vars[28], 1, "spirits-destroyed counter v28");
+        assert!(
+            gs.fcl.vars[61] >= 15000,
+            "+15000 score into var 61, got {}",
+            gs.fcl.vars[61]
+        );
+        let part = gs.obj_states.get(&(62, 192)).copied().unwrap_or_default();
+        assert!(part.invisible, "head part hidden by INVIS");
+        // No more drain once the spirit is dead.
+        let shield_after_kill = gs.fcl.shield;
+        sensor_tick(&mut gs, 5.0);
+        assert!(!gs.under_fire, "haunt ends with the sensor");
+        assert_eq!(gs.fcl.shield, shield_after_kill, "no drain after death");
     }
 
     #[test]
