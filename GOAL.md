@@ -3,7 +3,7 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity — engine complete through sensors/ghosts + N09 deploy DONE — next: crawl stance, fall death, then portal/HUD visual tuning
+## Current milestone: parity — N09 spawn-fix landet (b649ed9), redeploy i flight — næst: playtest-feedback → portal/HUD-tuning, derefter startmenu + WebXR (4)
 
 **Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting**
 
@@ -136,6 +136,33 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Spawn-fix — N09 instant-drowning-death 2026-12-24 (b649ed9)
+- brugerens første rigtige N09-klik: grå KDE-dialog + GAME OVER få sekunder
+  efter start (to kørsler). Diagnose (T3-delegate på caldor-systemproductname):
+  **ikke et crash** — binæret starter fint (Vulkan RTX 5090, window oprettes,
+  smoke EXIT=0). Dialogen er sandsynligvis Plasma's "untrusted application
+  launcher"-prompt (.desktop uden trust-attribut — løses med ét klik på
+  "Tillad opstart").
+- **Rodårsage**: `setup`/`restart_game` spawnede spilleren på `area_start` =
+  bounding-box-centrum i area 1 (63, 64.5) — OG på vand-pladen (obj 3: flad
+  type-3 rect 76×76 på (26,0,26)). Dens Collided-program er den ægte
+  druknedøds-sekvens: SOUND 19, GOTO entrance 42, PRINT 16 "AAAAAARRRGH!",
+  PRINT 25 "GLUG GLUG GLUG", **ADDVAR v29 −128** → shield med det samme 0 →
+  GAME OVER. Area 1 har ingen sensors (dræn-simulation: shield 16 over 40 s).
+- Fix: ScummVM start-semantik = traverseEntrance(area 1, entrance 26) →
+  (14, 125) på obj 59 (harmløs 1×1 aktivérbar plade, ACTIVATED-only FCL —
+  ingen Collided-trigger). Både setup og restart bruger nu
+  `entrance_spawn(start_entrance)` + **arrival-seed** af `inside_ids` (samme
+  bounce-through-undertrykkelse som GOTO-handleren).
+- Regressionstest `start_spawn_not_in_lethal_volume` (letal-classifier:
+  Collided ADDVAR/SUBVAR på v29). 19/19 grønne; 25 s vindues-run uden død.
+- Infrastruktur: gamle SSH-rute 192.168.50.17 peger nu på
+  **raspberrypi400** (DHCP-omtilkning) — N09 nås kun via T3; redeploy-
+  delegate indsamler maskinens nye IP.
+- Parallel: WebXR-research → `bevy_mod_openxr` PR #212 (gren bevy_0.20,
+  e33b5252, CI-grøn) pinnet som `xr`-feature i Cargo.toml; sessioner er
+  Vulkan-only (d3d12-stien er commentet ud upstream). Build i flight.
 
 ### Variabel-tabel vækst on demand 2026-12-24 (6f18003)
 - SETVAR-probe afslørede at data skriver var-indekser op til **242** (v162/v197/v218)
