@@ -1192,8 +1192,9 @@ fn portal_render(
 }
 
 /// Resolve a PRINT operand: msg < 129 is a CMLE string; msg >= 129 is a
-/// riddle (msg - 129), rendered as its lines joined with " / " (the real
-/// game shows riddles fullscreen — HUD layout is still pending).
+/// riddle (msg - 129). Riddle lines join with \n — the HUD centres
+/// multi-line text (the original shows riddles fullscreen; the single-line
+/// status band would clip 5-6 line riddles at the screen edge).
 fn resolve_message(strings: &[String], riddles: &[freescape_data::Riddle], msg: u8) -> String {
     if msg >= 129 {
         let r = msg as usize - 129;
@@ -1203,7 +1204,7 @@ fn resolve_message(strings: &[String], riddles: &[freescape_data::Riddle], msg: 
                 .iter()
                 .map(|l| l.text.as_str())
                 .collect::<Vec<_>>()
-                .join(" / "),
+                .join("\n"),
             _ => format!("RIDDLE {}", r),
         }
     } else {
@@ -1842,18 +1843,21 @@ struct StatusText;
 
 /// Decay the HUD timer and sync the Text2d entity.
 fn hud_message_update(
-    mut text_q: Query<(&mut Text2d, &mut Visibility), With<HudText>>,
+    mut text_q: Query<(&mut Text2d, &mut Visibility, &mut Transform), With<HudText>>,
     mut gs: ResMut<GameState>,
     time: Res<Time>,
 ) {
     if gs.hud_timer > 0.0 {
         gs.hud_timer -= time.delta_secs();
     }
-    for (mut t, mut vis) in text_q.iter_mut() {
+    for (mut t, mut vis, mut xf) in text_q.iter_mut() {
         if gs.hud_timer > 0.0 && !gs.hud_message.is_empty() {
             if t.0 != gs.hud_message {
                 t.0 = gs.hud_message.clone();
             }
+            // Riddles (multi-line) centre on screen; single lines stay in
+            // the bottom band.
+            xf.translation.y = if gs.hud_message.contains('\n') { 0.0 } else { -320.0 };
             *vis = Visibility::Visible;
         } else {
             *vis = Visibility::Hidden;
@@ -4951,6 +4955,22 @@ mod tests {
     }
 
     #[test]
+    fn riddle_messages_join_multiline() {
+        let riddles = vec![freescape_data::Riddle {
+            origin: (0, 0),
+            lines: vec![
+                freescape_data::RiddleLine { dx: 0, dy: 0, text: "FIRST".into() },
+                freescape_data::RiddleLine { dx: 0, dy: 0, text: "SECOND".into() },
+            ],
+        }];
+        let strings: Vec<String> = vec!["MSG".into()];
+        // msg >= 129: riddle lines join with \n so the HUD can centre the
+        // multi-line block (single lines stay in the bottom band).
+        assert_eq!(resolve_message(&strings, &riddles, 129), "FIRST\nSECOND");
+        // msg < 129: plain string, unchanged.
+        assert_eq!(resolve_message(&strings, &riddles, 0), "MSG");
+    }
+
     fn status_line_formats_cm_strings() {
         // Real CM strings (probed from the language bank).
         let strings: Vec<String> = (0..150)
