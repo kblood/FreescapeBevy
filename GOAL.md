@@ -137,6 +137,18 @@
 
 ## Session log (newest first)
 
+### Variabel-tabel vækst on demand 2026-12-24 (6f18003)
+- SETVAR-probe afslørede at data skriver var-indekser op til **242** (v162/v197/v218)
+  og bit-indekser op til 222 — den gamle faste 64-tabel wrapped `197 -> 5` og
+  korrupterede live slots. `FclState.vars` er nu `Vec<i32>` (initial 512) med
+  `var_get`/`var_set` — ScummVM bruger en umærket `HashMap<uint16, int32>`.
+- Bits var allerede parity-korrekte (1..=32 guarded writes, 0-reads) — matcher
+  både ScummVM uint32-assert og JS-guards.
+- Ny golden pinner SETVAR-histogrammet: **43 instruktioner** — heriblandt
+  v32 key-staging 1..10 (njur-indsamling!) og v29=131 raw shield-write.
+- SETVAR (0c54df0) + vars-vækst (6f18003) er ikke på N09 endnu — følge-deploy
+  klar når HUD-deployen er verificeret.
+
 ### FCL opcode-dækning auditoreret 2026-12-24 (0c54df0)
 - `--smoke-fcl-coverage`: alle 937 programmer / 4067 instruktioner (objekt-fcl +
   område-blokke + globale) er klassificeret mod VM-dispatch + dokument inert-mængde;
