@@ -634,6 +634,7 @@ fn build_area_meshes(
         let delta = delta_map.get(&o.id).copied().unwrap_or([0.0; 3]);
         geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta);
     }
+    let mut min_y = f32::INFINITY;
     for (ci, tris) in groups.into_iter().enumerate() {
         if tris.is_empty() {
             continue;
@@ -653,6 +654,9 @@ fn build_area_meshes(
             for v in &t.v {
                 positions.push(*v);
                 normals.push(n);
+                if v[1] < min_y {
+                    min_y = v[1];
+                }
             }
         }
         let mesh = Mesh::new(
@@ -682,6 +686,70 @@ fn build_area_meshes(
             Transform::from_xyz(0.0, 0.0, 0.0),
             AreaMesh,
         ));
+    }
+
+    // Outdoor ground fill — JS parity (vr-render.js:1809-1825): when the
+    // area's ground nibble is set (0 → 255 sentinel = indoors; ScummVM
+    // Area::isOutside), draw a huge plane just below the area geometry.
+    // Colour follows ScummVM semantics: if the ground index is one of the
+    // four special area colours, its _colorPair byte (castle.cpp:354-357)
+    // dithers two EGA colours — the low nibble is the primary (area 1
+    // WILDERNESS "grass": paper=7 → pair 0x18 → low 8 → green). Otherwise
+    // map through the EGA colour map like every other face.
+    if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == ad.area_id) {
+        let gnib = (hdr.flags >> 4) & 0x0F;
+        if gnib != 0 {
+            // Last write wins on duplicate indices (ScummVM's assignment
+            // order: underFire, usual, paper, ink).
+            let pair = if gnib == hdr.ink {
+                hdr.extra_colors[3]
+            } else if gnib == hdr.paper {
+                hdr.extra_colors[2]
+            } else if gnib == hdr.usual_bg {
+                hdr.extra_colors[0]
+            } else if gnib == hdr.under_fire_bg {
+                hdr.extra_colors[1]
+            } else {
+                0
+            };
+            let idx = if pair > 0 {
+                freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F)
+            } else {
+                freescape_data::map_ega_color(&gd.db.color_map, gnib)
+            };
+            let [r, g, b] = palette::EGA_PALETTE[idx as usize % 16];
+            let y = if min_y.is_finite() { min_y - 0.5 } else { -0.5 };
+            println!(
+                "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
+                ad.area_id, gnib, pair, idx, y, r, g, b
+            );
+            let half = 1024.0;
+            let positions: Vec<[f32; 3]> = vec![
+                [-half, y, -half],
+                [half, y, -half],
+                [half, y, half],
+                [-half, y, -half],
+                [half, y, half],
+                [-half, y, half],
+            ];
+            let mesh = Mesh::new(
+                bevy::render::render_resource::PrimitiveTopology::TriangleList,
+                bevy::asset::RenderAssetUsages::RENDER_WORLD,
+            )
+            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 6]);
+            commands.spawn((
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(materials.add(StandardMaterial {
+                    base_color: Color::srgb(r, g, b),
+                    unlit: true,
+                    cull_mode: None,
+                    ..default()
+                })),
+                Transform::from_xyz(0.0, 0.0, 0.0),
+                AreaMesh,
+            ));
+        }
     }
 }
 
