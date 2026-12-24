@@ -1,5 +1,5 @@
 {
-  "status": "active",
+  "status": "blocked",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
   "note": "2026-12-24: (1) VIRKER PAA N09 — spawn-fix verified af delegate (15s vindues-run, 0x GAME OVER; backup freescape-engine.bak-19919eb; ny IP 192.168.50.131; KDE-dialog = 'Tillad opstart'-prompt). (2) --smoke-spawn-audit (258d67e): first-session spawn CLEAR; 6 overlaps alle i area 1 = vand-pladen (obj 3) — paritet med originaldata, arrival-seed dækkers. (3) XR-build gron (PR #212, 86a4365). (4) Screenshot-subagent har produceret ref-scummvm.png/ref-ours.png — men ref-ours er pra-fix; re-capture kraeves naar subagenten er færdig.",
   "steps": [
@@ -13,8 +13,8 @@
   "turns": 36,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T15:41:03.608Z",
-  "nextAction": "Afvent: N09-deploy delegate (intro + HUD queue) + screenshot-subagent konvergens + brugernes playtest",
-  "reason": null,
+  "updatedAt": "2026-12-24T16:00:00.000Z",
+  "nextAction": "Afvent: N09-deploy + brugernes playtest-feedback",
+  "reason": "Alle kodeaendringer landet (intro, HUD-koer, spawn-fix, spawn-audit). Afventer: (1) N09-deploy ffaerdig soe brugeren kan playteste, (2) brugernes playtest-feedback paa portal see-through/Y-flip + HUD/rikke-laesbarhed, (3) screenshot-subagent konvergens. Ingen flere autonome kodeaendringer moelige uden brugerinput.",
   "next": "Subagent + playtest-feedback afventes."
 }
