@@ -10,10 +10,10 @@
     "XR-build (--features xr, bevy_mod_openxr PR#212) genstartet efter OxrSessionConfig::default()-fix",
     "Derefter: portal/HUD-tuning fra playtest, startmenu, WebXR-milepæl 4, 3DCK (5), Amiga/C64 (6)"
   ],
-  "turns": 2,
+  "turns": 3,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T15:11:59.758Z",
+  "updatedAt": "2026-12-24T15:12:18.198Z",
   "nextAction": "Afvent N09-redeploy + screenshot-subagent + XR-build; derefter brugernes playtest-rapport → tuning.",
   "reason": null,
   "next": "Redeploy-resultat + XR-build + screenshots ind; derefter playtest-feedback."
