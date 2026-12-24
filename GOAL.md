@@ -137,6 +137,16 @@
 
 ## Session log (newest first)
 
+### ACTIVATED-dækning auditeret 2026-12-24
+- `--smoke-activate`: **528 objekter med ACTIVATED-programmer, alle 528
+  ray-hittable** (typer 1-14) — F-stien dækker hele interaktionsfladen.
+  1 area block (område 14: SOUND 13) + 0 globalt — inerte i ScummVM too
+  (activate() kører kun objekprogram, movement.cpp:191-214) → korrekt.
+- ScummVM's smaller-object tie-break (area.cpp:415) portet til F-rayen:
+  mindste size-vector vinder når rayens punkt ligger i flere targets
+  ( Lille helevér monteret fladt på stor væg slår væggen).
+
+
 ### ACTIVATED/Brug-mekanik (F-tast) 2026-12-24
 Fundet via integrationstest paa ægte data: sensor 125 (flags 0xC0) er
 FIL-usynlig — spøgelsessektoren armør først når obj 36's ACTIVATED-program

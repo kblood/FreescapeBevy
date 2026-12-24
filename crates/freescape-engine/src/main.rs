@@ -2123,12 +2123,33 @@ fn player_control(
         let mut t = 0.3f32;
         while t <= reach {
             let p = player.pos + forward * t;
-            if let Some(id) = shot_hit(&shot_targets, p) {
-                let st = states_snapshot.get(&id).copied().unwrap_or_default();
-                if !st.invisible && !st.destroyed {
-                    hit = Some(id);
-                    break;
+            // ScummVM's smaller-object tie-break (area.cpp:415): when the
+            // ray point sits inside several live targets, the one with the
+            // shorter size vector wins — the small lever mounted flush on
+            // a big wall beats the wall.
+            let mut best: Option<(u8, f32)> = None;
+            for (id, mn, mx) in shot_targets.iter() {
+                if !(p.x >= mn[0] && p.x <= mx[0]
+                    && p.y >= mn[1] && p.y <= mx[1]
+                    && p.z >= mn[2] && p.z <= mx[2])
+                {
+                    continue;
                 }
+                let st = states_snapshot.get(id).copied().unwrap_or_default();
+                if st.invisible || st.destroyed {
+                    continue;
+                }
+                let len = ((mx[0] - mn[0]).powi(2)
+                    + (mx[1] - mn[1]).powi(2)
+                    + (mx[2] - mn[2]).powi(2))
+                .sqrt();
+                if best.map(|b| len < b.1).unwrap_or(true) {
+                    best = Some((*id, len));
+                }
+            }
+            if let Some((id, _)) = best {
+                hit = Some(id);
+                break;
             }
             t += 0.2;
         }
@@ -2359,6 +2380,68 @@ fn player_control(
 /// 0 = all areas parsed, meshed and VM-checked. No window, no GPU.
 ///
 /// NEVER run the plain binary from an agent shell — it opens a window.
+/// ACTIVATED-coverage audit: which objects carry ACTIVATED programs (the
+/// F-key "use" path), and can the gaze ray actually reach them? The ray
+/// hits render AABBs of LOCAL types 1..=14 only — entrances (0), groups
+/// (15) and global-area objects are NOT hittable, so any ACTIVATED object
+/// outside that set is a parity hole worth listing.
+fn smoke_activate() -> i32 {
+    let gd = load_game_data();
+    let mut total = 0usize;
+    let mut hittable = 0usize;
+    let mut unhit: Vec<String> = Vec::new();
+    let mut area_blk = 0usize;
+    let mut global_blk = 0usize;
+    for area in &gd.db.areas {
+        let objs = match parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+        {
+            Ok(o) => o,
+            Err(_) => continue,
+        };
+        for o in objs.iter().filter(|o| o.obj_type != 0) {
+            if o.fcl_bytes.is_empty() {
+                continue;
+            }
+            let instrs = parse_fcl(&o.fcl_bytes);
+            if !instrs.iter().any(|i| i.condition == Condition::Activated) {
+                continue;
+            }
+            total += 1;
+            if (1..=14).contains(&o.obj_type) {
+                hittable += 1;
+            } else {
+                unhit.push(format!("{}:o{} type {}", area.area_id, o.id, o.obj_type));
+            }
+        }
+        let blocks = parse_area_conditions(&gd.dec, area.offset, area.c_ptr);
+        for blk in blocks.iter() {
+            let instrs = parse_fcl(blk);
+            if instrs.iter().any(|i| i.condition == Condition::Activated) {
+                area_blk += 1;
+                let ops: Vec<String> = instrs
+                    .iter()
+                    .filter(|i| i.condition == Condition::Activated)
+                    .map(|i| format!("op{} src={} dst={}", i.opcode, i.source, i.destination))
+                    .collect();
+                println!("ACTIVATED area block in area {}: {}", area.area_id, ops.join(", "));
+            }
+        }
+    }
+    for blk in gd.global_conditions.iter() {
+        if parse_fcl(blk).iter().any(|i| i.condition == Condition::Activated) {
+            global_blk += 1;
+        }
+    }
+    println!(
+        "activate: {} objects with ACTIVATED programs ({} ray-hittable),          {} area blocks, {} global blocks",
+        total, hittable, area_blk, global_blk
+    );
+    if !unhit.is_empty() {
+        println!("NOT ray-hittable: {}", unhit.join(", "));
+    }
+    0
+}
+
 /// Per-room count audit (the "rigtige antal rum og elementer pr. rum" pin):
 /// prints one line per area and hard-fails on the global totals that the
 /// JS golden reference fixes (104 areas, 2533 raw objects = 2125 golden +
@@ -4024,6 +4107,9 @@ fn main() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
     // binary from an agent shell — it opens a window and blocks.
+    if std::env::args().any(|a| a == "--smoke-activate") {
+        std::process::exit(smoke_activate());
+    }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
     }
