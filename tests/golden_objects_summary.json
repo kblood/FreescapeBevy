@@ -1,0 +1,21 @@
+{
+  "total_areas": 104,
+  "total_objects": 2125,
+  "types": {
+    "Rectangle": 526,
+    "Cube": 845,
+    "Line": 103,
+    "UpPyramid": 171,
+    "Pentagon": 77,
+    "DownPyramid": 64,
+    "Triangle": 63,
+    "Group": 33,
+    "Quadrilateral": 101,
+    "EastPyramid": 17,
+    "Sensor": 27,
+    "WestPyramid": 15,
+    "Hexagon": 49,
+    "SouthPyramid": 15,
+    "NorthPyramid": 19
+  }
+}

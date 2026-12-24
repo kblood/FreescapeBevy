@@ -3,40 +3,44 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: 0 — workspace + data reader
+## Current milestone: 1 — object parse done, Bevy renderer next
 
-**Status: in progress (started 2026-12-24)**
+**Status: object-level parse COMPLETE (2026-12-24), 13/13 tests green**
 
 ### Done
-- [x] Repo skeleton: `crates/freescape-data`, `crates/freescape-engine`, `docs/`, `tests/`
-- [x] AGENTS.md with the full plan, rules, and the asset map
-- [x] `freescape-data`: rolling-XOR decrypt (`CMEDF`, `CML*`), area index at 0xC8,
-      area headers (flags, objectCount, areaId, cPtr, scale, colors, nameIndex,
-      extraColors), EGA colour map at 0x0A, language strings at 0x11
-- [x] Golden test: 104 areas + names vs `C:\Modding\CastleMaster\export_new\*.json`
-      and `tools/dos_probe/dump_areas_dos.py` output — **8/8 tests pass**
-      (data copied into `tests/data/`; golden JSON at `tests/golden_dos_db.json`)
-- [ ] Object-level parse (types 1–14, colours, FCL bytes) — **next milestone 1 work**
+- [x] Repo skeleton + AGENTS.md + GOAL.md
+- [x] `freescape-data`: rolling-XOR decrypt, DOS DB parse (104 areas), EGA map,
+      language strings, name resolution — golden verified
+- [x] **Object-level parse** (`objects.rs`): 9-byte headers, types 0–15,
+      group children/offsets, packed colours, ordinates, raw FCL bytes —
+      **golden: 2125 objects across 104 areas, 0 mismatches** (type, origin,
+      size vs `export_new`)
+- [x] Scheduled wake-up task: daily 04:15, continues GOAL.md autonomously
 
-### Next steps (in order)
-1. ~~Rust parser + goldens~~ **DONE**
-2. Object-level parse in `freescape-data`: area objects from `cPtr` (types 1–14,
-   ordinates, colours, FCL condition bytes). Reference: `parser.js`
-   `parseCastleDosDB` area loop onwards + ScummVM `freescape/area.cpp`.
-   Golden: object counts per area vs `export_new/area_N.json`.
-3. Then milestone 1: `freescape-engine` Bevy crate renders area 1 (WILDERNESS)
-   flat-shaded with EGA palette, first-person walk on desktop.
-4. Decide workspace layout: add a root `Cargo.toml` workspace when the engine
-   crate appears (golden tests currently locate root assets by file scan).
+### Next steps (milestone 1 — Bevy renderer)
+1. Root `Cargo.toml` workspace + `crates/freescape-engine` Bevy 0.20.1 crate
+   (match other GameDev projects' pin: `bevy = "=0.20.1"`)
+2. `freescape-data`: add `parse_all_areas()` convenience + entrance/exit
+   classification hooks (raw FCL kept; classification lands with milestone 2)
+3. Engine: load area 1 (WILDERNESS), build meshes from cubes/rectangles/
+   pyramids/polygons (type→geometry table in ScummVM `area.cpp`), EGA palette
+   via `map_ega_color`, flat shading
+4. First-person rig: WASD + mouse, collision via AABBs (see castle-ir notes:
+   `solidBox` vs `rawExtent` distinction matters)
+5. Run on desktop, screenshot WILDERNESS, compare against `area_1.obj` render
 
-### Open questions / risks
-- The `CMEDF` in `CastMa\` is the DOS master DB; `CME.DAT` is the encrypted
-  per-game data? Verify with the Python prober before writing the Rust parser.
-- 3DCK I/II formats are NOT yet researched (milestone 5) — do not speculatively
-  design the data layer around them.
+### Known quirks to preserve (do NOT "fix")
+- XOR seed increments on every byte incl. the two untouched ones
+- Group offsets use `v > 127 ? v - 255 : v` (128 → -127, not two's complement)
+- Export file order ≠ DB offset order; match areas by `area_id`
+- Golden `origin`/`size` are f64 (scale division can be fractional)
 
 ## Session log (newest first)
 
+- **2026-12-24** — Object parse done: `objects.rs` (types 0–15, groups, colours,
+  ordinates, raw FCL). Golden `tests/golden_objects.json` (2125 objects, 104
+  areas) — 0 mismatches. 13/13 tests green. Scheduled daily wake-up created.
+  Next: milestone 1 Bevy renderer (workspace root + freescape-engine crate).
 - **2026-12-24** — Milestone 0 COMPLETE: parser written (dos_db.rs, lang.rs),
   8/8 tests green incl. golden (104 areas + names vs Python prober).
   Two subagent fixes: golden test paths + `name_index` key. XOR semantics
