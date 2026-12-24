@@ -233,9 +233,17 @@ pub fn build_area(groups: &mut ColourGroups, o: &FObject, scale: u8, color_map: 
         10..=14 => polygon(&mut tris, o, scale),
         _ => {} // 0 entrance, 2 sensor, 15 group: no direct geometry
     }
-    for mut t in tris {
-        t.colour = mapped(t.colour, color_map);
-        groups[(t.colour as usize) % 16].push(t);
+    for t in tris {
+        // Key colour (raw index 0) is NEVER drawn — it is the transparency
+        // key (field notes §4; the JS port suppresses it via cmKeySuppressed,
+        // colorWrite/depthWrite off). Drawing it as black turns mostly-key
+        // backdrop walls (e.g. global gid 156 colours [0,0,0,0,0,4]) into
+        // black occluders that hide the whole scene.
+        if t.colour == 0 {
+            continue;
+        }
+        let mc = mapped(t.colour, color_map);
+        groups[(mc as usize) % 16].push(Tri { v: t.v, colour: mc });
     }
 }
 

@@ -1208,6 +1208,19 @@ fn render_view() -> i32 {
     };
     let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
 
+    // Merge global-room (area 255) geometry this area references. Bounds and
+    // camera stay on the area's OWN objects (a huge global floor cube would
+    // otherwise dominate the bbox); globals are rendered around them.
+    let merged = {
+        let struct_ids = freescape_data::global_structure_ids(&objects);
+        match gd.db.areas.iter().find(|a| a.area_id == 255) {
+            Some(g) => match parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale) {
+                Ok(pool) => freescape_data::merge_global_objects(&objects, &pool, &struct_ids),
+                Err(_) => objects.clone(),
+            },
+            None => objects.clone(),
+        }
+    };
     // Bounds (skip entrance/group) for camera placement + floor height.
     let mut min_p = [f32::MAX; 3];
     let mut max_ps = [f32::MIN; 3];
@@ -1224,9 +1237,10 @@ fn render_view() -> i32 {
     }
     let floor_y = if min_p[0] == f32::MAX { 0.0 } else { min_p[1] };
 
-    // Triangles, skipping objects the file marks invisible/destroyed.
+    // Triangles from the MERGED object set (local + referenced globals),
+    // skipping objects the file marks invisible/destroyed.
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    for o in &objects {
+    for o in &merged {
         if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
             continue;
         }
