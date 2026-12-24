@@ -1,17 +1,17 @@
 {
   "status": "active",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 65 (cyklus-turn 5): Bruger-retest af deploy #3: skud synligt + grønt græs bekræftet, men 'hullet på muren ved porten' triggede int + sigtekort anmodet. Rodårsag: fire parity-huller i raycast (punktprøvetagning rammer aldrig zero-thickness planer; første-i-liste uden nearest-hit; ingen isShotTarget-filter; ingen doorway-wall pas-through). Låst med fuld JS-parity-port: ShotTarget + ray_aabb_face + pick_ray_target + ray_targets (filter, ±0.0625 inflation, isDoorwayWall) + sigtekort (#ffd066 '+', 76 px pixel-verificeret). Ny test gate_shot_hits_flat_triggers_area1: 22/22 grønne; smoke exit 0; bot 0 panics.",
+  "note": "2026-12-24 turn 66 (cyklus-turn 6): N09-deploy #4 håndoveret til delegate — bundle freescape_turn65 (570707 bytes, sha256 cfaebaf7...c131, sender-side verificeret på litterbox https://litter.catbox.moe/2pjnr8.zip + catbox https://files.catbox.moe/lx8vjh.zip) dækkler ray-parity + sigtekort (6e9e1c7); main.rs-blob 74bfbadd..., geom.rs uændret 512e78fa.... Delegate kører (run ordinal 5); rapport ventes via wake. Derefter: bruger-retest (port-hul + sigtekort).",
   "steps": [
-    "N09-deploy #4: bundle a775791..ny commit (ray-parity + sigtekort) → litterbox/catbox → sender-side sha256 → delegate",
-    "Bruger-retest på N09: skyd hullet ved porten (skal nu trigge buen/pladen) + sigtekort synligt + græs/sky uændret",
+    "Afvent N09-delegate rapport (deploy #4: build/test/install/smoke) — verificér binær-sha256 + kildekrav (pick_ray_target/ShotTarget/crosshair)",
+    "Bruger-retest på N09: skyd hullet ved porten (buens SHOT-program skal affyre) + sigtekort synlig + græs/sky/tracer uændret",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 4,
+  "turns": 5,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T21:59:47.726Z",
-  "nextAction": "Byg deploy-bundle #4 (ray-parity + sigtekort), upload, verificér sha256, håndover til N09-delegate.",
-  "reason": "Aktiv cyklus — ray-parity-fiksen + sigtekort er implementeret og verificeret headless; deploy #4 og bruger-retest mdg.",
-  "next": "Deploy #4 → bruger-retest (port-hul + sigtekort) → milepæl-lukning eller ny parity-cyklus."
+  "updatedAt": "2026-12-24T22:18:01.447Z",
+  "nextAction": "Vent på delegate-rapport for deploy #4; verificér; derefter bruger-retest.",
+  "reason": "Aktiv cyklus — deploy #4 (ray-parity + sigtekort) håndoveret og kører; bruger-retest venter på deploy + brugeren.",
+  "next": "Delegate-rapport → verificér → bruger-retest → milepæl-lukning eller ny cyklus."
 }
