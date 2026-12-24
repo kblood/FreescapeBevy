@@ -308,7 +308,7 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   comparison). Vores 271 er CONNECTIONS (første COLLIDED GOTO pr. objekt),
   referencen tælles portaler — forskellig telleenhed forklarer total- og
   bucket-deltaerne. Decode-stien forbliver verificeret byte-identisk; en
-  per-bucket-efuldmøstring kan først klares med puppeteer-harness. B148
+  per-bucket-afklaring kan først klares med puppeteer-harness. B148
   selv var et REVERTED snap-forsøg (|R|~90→0 roterede ~198 dørveje
   forkert) — histogrammet er "measured JS reference", ikke guld-standard.
 
