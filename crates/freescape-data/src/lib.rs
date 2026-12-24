@@ -24,7 +24,7 @@ pub use objects::{
 };
 pub use fcl::{parse_fcl, parse_fcl_raw, FclInstruction, Condition, OPCODE_NAMES};
 pub use global_fcl::parse_global_conditions;
-pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState,
+pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState, CinematicGoto,
     VAR_SCORE, VAR_ENERGY, VAR_SHIELD};
 pub use connections::{ObjectConnection, parse_area_conditions, object_connections, parse_connection_blob};
 pub use apertures::{is_aperture, area_apertures};

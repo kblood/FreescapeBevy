@@ -9,5 +9,9 @@
     "NÆSTE: kinematisk multi-step GOTO (startCinematicTeleport-reference i vr-fcl.js:475) — GOTO-kæder med REDRAW-filter + cinematic-eierskab af streamen",
     "Derefter: solidBox-kollision, win/lose-goto-kæder; portal-tuning venter på visuel game-run",
     "Senere: WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
-  ]
+  ],
+  "turns": 1,
+  "maxTurns": 40,
+  "startedAt": "2026-12-24T10:57:56.144Z",
+  "updatedAt": "2026-12-24T10:57:56.145Z"
 }

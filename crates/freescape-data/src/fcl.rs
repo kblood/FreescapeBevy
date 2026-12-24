@@ -320,7 +320,7 @@ mod tests {
 
     #[test]
     fn test_shot_goto() {
-        // shot (0x80) | GOTO (18) = 0x92, then 2 args: entrance id, area id
+        // shot (0x80) | GOTO (18) = 0x92, then 2 args: area id, entrance id
         let ins = parse_fcl(&[0x92, 5, 26]);
         assert_eq!(ins.len(), 1);
         assert_eq!(ins[0].token, "GOTO");

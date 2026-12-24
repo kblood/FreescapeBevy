@@ -193,6 +193,21 @@ struct AreaData {
     default_states: HashMap<u8, ObjState>,
 }
 
+/// Launch cinematic: a multi-hop GOTO chain paced at CINEMATIC_STEP_SECS
+/// per hop (vr-fcl.js `CINEMATIC_STEP_MS = 150`). The trailing instructions
+/// (from `trailing_from` into `instrs`) run once the final hop lands.
+struct CinematicState {
+    steps: Vec<(u8, u8)>,
+    idx: usize,
+    trailing_from: usize,
+    instrs: Vec<freescape_data::FclInstruction>,
+    trigger: Condition,
+    next_in: f32,
+}
+
+/// vr-fcl.js CINEMATIC_STEP_MS = 150 (seconds here).
+const CINEMATIC_STEP_SECS: f32 = 0.15;
+
 /// Mutable game state the FCL VM reads and writes.
 #[derive(Resource)]
 struct GameState {
@@ -206,6 +221,8 @@ struct GameState {
     needs_rebuild: bool,
     /// Pending area switch target: (area, entrance).
     pending_goto: Option<(u8, u8)>,
+    /// Launch cinematic in flight: paced multi-hop GOTO chain.
+    cinematic: Option<CinematicState>,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -531,6 +548,7 @@ fn setup(
         areas: HashMap::new(),
         needs_rebuild: false,
         pending_goto: None,
+        cinematic: None,
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -933,6 +951,25 @@ fn resolve_message(strings: &[String], riddles: &[freescape_data::Riddle], msg: 
 
 /// Run one instruction stream and apply its effects. Returns true if a GOTO
 /// was recorded (caller should switch area before running further streams).
+/// Static count of GOTOs that start a multi-hop chain (GOTO runs separated
+/// ONLY by REDRAWs) — the launch-cinematic pattern (vr-fcl.js GOTO case).
+fn chain_starts(instrs: &[freescape_data::FclInstruction]) -> usize {
+    let mut n = 0;
+    for (i, ins) in instrs.iter().enumerate() {
+        if ins.opcode != 18 {
+            continue;
+        }
+        let mut j = i + 1;
+        while j < instrs.len() && instrs[j].opcode == 26 {
+            j += 1; // REDRAW
+        }
+        if j < instrs.len() && instrs[j].opcode == 18 {
+            n += 1;
+        }
+    }
+    n
+}
+
 fn run_stream(
     gd: &GameData,
     gs: &mut GameState,
@@ -976,7 +1013,23 @@ fn run_stream(
             }
         }
     }
-    !fcl.gotos.is_empty()
+    // Last uses of the fcl/view borrows — then the cinematic can claim gs.
+    let cinematic = fcl.cinematic.take();
+    let has_goto = !fcl.gotos.is_empty();
+    if let Some(cin) = cinematic {
+        println!("  [{}] cinematic chain: {} hops, tail from {}",
+            label, cin.steps.len(), cin.trailing_from);
+        gs.cinematic = Some(CinematicState {
+            steps: cin.steps,
+            idx: 0,
+            trailing_from: cin.trailing_from,
+            instrs: instrs.to_vec(),
+            trigger,
+            next_in: 0.0,
+        });
+        return true; // the cinematic owns the stream; apply_goto is a no-op
+    }
+    has_goto
 }
 
 /// Run the current area's condition blocks, then the global table.
@@ -1024,6 +1077,44 @@ fn player_control(
     mesh_entities: Query<Entity, With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
 ) {
+    // Launch cinematic: pace the hops (150 ms each, vr-fcl.js), reusing the
+    // proven pending_goto area-switch path; the tail runs after the last hop.
+    let cine_due = gs
+        .cinematic
+        .as_mut()
+        .map(|c| {
+            c.next_in -= time.delta_secs();
+            c.next_in <= 0.0
+        })
+        .unwrap_or(false);
+    if cine_due {
+        let (area, ent, last) = {
+            let cine = gs.cinematic.as_mut().unwrap();
+            let hop = cine.steps[cine.idx];
+            cine.idx += 1;
+            (hop.0, hop.1, cine.idx >= cine.steps.len())
+        };
+        gs.pending_goto = Some((area, ent));
+        if last {
+            if let Some(tail) = gs.cinematic.take() {
+                let from = tail.trailing_from.min(tail.instrs.len());
+                if from < tail.instrs.len() {
+                    run_stream(
+                        &gd,
+                        &mut gs,
+                        &tail.instrs[from..],
+                        tail.trigger,
+                        "cinematic tail",
+                        &mut sfx,
+                    );
+                    apply_goto(&mut gs);
+                }
+            }
+        } else if let Some(cine) = gs.cinematic.as_mut() {
+            cine.next_in = CINEMATIC_STEP_SECS;
+        }
+    }
+
     // Capture the cursor on click; release with Escape.
     let grabbed = cursor.grab_mode != CursorGrabMode::None;
     if mouse_btn.just_pressed(MouseButton::Left) && !grabbed {
@@ -1037,6 +1128,7 @@ fn player_control(
     if !grabbed {
         return;
     }
+
 
     // Snapshot area data we need (avoids borrowing gs while mutating it).
     // states_snapshot merges default file-flag states with runtime overrides
@@ -1275,6 +1367,7 @@ fn smoke() -> i32 {
     let mut walkthrough_covered = 0usize;
     let mut printed_msgs: Vec<u8> = Vec::new();
     let mut sound_reqs = 0usize;
+    let mut cine_chains = 0usize;
 
     // Type-0 entrance ids per area (GOTO arrival resolvability check).
     let mut entrance_ids: HashMap<u8, HashSet<u8>> = HashMap::new();
@@ -1368,6 +1461,7 @@ fn smoke() -> i32 {
                     areas: HashMap::new(),
                     needs_rebuild: false,
                     pending_goto: None,
+                    cinematic: None,
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -1404,6 +1498,7 @@ fn smoke() -> i32 {
                 for trigger in [Condition::Collided, Condition::Shot, Condition::Timeout] {
                     for (label, block) in &all_blocks {
                         let instrs = parse_fcl(block);
+                        cine_chains += chain_starts(&instrs);
                         vm_runs += 1;
                         let GameState { fcl, obj_states, current_area, areas, area_ids, needs_rebuild, .. } = &mut gs;
                         let mut view = EngineView {
@@ -1434,6 +1529,7 @@ fn smoke() -> i32 {
                         continue;
                     }
                     let instrs = parse_fcl(&o.fcl_bytes);
+                    cine_chains += chain_starts(&instrs);
                     for trigger in [Condition::Collided, Condition::Shot] {
                         obj_fcl_runs += 1;
                         let GameState { fcl, obj_states, current_area, areas, area_ids, needs_rebuild, .. } = &mut gs;
@@ -1470,8 +1566,8 @@ fn smoke() -> i32 {
         gd.db.areas.len(), total_objs, total_tris, total_colliders, failed);
     println!("smoke-vm: {} block runs, {} executed, {} mutations, {} gotos",
         vm_runs, vm_executed, vm_mutations, vm_gotos);
-    println!("smoke-objfcl: {} runs, {} executed, {} gotos, {} sound requests",
-        obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos, sound_reqs);
+    println!("smoke-objfcl: {} runs, {} executed, {} gotos, {} sound requests, {} cinematic chain starts",
+        obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos, sound_reqs, cine_chains);
     println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs, {} shootable, {} NOT shootable, {} walk-through covered",
         conn_edges, bad_conns, conn_resolvable, conn_dead_refs, conn_shootable, conn_unshootable, walkthrough_covered);
     // Distinct PRINT ids seen across all VM runs, resolved against CMLE.

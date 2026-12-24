@@ -68,6 +68,20 @@ pub struct FclState {
     pub printed: Vec<u8>,
     /// Area transitions requested by GOTO (area, entrance), in order.
     pub gotos: Vec<(u8, u8)>,
+    /// Multi-hop GOTO chain (launch cinematic) detected at execution time.
+    pub cinematic: Option<CinematicGoto>,
+}
+
+/// A multi-hop GOTO chain — the launch-cinematic pattern from vr-fcl.js:
+/// several GOTOs separated ONLY by REDRAWs. The engine paces the hops
+/// (~150 ms each) and runs the trailing instructions after the last hop.
+#[derive(Debug, Clone)]
+pub struct CinematicGoto {
+    /// (area, entrance) per hop, in order.
+    pub steps: Vec<(u8, u8)>,
+    /// Index into the instruction slice where the trailing part starts
+    /// (after the final GOTO; the engine drops interleaved REDRAWs).
+    pub trailing_from: usize,
 }
 
 impl Default for FclState {
@@ -82,6 +96,7 @@ impl Default for FclState {
             max_shield: 100,
             printed: Vec::new(),
             gotos: Vec::new(),
+            cinematic: None,
         }
     }
 }
@@ -127,7 +142,7 @@ pub fn execute_stream(
     let mut skip = false;
     let mut skip_depth: usize = 0;
 
-    for instr in instructions {
+    for (ip, instr) in instructions.iter().enumerate() {
         // Trigger filter: only instructions tagged with the dispatched
         // condition run. (ScummVM checkConditional.)
         if instr.condition != trigger {
@@ -257,6 +272,38 @@ pub fn execute_stream(
                     skip = false;
                 }
                 depth = depth.saturating_sub(1);
+            }
+            18 if !skip => {
+                // GOTO: single hop records the transition (engine switches
+                // area, tail keeps running). A run of GOTOs separated ONLY
+                // by REDRAWs is a launch cinematic (vr-fcl.js GOTO case):
+                // the cinematic owns the rest of the stream.
+                fx.executed = true;
+                let mut steps = vec![(instr.source as u8, instr.destination as u8)];
+                let mut j = ip + 1;
+                let mut last_goto = ip;
+                while j < instructions.len() {
+                    let t = &instructions[j];
+                    if t.opcode == 26 {
+                        j += 1; // REDRAW
+                        continue;
+                    }
+                    if t.opcode == 18 {
+                        steps.push((t.source as u8, t.destination as u8));
+                        last_goto = j;
+                        j += 1;
+                        continue;
+                    }
+                    break;
+                }
+                if steps.len() > 1 {
+                    state.cinematic = Some(CinematicGoto {
+                        steps,
+                        trailing_from: last_goto + 1,
+                    });
+                    break; // the cinematic owns the stream
+                }
+                execute_effect(instr, view, state, &mut fx);
             }
             _ => {
                 if skip {
@@ -594,6 +641,33 @@ mod tests {
     }
 
     #[test]
+    fn test_cinematic_chain() {
+        // collided GOTO(5→26) REDRAW GOTO(7→9) PRINT(3): two hops separated
+        // ONLY by REDRAW — a launch cinematic. The tail (PRINT) is deferred
+        // to after the last hop; no plain goto is recorded.
+        let ins = parse_fcl(&[0x12, 5, 26, 0x1A, 0x12, 7, 9, 0x22, 3]);
+        assert_eq!(ins.len(), 4); // GOTO, REDRAW, GOTO, PRINT
+        let mut view = TestView::new();
+        let mut state = FclState::default();
+        let fx = execute_stream(&ins, Condition::Collided, &mut view, &mut state);
+        assert!(fx.executed);
+        assert!(state.gotos.is_empty(), "chain hops are not plain gotos");
+        let cin = state.cinematic.expect("cinematic set");
+        assert_eq!(cin.steps, vec![(5, 26), (7, 9)]);
+        assert_eq!(cin.trailing_from, 3); // index after the second GOTO
+    }
+
+    #[test]
+    fn test_single_goto_still_records() {
+        // GOTO followed by a non-REDRAW instruction: plain transition.
+        let ins = parse_fcl(&[0x12, 5, 26, 0x22, 3]);
+        let mut view = TestView::new();
+        let mut state = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut state);
+        assert!(state.cinematic.is_none());
+        assert_eq!(state.gotos, vec![(5, 26)]);
+    }
+
     fn test_trigger_filter() {
         // SHOT-tagged SETBIT: flag = 0x80 | 12 = 0x8C
         let ins = parse_fcl(&[0x8C, 5]); // shot | SETBIT 5
