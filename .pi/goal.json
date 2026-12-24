@@ -1,20 +1,20 @@
 {
   "status": "active",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24: ROOT-CAUSE FUNDET + FAST (b649ed9): N09-døden var ikke et crash — spillet startede fint (Vulkan RTX 5090), men spawn-punktet var forkert: setup/restart brugte bounding-box-centrum i area 1, som ligger på vand-pladen (obj 3: drowning-program ADDVAR v29 -128 → øjeblikkelig GAME OVER). Originalen/spilleren starter ved entrance 26 (harmløs aktivérbar plade, obj 59). Fix: entrance_spawn + arrival-seed i setup og restart; regressionstest; 19/19 grønne; 25s vindues-run uden død. Grå KDE-dialog = sandsynligvis Plasma 'untrusted application launcher'-prompt (brugeren skal klikke 'Tillad opstart'ét gange). Gammelt SSH-IP 192.168.50.17 peger på raspberrypi400 (DHCP) — N09 nås via T3; delegate indsamler N09's aktuelle IP ved redeploy.",
+  "note": "2026-12-24: (1) VIRKER PAA N09 — spawn-fix verified af delegate (15s vindues-run, 0x GAME OVER; backup freescape-engine.bak-19919eb; ny IP 192.168.50.131; KDE-dialog = 'Tillad opstart'-prompt). (2) --smoke-spawn-audit (258d67e): first-session spawn CLEAR; 6 overlaps alle i area 1 = vand-pladen (obj 3) — paritet med originaldata, arrival-seed dækkers. (3) XR-build gron (PR #212, 86a4365). (4) Screenshot-subagent har produceret ref-scummvm.png/ref-ours.png — men ref-ours er pra-fix; re-capture kraeves naar subagenten er færdig.",
   "steps": [
-    "Spawn-fix DONE lokalt (b649ed9): entrance_spawn(26) + arrival-seed i setup/restart + regressionstest — 19/19 grøn, 25s-run uden GAME OVER",
-    "N09-redeploy kører (delegate: patch → cargo test 19 → release-build x11 → install → windowed-verifikation; rapporterer also N09's nye IP)",
-    "Bruger: klik 'Tillad opstart' i KDE-dialogen ved fremtidige starter (engangs prompt for .desktop-filen)",
-    "Visuel verifikation: screenshot-loop-subagent (ScummVM-reference + egen motor) kører",
-    "XR-build (--features xr, bevy_mod_openxr PR#212) genstartet efter OxrSessionConfig::default()-fix",
-    "Derefter: portal/HUD-tuning fra playtest, startmenu, WebXR-milepæl 4, 3DCK (5), Amiga/C64 (6)"
+    "Spawn-fix DONE + pa N09 (b649ed9/258d67e) — brugeren kan playteste nu ('Tillad opstart' i KDE-dialog)",
+    "--smoke-spawn-audit DONE: first-session CLEAR; 6 info-overlaps = area 1 vand (obj 3)",
+    "XR-build DONE gron (PR #212 mod Bevy 0.20.1; xr-smoke EXIT=0)",
+    "Afvent: screenshot-subagent færdig → re-capture ref-ours med fixet binær → numerisk sammenligning",
+    "Afvent: brugernes playtest-feedback → portal see-through/Y-flip + HUD/rikke-læsbarhed tuning",
+    "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 5,
+  "turns": 4,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
   "updatedAt": "2026-12-24T15:15:39.345Z",
-  "nextAction": "Afvent N09-redeploy + screenshot-subagent + XR-build; derefter brugernes playtest-rapport → tuning.",
+  "nextAction": "Naar screenshot-subagenten er færdig: re-capture ref-ours.png med fixet binær + sammenlign. Derefter brugernes N09-playtest.",
   "reason": null,
-  "next": "Redeploy-resultat + XR-build + screenshots ind; derefter playtest-feedback."
+  "next": "Subagent + playtest-feedback afventes."
 }
