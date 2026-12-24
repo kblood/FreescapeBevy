@@ -115,3 +115,80 @@ fn test_fcl_golden() -> Result<()> {
     assert_eq!(mismatches, 0, "FCL golden mismatches (see stderr)");
     Ok(())
 }
+/// Golden pin for SETVAR (op20) usage and the var/bit index ranges the CM
+/// data touches. Discovered 2026-12-24 via the --smoke-fcl-coverage audit:
+/// the data writes var indices up to 242 and bit indices up to 222, far past
+/// the old fixed 64/33 tables — vars now grow on demand (ScummVM stores them
+/// in an unbounded HashMap<uint16, int32>); bits outside 1..=32 are ignored
+/// on write and read as 0 (matching both ScummVM's uint32 assert and the JS
+/// port's guards).
+#[test]
+fn test_setvar_usage_golden() -> Result<()> {
+    let root = workspace_root();
+    let raw = fs::read(root.join("tests/data/CMEDF"))?;
+    let dec = freescape_data::rolling_xor_decrypt(&raw, 24);
+    let db = freescape_data::parse_dos_db(&dec).map_err(|e| anyhow::anyhow!("{e:?}"))?;
+
+    let mut pairs: std::collections::HashMap<(u16, i32), usize> = Default::default();
+    let mut total_setvar = 0usize;
+    let mut max_var = 0u16;
+    let mut max_bit = 0u16;
+
+    let mut scan = |bytes: &Vec<u8>, object_mode: bool| {
+        for i in freescape_data::parse_fcl(bytes) {
+            let src = i.source as u16;
+            match i.opcode {
+                20 => {
+                    total_setvar += 1;
+                    if object_mode {
+                        *pairs.entry((src, i.destination)).or_default() += 1;
+                    }
+                }
+                1 | 2 | 9 | 10 | 11 | 19 | 20 | 46 | 47 => max_var = max_var.max(src),
+                12 | 13 | 14 | 29 => max_bit = max_bit.max(src),
+                _ => {}
+            }
+        }
+    };
+
+    for area in &db.areas {
+        if let Ok(objs) =
+            freescape_data::parse_area_objects(&dec, area.offset, area.object_count, area.scale)
+        {
+            for o in objs.iter() {
+                scan(&o.fcl_bytes, true);
+            }
+        }
+        for blk in freescape_data::parse_area_conditions(&dec, area.offset, area.c_ptr) {
+            scan(&blk, false);
+        }
+    }
+    for blk in freescape_data::parse_global_conditions(&dec) {
+        scan(&blk, false);
+    }
+
+    // Totals + index ranges.
+    assert_eq!(total_setvar, 43, "SETVAR instruction count drift");
+    assert_eq!(max_var, 242, "max var index drift — INITIAL_VARS must stay above this");
+    assert!(max_var < (freescape_data::fcl_vm::INITIAL_VARS as u16), "var index exceeds initial table");
+    assert_eq!(max_bit, 222, "max bit index drift");
+
+    // Object-level SETVAR histogram (area/global blocks carry the remaining 8).
+    let expected: &[((u16, i32), usize)] = &[
+        ((1, 1), 1), ((7, 1), 1), ((8, 60), 1), ((11, 1), 1), ((12, 1), 1),
+        // v29 = raw shield write above max (131) — table stores raw, mirrors clamp.
+        ((29, 131), 1),
+        // v32 = staged key pickup (engine CASTLE_VAR_LAST_KEY) — key collection.
+        ((32, 1), 3), ((32, 2), 3), ((32, 3), 2), ((32, 4), 3), ((32, 5), 2),
+        ((32, 6), 2), ((32, 7), 2), ((32, 8), 2), ((32, 9), 2), ((32, 10), 3),
+        // High indices that used to wrap into low slots via `% 64`.
+        ((162, 117), 2), ((197, 16), 1), ((197, 17), 1), ((218, 198), 1), ((218, 234), 1),
+    ];
+    let mut keys: Vec<_> = pairs.keys().copied().collect();
+    keys.sort();
+    assert_eq!(keys.len(), expected.len(), "distinct (var,value) pair count drift");
+    for (k, n) in expected {
+        assert_eq!(pairs.get(k).copied().unwrap_or(0), *n, "SETVAR {:?} count drift", k);
+    }
+    Ok(())
+}

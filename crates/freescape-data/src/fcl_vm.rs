@@ -24,8 +24,24 @@ pub const VAR_SHIELD: usize = 29;
 
 /// Max bits (ScummVM: bits 1..=32; index 0 unused).
 pub const MAX_BITS: usize = 33;
-/// Max variables.
-pub const MAX_VARS: usize = 64;
+/// Initial variable-table size. The table GROWS on demand (ScummVM stores
+/// vars in an unbounded `HashMap<uint16, int32>`); the CM data uses indices
+/// up to 242, well past the old fixed 64 — a `% MAX_VARS` wrap silently
+/// corrupted them. Reads beyond the table return 0 (HashMap-missing semantics).
+pub const INITIAL_VARS: usize = 512;
+
+/// Variable read with HashMap-missing semantics (out of range = 0).
+pub fn var_get(state: &FclState, idx: usize) -> i32 {
+    state.vars.get(idx).copied().unwrap_or(0)
+}
+
+/// Variable write; grows the table on demand like the ScummVM HashMap.
+pub fn var_set(state: &mut FclState, idx: usize, v: i32) {
+    if idx >= state.vars.len() {
+        state.vars.resize(idx + 1, 0);
+    }
+    state.vars[idx] = v;
+}
 
 /// Which object an instruction targets: local area or a remote area id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +74,7 @@ pub trait AreaView {
 #[derive(Debug, Clone)]
 pub struct FclState {
     pub bits: [u8; MAX_BITS],
-    pub vars: [i32; MAX_VARS],
+    pub vars: Vec<i32>,
     pub score: i32,
     pub energy: i32,
     pub shield: i32,
@@ -88,7 +104,7 @@ impl Default for FclState {
     fn default() -> Self {
         // CastleEngine::initGameState (castle.cpp:400-421): shield var 29 = 16,
         // energy var 62 = 1, var[8] = 128 (the "-1" sign bit), shield max 24.
-        let mut vars = [0; MAX_VARS];
+        let mut vars = vec![0; INITIAL_VARS];
         vars[8] = 128;
         vars[29] = 16;
         vars[62] = 1;
@@ -167,7 +183,7 @@ pub fn execute_stream(
                 // VARNOTEQ: skip region if var != value
                 depth += 1;
                 if !skip {
-                    let v = state.vars[instr.source as usize % MAX_VARS];
+                    let v = var_get(state, instr.source as usize);
                     if v != instr.destination as i32 {
                         skip = true;
                         skip_depth = depth - 1;
@@ -254,7 +270,7 @@ pub fn execute_stream(
                 // IFGTEQ / IFLTEQ — signed int8 comparison
                 depth += 1;
                 if !skip {
-                    let v = s8(state.vars[instr.source as usize % MAX_VARS]);
+                    let v = s8(var_get(state, instr.source as usize));
                     let cmp = instr.destination as i8;
                     let ok = if instr.opcode == 46 { v >= cmp } else { v <= cmp };
                     if !ok {
@@ -406,27 +422,31 @@ fn execute_effect(
         }
         9 => {
             // ADDVAR by index (clamped for energy/shield slots)
-            let idx = instr.source as usize % MAX_VARS;
-            state.vars[idx] += 1;
-            if idx == VAR_ENERGY {
-                state.vars[idx] = state.vars[idx].clamp(0, state.max_energy);
+            let idx = instr.source as usize;
+            let v = var_get(state, idx) + 1;
+            let v = if idx == VAR_ENERGY {
+                v.clamp(0, state.max_energy)
             } else if idx == VAR_SHIELD {
-                state.vars[idx] = state.vars[idx].clamp(0, state.max_shield);
-            }
+                v.clamp(0, state.max_shield)
+            } else {
+                v
+            };
+            var_set(state, idx, v);
             sync_mirrors(state);
         }
         20 => {
             // SETVAR: vars[idx] = value. The score/energy/shield mirrors are
             // re-clamped by sync_mirrors (JS vr-fcl.js SETVAR case does the
             // same; 43 SETVAR instructions in the CM data).
-            let idx = instr.source as usize % MAX_VARS;
-            state.vars[idx] = instr.destination as i32;
+            let idx = instr.source as usize;
+            var_set(state, idx, instr.destination as i32);
             sync_mirrors(state);
         }
         10 => {
             // SUBVAR by index (never clamped — instruction.cpp:546-554)
-            let idx = instr.source as usize % MAX_VARS;
-            state.vars[idx] -= 1;
+            let idx = instr.source as usize;
+            let v = var_get(state, idx) - 1;
+            var_set(state, idx, v);
             sync_mirrors(state);
         }
         // ── Messages / sound / misc (engine-side effects) ────────────
@@ -677,6 +697,24 @@ mod tests {
         assert_eq!(state.score, 200, "score mirror synced from var 61");
         assert_eq!(state.shield, state.max_shield.min(99), "shield clamped");
         assert_eq!(state.vars[29], 99, "raw var keeps the written value");
+    }
+
+    #[test]
+    fn test_vars_never_wrap_past_old_limit() {
+        // CM data writes var indices up to 242 (u8 operands cap at 255); the
+        // old `% 64` wrapped 197 -> 5 and corrupted live slots. FCL operands
+        // are one byte, so indices stay <= 255 — inside INITIAL_VARS (512).
+        let ins = parse_fcl(&[0x14, 250, 7]);
+        let mut view = TestView::new();
+        let mut state = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut state);
+        assert_eq!(var_get(&state, 250), 7);
+        assert_eq!(var_get(&state, 250 % 64), 0, "no wrap into low slots");
+        // Unwritten high index reads as 0 (ScummVM HashMap-missing semantics).
+        assert_eq!(var_get(&state, 5000), 0);
+        // var_set still grows past the initial table for programmatic writes.
+        var_set(&mut state, 600, 42);
+        assert_eq!(var_get(&state, 600), 42);
     }
 
     #[test]
