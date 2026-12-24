@@ -137,6 +137,22 @@
 
 ## Session log (newest first)
 
+### Turn 60: global-room-merge-audit ren — cyklus udtømt, afventer retest-dom (2026-12-24)
+
+- `merge_global_objects` (objects.rs:318) klone globalle objekter med
+  **raw units uden koordinattransformation** — mergede objekter går gennem
+  samme geometri-bygning som lokale, hvor flippen anvendes (origin z-flip,
+  polygon z-negation). Zone 255 scale = 1 → skala-konsistens verificeret.
+  **Intet flip-gap i global-ruten.**
+- Alle tre mistænkte for "manglende geometri" nu afklaret: (1) flip-
+  matematik — ren (to linje-for-linje-audits ækvivalente med JS);
+  (2) backface-culling — rettet (c3501bf, deployet på N09); (3) global-
+  room-merge — ren (this audit). Resterende mistænkt: view-/bruger-
+  specifik — afventer brugerens retest-dom.
+- **Goal-cyklus 60/60 udtømt.** goal.json → blocked: retest-dom på N09
+  afventes (deploy bekrættet). ninfer-vision-subagent (9d8663da) kører
+  stadig på de 6 sweep-rendre.
+
 ### Cull-fix deployet på N09 + flip-matematik genennemgået (2026-12-24, turn 59)
 
 - **Rodårsag til "helt masse geometri mangler"**: Bevy StandardMaterial

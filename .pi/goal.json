@@ -1,18 +1,18 @@
 {
-  "status": "active",
+  "status": "blocked",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 59: Cull-fix (c3501bf: cull_mode None på alle 3 StandardMaterial-steder — JS DoubleSide-paritet; Bevy default CullMode::Back cullerede winding-inverterede spejlede flader) DEPLOYET på N09 og verificeret af delegate (bundle ee07f73e..., commit+blob-hashs, 3 cull-steder i kilde, build exit 0, 49+6+19 tests, binær sha256 4bf2a296..., smoke 104 areas 0 failures, spawn CLEAR, rollback .bak-turn58). Flip-matematik genennemgået linje for linje (JS vr-game.js:241-293 vs geom.rs): ækvivalent — intet degenereringsfund. render-view sweep identisk pre/post cull-fix (spawn-view upåvirket) → brugerens retest er afgørende. Vision-subagents blokeret (qwen3.5:27b ikke pullet; openai-codex OAuth 401); ninfer-forsøg kører.",
+  "note": "2026-12-24 turn 60 (cyklus 60/60 udtømt): Global-room-merge-audit REN — merge_global_objects (objects.rs:318) klone globalle objekter med raw units uden koordinattransformation; mergede objekter går gennem samme flip-påført geometri-bygning; zone 255 scale=1 verificeret. Alle tre mistænkte for 'manglende geometri' afklaret: flip-matematik ren (to audits), culling rettet (c3501bf, deployet på N09, binær 4bf2a296...), global-merge ren. Resterende: brugerens retest-dom på N09 + ninfer-vision-subagent (9d8663da, kører på 6 sweep-rendre i shots/sweep/).",
   "steps": [
-    "Bruger-retest på N09 (deploy bekrættet — genvejen kan klikkes nu): geometri komplet? + symptomer hvis ikke (hvad/hvor/x-ray vs tomrum)",
-    "Afvent ninfer-vision-subagent (9d8663da) — supplerer brugerens dom med analyser af 6 sweep-rendre i shots/sweep/",
-    "Hvis geometri stadig mangler: global-room-merge-undersøgelse (area 255) + symptomsdrevet jagt",
-    "Derefter: parity-tuning, startmenu, WebXR (4), 3DCK (5), Amiga/C64 (6)"
+    "Brugerens retest-dom på N09 (deploy bekræftet — genvejen klikket): geometri komplet? Hvis ja → milepæl 1 lukket; hvis nej → symptomer (hvad/hvor/x-ray vs tomrum) → view-specifik jagt",
+    "ninfer-vision-subagent-resultat (9d8663da) — analyser af 6 sweep-rendre, supplerer brugerens dom",
+    "Næste cyklus: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)",
+    "Valgfrit: N09-lydfix (sudo apt install libasound2-dev) — ikke blokkere"
   ],
-  "turns": 59,
+  "turns": 60,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T23:05:00.000Z",
-  "nextAction": "Afvent brugerens retest-dom på N09 + ninfer-vision analyse; derefter milepæl 1 lukket eller symptomsjagt.",
-  "reason": "Cull-fix deployet og verificeret på N09; flip-matematik ren; afventer brugerens øjne (retest) + vision-subagent.",
-  "next": "Brugerens retest-tilbageføring → milepæl 1 lukket eller dybere jagt (global-room-merge)."
+  "updatedAt": "2026-12-24T23:15:00.000Z",
+  "nextAction": "Afvent brugerens retest-dom + ninfer-resultat; derefter milepæl 1 lukket eller view-specifik jagt. Ny cyklus til startmenu/WebXR.",
+  "reason": "Cyklus 60/60 udtømt; trin (1) afsluttes af brugerens retest-dom på N09 (cull-fix deployet og verificeret); alle motor-side mistænkte er auditeret rene.",
+  "next": "Retest-dom modtages → milepæl 1 lukket eller dybere jagt; derefter ny goal-cyklus (startmenu, WebXR, 3DCK, Amiga/C64)."
 }
