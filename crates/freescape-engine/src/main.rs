@@ -62,6 +62,17 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// Shot ray length, metres.
 const SHOT_RANGE: f32 = 24.0;
 
+/// Reflect a world-space AABB across the Z axis (parity with JS
+/// `flipZAxisCM`, vr-game.js:241 — the JS reference flips the whole loaded
+/// world before rendering; this engine flips at every geometry/collision
+/// boundary instead, so the Bevy camera (facing -Z) sees the castle exactly
+/// like the three.js reference does). Box [mn, mx] → z-min = -mx[2],
+/// z-max = -mn[2]; x/y untouched.
+#[inline]
+fn flip_z(mn: [f32; 3], mx: [f32; 3]) -> ([f32; 3], [f32; 3]) {
+    ([mn[0], mn[1], -mx[2]], [mx[0], mx[1], -mn[2]])
+}
+
 /// Solid collider AABB for an object, or None if it doesn't block walking.
 ///
 /// NOTE (castle-ir): the JS port distinguishes `solidBox` from the raw render
@@ -75,6 +86,10 @@ fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f
         mn[1] + w(o.size_units[1]),
         mn[2] + w(o.size_units[2]),
     ];
+    // World-Z flip (parity with JS flipZAxisCM): the object AABB is
+    // z-reflected. The 10..=14 arm below re-derives from ordinates instead
+    // (negating their z components there), so this flip feeds types 1/3/4-9.
+    let (mn, mx) = flip_z(mn, mx);
     match o.obj_type {
         1 => Some((mn, mx)), // cube: fully solid
         3 => {
@@ -112,7 +127,10 @@ fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f
             let mut i = 0;
             while i + 2 < o.ordinates.len() {
                 for a in 0..3 {
+                    // World-Z flip: ordinates are absolute coords; JS
+                    // flipZAxisCM negates every z component (a == 2).
                     let v = o.ordinates[i + a] as f32 * inv;
+                    let v = if a == 2 { -v } else { v };
                     mn2[a] = mn2[a].min(v);
                     mx2[a] = mx2[a].max(v);
                 }
@@ -521,6 +539,9 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
                     mn[1] + w(o.size_units[1]),
                     mn[2] + w(o.size_units[2]),
                 ];
+                // World-Z flip (parity with JS flipZAxisCM): shot raycasts
+                // test the flipped AABB.
+                let (mn, mx) = flip_z(mn, mx);
                 Some((o.id, mn, mx))
             })
             .collect();
@@ -675,7 +696,9 @@ fn support_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f3
             mn[1], // flat: top == bottom
             mn[2] + w(o.size_units[2]) + 0.25,
         ];
-        return Some((mn, mx));
+        // World-Z flip (parity with JS flipZAxisCM): the floor-plate AABB is
+        // z-reflected like every other collider.
+        return Some(flip_z(mn, mx));
     }
     collider_aabb(o, scale)
 }
@@ -717,7 +740,9 @@ fn area_start(ad: &AreaData, gd: &GameData) -> Vec3 {
         min = min.min(p);
         max = max.max(p + s);
     }
-    let centre = (min + max) * 0.5;
+    // World-Z flip (parity with JS flipZAxisCM): the bbox centre's z is
+    // negated (min/max stay in file space).
+    let centre = Vec3::new((min.x + max.x) * 0.5, (min.y + max.y) * 0.5, -(min.z + max.z) * 0.5);
     let x = nudge_out(ad, centre.x, centre.z);
     Vec3::new(x, ad.floor_y + EYE_HEIGHT, centre.z)
 }
@@ -741,7 +766,9 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
         let scale = area_scale(gd, ad.area_id);
         let w = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
         let x = if o.pos_units[0] == 255 { cur_xz.0 } else { w(o.pos_units[0]) };
-        let z = if o.pos_units[2] == 255 { cur_xz.1 } else { w(o.pos_units[2]) };
+        // World-Z flip (parity with JS flipZAxisCM's entrance rule): bare z
+        // negation; the 255 sentinel ("keep current position") is preserved.
+        let z = if o.pos_units[2] == 255 { cur_xz.1 } else { -w(o.pos_units[2]) };
         let x = nudge_out(ad, x, z);
         return Vec3::new(x, ad.floor_y + EYE_HEIGHT, z);
     }
@@ -1222,7 +1249,7 @@ fn portal_render(
             continue;
         };
         let wcs = |r: u8| freescape_data::world_coord(r, sgeo.scale) as f32 / 32.0;
-        let amin = [
+        let amin0 = [
             wcs(apo.pos_units[0]),
             wcs(apo.pos_units[1]),
             wcs(apo.pos_units[2]),
@@ -1232,7 +1259,10 @@ fn portal_render(
             wcs(apo.size_units[1]),
             wcs(apo.size_units[2]),
         ];
-        let amax = [amin[0] + size[0], amin[1] + size[1], amin[2] + size[2]];
+        let amax0 = [amin0[0] + size[0], amin0[1] + size[1], amin0[2] + size[2]];
+        // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
+        // z-reflected; the centre/thin/side logic below reads world coords.
+        let (amin, amax) = flip_z(amin0, amax0);
         let centre = [
             (amin[0] + amax[0]) * 0.5,
             (amin[1] + amax[1]) * 0.5,
@@ -1610,8 +1640,10 @@ fn resolved_kids(objects: &[FObject], g: &FObject) -> Vec<usize> {
 }
 
 /// ScummVM Group::assemble (group.cpp:92-108): child world position =
-/// 32*opPos/scale + rigid offset (origins[i] - origins[0]). No world-Z flip
-/// here — that is the JS port's three.js convention. The delta is stored
+/// 32*opPos/scale + rigid offset (origins[i] - origins[0]). The JS port
+/// applies the world-Z flip on read (vr-fcl.js assembleGroup: baseZ =
+/// -(pos_z + child0_size_z)); the size coupling cancels in the delta, so
+/// delta_z below is simply the file-space delta negated. The delta is stored
 /// relative to the FILE origin so re-assembling from a new base is stable.
 fn assemble_group(geo: &AreaGeo, g: &FObject, st: &mut GroupAnim) {
     let Some(op) = g.group_ops.get(st.step as usize) else {
@@ -1641,7 +1673,9 @@ fn assemble_group(geo: &AreaGeo, g: &FObject, st: &mut GroupAnim) {
         st.deltas[i] = [
             new_origin[0] - ko[0],
             new_origin[1] - ko[1],
-            new_origin[2] - ko[2],
+            // World-Z flip parity (JS assembleGroup reads the flip): the
+            // child0 size term cancels, leaving the negated file-space delta.
+            -(new_origin[2] - ko[2]),
         ];
     }
 }
@@ -4239,11 +4273,13 @@ fn render_view() -> i32 {
     // start_entrance) XZ (same semantics as game setup, b649ed9), so window
     // captures and this rasterizer can be compared at the SAME view.
     let mut cx = (min_p[0] + max_ps[0]) * 0.5;
-    let mut cz = (min_p[2] + max_ps[2]) * 0.5;
+    // World-Z flip (parity with JS flipZAxisCM): the camera z matches the
+    // flipped geometry that build_area now emits.
+    let mut cz = -(min_p[2] + max_ps[2]) * 0.5;
     if spawn && want == gd.db.start_area {
         if let Some(e) = objects.iter().find(|o| o.obj_type == 0 && o.id == gd.db.start_entrance) {
             cx = wc(e.pos_units[0]);
-            cz = wc(e.pos_units[2]);
+            cz = -wc(e.pos_units[2]); // World-Z flip: entrance origins are bare-negated.
             println!("render-view: --spawn pose: entrance {} at ({:.1}, {:.1})", gd.db.start_entrance, cx, cz);
         }
     }
@@ -4375,7 +4411,8 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         tris: groups.into_iter().flatten().collect(),
         sky,
         floor_y: min_p[1],
-        centre: [(min_p[0] + max_ps[0]) * 0.5, (min_p[2] + max_ps[2]) * 0.5],
+        // World-Z flip (parity with JS flipZAxisCM): centre z negated.
+        centre: [(min_p[0] + max_ps[0]) * 0.5, -(min_p[2] + max_ps[2]) * 0.5],
     })
 }
 
@@ -4413,26 +4450,6 @@ fn map_castle_yaw(y: f32) -> f32 {
     }
 }
 
-/// ScummVM heading (degrees) for an entrance rot byte value: the
-/// piecewise part of vr-render.js mapCastleYaw (port of ScummVM
-/// movement.cpp traverseEntrance), WITHOUT the three.js-only -90°
-/// Z-flip offset — this engine's world is the unflipped CM world
-/// (+X east, +Z north), like ScummVM.
-fn castle_heading(y: f32) -> f32 {
-    let sv = if y >= 0.0 && y < 90.0 {
-        90.0 - y
-    } else if y >= 90.0 && y <= 180.0 {
-        450.0 - y
-    } else if y > 180.0 && y <= 225.0 {
-        y
-    } else if y > 225.0 && y < 270.0 {
-        y - 90.0
-    } else {
-        450.0 - y
-    };
-    sv.rem_euclid(360.0)
-}
-
 /// Standing yaw (degrees) on arrival from an entrance: JS
 /// positionRigForArrival semantics. The entrance rot encodes as
 /// 5*size bytes; all-255 is the "keep current facing" sentinel (ScummVM
@@ -4442,10 +4459,11 @@ fn castle_heading(y: f32) -> f32 {
 /// the identity yaw (facing -Z), so several areas arrived staring into an
 /// open void ("black screen" reports from areas 16/25/30/36 debug spawns).
 ///
-/// Heading→yaw: engine forward = (-sin θ, 0, -cos θ) must match the ScummVM
-/// heading vector (cos h, 0, sin h) ⇒ θ = -(h + 90) (mod 360). Empirical
-/// check: area-1 ent 26 (rotY 140 → h 310 → θ 320) — the rasteriser sweep
-/// at the spawn sees ~20% geometry there vs 0% at the old identity yaw.
+/// Heading→yaw: the world is Z-flipped (parity with JS flipZAxisCM), so JS
+/// mapCastleYaw applies directly: θ = (sv − 90) mod 360 with sv the
+/// piecewise ScummVM heading. (Pre-flip this engine used θ = −(h + 90);
+/// the flipped-world value is its mirror about 270° — area-1 ent 26
+/// rotY 140 → sv 310 → θ 220, where the old formula gave 320.)
 fn entrance_yaw(ad: &AreaData, entrance: u8, cur_yaw_deg: f32) -> f32 {
     let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) else {
         return cur_yaw_deg;
@@ -4455,8 +4473,9 @@ fn entrance_yaw(ad: &AreaData, entrance: u8, cur_yaw_deg: f32) -> f32 {
     if all255 {
         return cur_yaw_deg;
     }
-    let h = castle_heading(5.0 * o.size_units[1] as f32);
-    ((-h - 90.0).rem_euclid(360.0) + 360.0).rem_euclid(360.0)
+    // World is Z-flipped (parity with JS flipZAxisCM): JS mapCastleYaw
+    // applies directly — piecewise heading + (sv - 90) mod 360.
+    map_castle_yaw(5.0 * o.size_units[1] as f32)
 }
 
 /// Doorways whose tie-break the JS PoC confirmed wrong by direct evidence
@@ -4492,6 +4511,9 @@ fn dest_travel_yaw(dest: &AreaGeo, src_area_id: u8, obj_id: u8, ent: &freescape_
         has[k] = ent.pos_units[k] != 255;
         ent_m[k] = wcd(ent.pos_units[k]);
     }
+    // World-Z flip (parity with JS flipZAxisCM's entrance rule): bare z
+    // negation; a missing axis (255) is gated by `has` and never read.
+    ent_m[2] = -ent_m[2];
     let mut best: Option<([f32; 3], f32, bool)> = None;
     for d in &dest.objects {
         if !conns.iter().any(|c| c.object_id == d.id && c.target_area == src_area_id) {
@@ -4503,16 +4525,19 @@ fn dest_travel_yaw(dest: &AreaGeo, src_area_id: u8, obj_id: u8, ent: &freescape_
         if d.size_units[1] == 0 {
             continue; // floor plates aren't doorways
         }
-        let dmin = [
+        let dmin0 = [
             wcd(d.pos_units[0]),
             wcd(d.pos_units[1]),
             wcd(d.pos_units[2]),
         ];
-        let dmax = [
-            dmin[0] + wcd(d.size_units[0]),
-            dmin[1] + wcd(d.size_units[1]),
-            dmin[2] + wcd(d.size_units[2]),
+        let dmax0 = [
+            dmin0[0] + wcd(d.size_units[0]),
+            dmin0[1] + wcd(d.size_units[1]),
+            dmin0[2] + wcd(d.size_units[2]),
         ];
+        // World-Z flip (parity with JS flipZAxisCM): the doorway AABB is
+        // z-reflected like every other object box.
+        let (dmin, dmax) = flip_z(dmin0, dmax0);
         let dc = [
             (dmin[0] + dmax[0]) * 0.5,
             (dmin[1] + dmax[1]) * 0.5,
@@ -4586,23 +4611,27 @@ fn portal_pose(
         .find(|o| o.obj_type == 0 && o.id == conn.target_entrance)?;
     let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
     let wcd = |r: u8| freescape_data::world_coord(r, dest.scale) as f32 / 32.0;
-    let dmin = [
+    let dmin0 = [
         wcs(apo.pos_units[0]),
         wcs(apo.pos_units[1]),
         wcs(apo.pos_units[2]),
     ];
-    let dmax = [
-        dmin[0] + wcs(apo.size_units[0]),
-        dmin[1] + wcs(apo.size_units[1]),
-        dmin[2] + wcs(apo.size_units[2]),
+    let dmax0 = [
+        dmin0[0] + wcs(apo.size_units[0]),
+        dmin0[1] + wcs(apo.size_units[1]),
+        dmin0[2] + wcs(apo.size_units[2]),
     ];
+    // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
+    // z-reflected; dc, through_yaw and the travel yaw all read the flipped box.
+    let (dmin, dmax) = flip_z(dmin0, dmax0);
     let dc = [
         (dmin[0] + dmax[0]) * 0.5,
         (dmin[1] + dmax[1]) * 0.5,
         (dmin[2] + dmax[2]) * 0.5,
     ];
     // Through yaw: thinnest world axis of the door, oriented away from the
-    // camera (vr-portals.js findActivePortalsIn; literal port, no Z flip).
+    // camera (vr-portals.js findActivePortalsIn; literal port — the inputs
+    // are the flipped-world aperture AABB, parity with JS flipZAxisCM).
     let through_yaw = if (dmax[0] - dmin[0]) <= (dmax[2] - dmin[2]) {
         if cam[0] < dc[0] {
             270.0
@@ -4647,6 +4676,12 @@ fn portal_pose(
         } else {
             wcd(ent.pos_units[k])
         };
+    }
+    // World-Z flip (parity with JS flipZAxisCM's entrance rule): entrance
+    // origins are point coordinates — bare z negation; the 255 sentinel keeps
+    // the (already-flipped) door centre.
+    if ent.pos_units[2] != 255 {
+        ent_xz[2] = -ent_xz[2];
     }
     let dest_feet = if ent.pos_units[1] == 255 {
         dest.floor_y
@@ -4761,16 +4796,19 @@ fn portal_pipeline(
         .ok_or("connection object missing from area".to_string())?;
     // Stand between the area centre and the aperture, looking at it.
     let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
-    let amin = [
+    let amin0 = [
         wc(apo.pos_units[0]),
         wc(apo.pos_units[1]),
         wc(apo.pos_units[2]),
     ];
-    let amax = [
-        amin[0] + wc(apo.size_units[0]),
-        amin[1] + wc(apo.size_units[1]),
-        amin[2] + wc(apo.size_units[2]),
+    let amax0 = [
+        amin0[0] + wc(apo.size_units[0]),
+        amin0[1] + wc(apo.size_units[1]),
+        amin0[2] + wc(apo.size_units[2]),
     ];
+    // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
+    // z-reflected so the camera placement below matches the flipped geometry.
+    let (amin, amax) = flip_z(amin0, amax0);
     let ctr = [
         (amin[0] + amax[0]) * 0.5,
         (amin[1] + amax[1]) * 0.5,
@@ -4962,16 +5000,19 @@ fn scan_active_from(
         let Some(apo) = objects.iter().find(|o| o.id == c.object_id) else {
             continue;
         };
-        let dmin = [
+        let dmin0 = [
             wcs(apo.pos_units[0]),
             wcs(apo.pos_units[1]),
             wcs(apo.pos_units[2]),
         ];
-        let dmax = [
-            dmin[0] + wcs(apo.size_units[0]),
-            dmin[1] + wcs(apo.size_units[1]),
-            dmin[2] + wcs(apo.size_units[2]),
+        let dmax0 = [
+            dmin0[0] + wcs(apo.size_units[0]),
+            dmin0[1] + wcs(apo.size_units[1]),
+            dmin0[2] + wcs(apo.size_units[2]),
         ];
+        // World-Z flip (parity with JS flipZAxisCM): the projected aperture
+        // silhouette uses the flipped AABB.
+        let (dmin, dmax) = flip_z(dmin0, dmax0);
         let mut pts: Vec<[f32; 2]> = Vec::with_capacity(8);
         for i in 0..8u8 {
             let p = [
@@ -5040,16 +5081,19 @@ fn portal_viewpoints(src: &AreaGeo) -> Vec<([f32; 3], f32)> {
         let Some(apo) = src.objects.iter().find(|o| o.id == c.object_id) else {
             continue;
         };
-        let amin = [
+        let amin0 = [
             wcs(apo.pos_units[0]),
             wcs(apo.pos_units[1]),
             wcs(apo.pos_units[2]),
         ];
-        let amax = [
-            amin[0] + wcs(apo.size_units[0]),
-            amin[1] + wcs(apo.size_units[1]),
-            amin[2] + wcs(apo.size_units[2]),
+        let amax0 = [
+            amin0[0] + wcs(apo.size_units[0]),
+            amin0[1] + wcs(apo.size_units[1]),
+            amin0[2] + wcs(apo.size_units[2]),
         ];
+        // World-Z flip (parity with JS flipZAxisCM): the door-approach
+        // viewpoint is placed in the flipped frame like the rest of the world.
+        let (amin, amax) = flip_z(amin0, amax0);
         let ctr = [
             (amin[0] + amax[0]) * 0.5,
             (amin[1] + amax[1]) * 0.5,
@@ -5308,16 +5352,19 @@ fn portal_stats() -> i32 {
             // Camera placement mirrors portal_pipeline: stand between the
             // area centre and the aperture, looking at it.
             let wcc = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-            let amin = [
+            let amin0 = [
                 wcc(apo.pos_units[0]),
                 wcc(apo.pos_units[1]),
                 wcc(apo.pos_units[2]),
             ];
-            let amax = [
-                amin[0] + wcc(apo.size_units[0]),
-                amin[1] + wcc(apo.size_units[1]),
-                amin[2] + wcc(apo.size_units[2]),
+            let amax0 = [
+                amin0[0] + wcc(apo.size_units[0]),
+                amin0[1] + wcc(apo.size_units[1]),
+                amin0[2] + wcc(apo.size_units[2]),
             ];
+            // World-Z flip (parity with JS flipZAxisCM): the viewpoint
+            // placement below must match the flipped geometry portal_pose uses.
+            let (amin, amax) = flip_z(amin0, amax0);
             let ctr = [
                 (amin[0] + amax[0]) * 0.5,
                 (amin[1] + amax[1]) * 0.5,
@@ -5992,16 +6039,21 @@ mod tests {
         // Replicate portal_viewpoints' door-approach placement for obj 1.
         let apo = src.objects.iter().find(|o| o.id == 1).expect("obj 1");
         let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-        let amin = [
+        let amin0 = [
             wcs(apo.pos_units[0]),
             wcs(apo.pos_units[1]),
             wcs(apo.pos_units[2]),
         ];
-        let amax = [
-            amin[0] + wcs(apo.size_units[0]),
-            amin[1] + wcs(apo.size_units[1]),
-            amin[2] + wcs(apo.size_units[2]),
+        let amax0 = [
+            amin0[0] + wcs(apo.size_units[0]),
+            amin0[1] + wcs(apo.size_units[1]),
+            amin0[2] + wcs(apo.size_units[2]),
         ];
+        // The world is Z-flipped (parity with JS flipZAxisCM): the
+        // door-approach viewpoint is placed in the flipped frame. src.centre
+        // is flipped (area_geo) and scan_active_from flips the aperture, so
+        // frac stays mirror-invariant.
+        let (amin, amax) = flip_z(amin0, amax0);
         let ctr = [
             (amin[0] + amax[0]) * 0.5,
             (amin[1] + amax[1]) * 0.5,

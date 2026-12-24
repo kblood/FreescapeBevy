@@ -27,8 +27,13 @@ fn wc(raw: u8, scale: u8) -> f32 {
 
 /// Origin/size of an object in metres.
 fn origin_size(o: &FObject, scale: u8) -> ([f32; 3], [f32; 3]) {
-    let o3 = [wc(o.pos_units[0], scale), wc(o.pos_units[1], scale), wc(o.pos_units[2], scale)];
+    let mut o3 = [wc(o.pos_units[0], scale), wc(o.pos_units[1], scale), wc(o.pos_units[2], scale)];
     let s3 = [wc(o.size_units[0], scale), wc(o.size_units[1], scale), wc(o.size_units[2], scale)];
+    // World-Z flip (parity with JS flipZAxisCM, vr-game.js:241): every object
+    // gets origin[2] = -(origin[2] + size[2]). Done once here at the geometry
+    // boundary so the Bevy camera (facing -Z) sees the castle exactly like
+    // the JS reference does after its own flip.
+    o3[2] = -(o3[2] + s3[2]);
     (o3, s3)
 }
 
@@ -77,18 +82,50 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     let y1 = oy + sy;
     let z1 = oz + sz;
 
+    // World-Z flip parity (JS flipZAxisCM): north/south apex pyramids swap
+    // type — 8 (base on the min-z face) becomes 9 and vice versa — so the
+    // apex still points along the same physical CM direction in the flipped
+    // frame. The JS side does exactly this swap, plus a colors[0] <->
+    // colors[2] swap (the renderer's side-index convention renumbers the
+    // +/-Y faces; see the colour buffer below).
+    let t = match o.obj_type {
+        8 => 9,
+        9 => 8,
+        t => t,
+    };
+    // JS flipZAxisCM mirrors the top-quad Z ordinates for types 4-7 within
+    // the box, SIMULTANEOUSLY (JS uses temp vars): ord[1] = sz - ord[3],
+    // ord[3] = sz - ord[1]. The swap restores the ord[1]=back / ord[3]=front
+    // edge convention the renderer's side numbering assumes; mirroring alone
+    // twists sides 0/2 into non-planar quads (the JS field notes' "wrong
+    // base shape" reports for well tops, wizard roofs, hay-barn lean-tos).
+    // The type check is POST-swap: original 8/9 are now 9/8 and skip it.
+    let szw = wc(o.size_units[2], scale);
+    let mirror = (4..=7).contains(&t) && o.ordinates.len() >= 4;
+    let om = |i: usize| -> f32 {
+        if mirror {
+            match i {
+                1 => szw - ord(o, 3, scale),
+                3 => szw - ord(o, 1, scale),
+                _ => ord(o, i, scale),
+            }
+        } else {
+            ord(o, i, scale)
+        }
+    };
+
     // Base quad vertices 0–3 and apex vertices 4–7, per ScummVM type switch.
     // All six types: base on one side, apex rectangle on the other.
-    let (base, apex): ([[f32; 3]; 4], [[f32; 3]; 4]) = match o.obj_type {
+    let (base, apex): ([[f32; 3]; 4], [[f32; 3]; 4]) = match t {
         4 => {
             // East: base on x=ox plane, apex at x=x1 with (y,z) from ordinates
             (
                 [[ox, oy, oz], [ox, oy, z1], [ox, y1, z1], [ox, y1, oz]],
                 [
-                    [x1, oy + ord(o, 0, scale), oz + ord(o, 3, scale)],
-                    [x1, oy + ord(o, 2, scale), oz + ord(o, 3, scale)],
-                    [x1, oy + ord(o, 2, scale), oz + ord(o, 1, scale)],
-                    [x1, oy + ord(o, 0, scale), oz + ord(o, 1, scale)],
+                    [x1, oy + om(0), oz + om(3)],
+                    [x1, oy + om(2), oz + om(3)],
+                    [x1, oy + om(2), oz + om(1)],
+                    [x1, oy + om(0), oz + om(1)],
                 ],
             )
         }
@@ -97,10 +134,10 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             (
                 [[x1, oy, oz], [x1, y1, oz], [x1, y1, z1], [x1, oy, z1]],
                 [
-                    [ox, oy + ord(o, 0, scale), oz + ord(o, 1, scale)],
-                    [ox, oy + ord(o, 2, scale), oz + ord(o, 1, scale)],
-                    [ox, oy + ord(o, 2, scale), oz + ord(o, 3, scale)],
-                    [ox, oy + ord(o, 0, scale), oz + ord(o, 3, scale)],
+                    [ox, oy + om(0), oz + om(1)],
+                    [ox, oy + om(2), oz + om(1)],
+                    [ox, oy + om(2), oz + om(3)],
+                    [ox, oy + om(0), oz + om(3)],
                 ],
             )
         }
@@ -109,10 +146,10 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             (
                 [[ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1]],
                 [
-                    [ox + ord(o, 0, scale), y1, oz + ord(o, 1, scale)],
-                    [ox + ord(o, 2, scale), y1, oz + ord(o, 1, scale)],
-                    [ox + ord(o, 2, scale), y1, oz + ord(o, 3, scale)],
-                    [ox + ord(o, 0, scale), y1, oz + ord(o, 3, scale)],
+                    [ox + om(0), y1, oz + om(1)],
+                    [ox + om(2), y1, oz + om(1)],
+                    [ox + om(2), y1, oz + om(3)],
+                    [ox + om(0), y1, oz + om(3)],
                 ],
             )
         }
@@ -121,10 +158,10 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             (
                 [[x1, y1, oz], [ox, y1, oz], [ox, y1, z1], [x1, y1, z1]],
                 [
-                    [ox + ord(o, 2, scale), oy, oz + ord(o, 1, scale)],
-                    [ox + ord(o, 0, scale), oy, oz + ord(o, 1, scale)],
-                    [ox + ord(o, 0, scale), oy, oz + ord(o, 3, scale)],
-                    [ox + ord(o, 2, scale), oy, oz + ord(o, 3, scale)],
+                    [ox + om(2), oy, oz + om(1)],
+                    [ox + om(0), oy, oz + om(1)],
+                    [ox + om(0), oy, oz + om(3)],
+                    [ox + om(2), oy, oz + om(3)],
                 ],
             )
         }
@@ -133,10 +170,10 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             (
                 [[ox, y1, oz], [x1, y1, oz], [x1, oy, oz], [ox, oy, oz]],
                 [
-                    [ox + ord(o, 0, scale), oy + ord(o, 3, scale), z1],
-                    [ox + ord(o, 2, scale), oy + ord(o, 3, scale), z1],
-                    [ox + ord(o, 2, scale), oy + ord(o, 1, scale), z1],
-                    [ox + ord(o, 0, scale), oy + ord(o, 1, scale), z1],
+                    [ox + om(0), oy + om(3), z1],
+                    [ox + om(2), oy + om(3), z1],
+                    [ox + om(2), oy + om(1), z1],
+                    [ox + om(0), oy + om(1), z1],
                 ],
             )
         }
@@ -145,17 +182,28 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             (
                 [[ox, oy, z1], [x1, oy, z1], [x1, y1, z1], [ox, y1, z1]],
                 [
-                    [ox + ord(o, 0, scale), oy + ord(o, 1, scale), oz],
-                    [ox + ord(o, 2, scale), oy + ord(o, 1, scale), oz],
-                    [ox + ord(o, 2, scale), oy + ord(o, 3, scale), oz],
-                    [ox + ord(o, 0, scale), oy + ord(o, 3, scale), oz],
+                    [ox + om(0), oy + om(1), oz],
+                    [ox + om(2), oy + om(1), oz],
+                    [ox + om(2), oy + om(3), oz],
+                    [ox + om(0), oy + om(3), oz],
                 ],
             )
         }
         _ => return,
     };
 
-    let c = &o.colors;
+    // World-Z flip parity: for the ORIGINAL N/S pyramids (8/9) JS swaps
+    // colors[0] <-> colors[2] — after the type swap the renderer's side-index
+    // convention renumbers the +/-Y faces, and the swap keeps the artist's
+    // "top face colour" on the +Y face.
+    let mut cbuf = [0u8; 6];
+    for (i, v) in o.colors.iter().enumerate().take(6) {
+        cbuf[i] = *v;
+    }
+    if o.obj_type == 8 || o.obj_type == 9 {
+        cbuf.swap(0, 2);
+    }
+    let c = &cbuf;
     let (b, a) = (base, apex);
     // Four sloped sides, each connecting base edge i → apex edge i.
     for i in 0..4 {
@@ -199,8 +247,17 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     if n < 3 {
         return;
     }
+    // World-Z flip parity (JS flipZAxisCM): types 10-14 store ordinates as
+    // absolute world triples; JS negates every Z component (indices 2, 5, 8,
+    // ...). Absolute coords — no origin coupling here.
     let verts: Vec<[f32; 3]> = (0..n)
-        .map(|i| [ord(o, i * 3, scale), ord(o, i * 3 + 1, scale), ord(o, i * 3 + 2, scale)])
+        .map(|i| {
+            [
+                ord(o, i * 3, scale),
+                ord(o, i * 3 + 1, scale),
+                -ord(o, i * 3 + 2, scale),
+            ]
+        })
         .collect();
     let c0 = o.colors[0];
     let c1 = *o.colors.get(1).unwrap_or(&o.colors[0]);
