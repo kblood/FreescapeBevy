@@ -23,3 +23,9 @@ default = ["audio"]
 # it: --no-default-features builds silent (Sfx stays None, already the
 # headless path).
 audio = ["dep:rodio"]
+# Linux deploy passthrough: Bevy's default features carry winit's window
+# backends; a --no-default-features build must re-enable one explicitly or
+# winit fails with "The platform you're compiling for is not supported".
+# N09 (X11) deploys with: cargo build --release -p freescape-engine
+#   --no-default-features --features x11
+x11 = ["bevy/x11"]
