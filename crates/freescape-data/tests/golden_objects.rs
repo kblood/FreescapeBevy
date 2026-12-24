@@ -133,12 +133,67 @@ fn test_objects_golden() -> Result<()> {
         }
     }
 
+    // ── Reverse + count audit (the "rigtige antal elementer pr. rum" pin) ──
+    // The JS export keeps every drawable/interactive object; the raw parse
+    // additionally carries the type-0 entrance objects. Two hard invariants
+    // per area:
+    //   raw_count == golden_count + entrance_count
+    //   every non-type-0 raw object appears in the golden (by id)
+    // Plus the global totals, so a parser regression that drops or invents
+    // objects can never pass silently again.
+    let mut entrance_total = 0usize;
+    let mut raw_total = 0usize;
+    let mut count_mismatches = 0usize;
+    for (g_area, db_area) in golden.iter().zip(golden.iter().map(|g| {
+        db_by_id.get(&(g.area_id as u8)).copied().expect("area in db")
+    })) {
+        let objs = freescape_data::parse_area_objects(
+            &dec,
+            db_area.offset,
+            db_area.object_count,
+            db_area.scale,
+        )
+        .map_err(|e| anyhow::anyhow!("area {}: {}", db_area.area_id, e))?;
+        raw_total += objs.len();
+        let entrances = objs.iter().filter(|o| o.obj_type == 0).count();
+        entrance_total += entrances;
+        let non_entrants = objs.len() - entrances;
+        if non_entrants != g_area.objects.len() {
+            eprintln!(
+                "area {}: count mismatch — raw {} (entrances {}) vs golden {}",
+                db_area.area_id, objs.len(), entrances, g_area.objects.len()
+            );
+            count_mismatches += 1;
+        }
+        let golden_ids: std::collections::HashSet<u32> =
+            g_area.objects.iter().map(|g| g.id).collect();
+        for o in objs.iter().filter(|o| o.obj_type != 0) {
+            if !golden_ids.contains(&(o.id as u32)) {
+                eprintln!(
+                    "area {}: id={} type {} in raw parse but NOT in golden",
+                    db_area.area_id, o.id, o.obj_type
+                );
+                count_mismatches += 1;
+            }
+        }
+    }
+    // Global pins (JS reference, verified 2026-12-24): 104 areas, 2125
+    // golden objects, 408 type-0 entrances → 2533 raw.
+    assert_eq!(golden.len(), 104, "area count");
+    assert_eq!(raw_total, 2533, "raw object total");
+    assert_eq!(entrance_total, 408, "entrance total");
+    assert_eq!(raw_total - entrance_total, 2125, "golden object total");
+
     println!(
-        "✓ objects golden: {} objects checked across {} areas, {} mismatches",
+        "✓ objects golden: {} objects checked across {} areas, {} mismatches;          raw {} = golden 2125 + entrances {} (count audit {} mismatches)",
         total_checked,
         golden.len(),
-        area_mismatches
+        area_mismatches,
+        raw_total,
+        entrance_total,
+        count_mismatches
     );
     assert_eq!(area_mismatches, 0, "object golden mismatches (see stderr)");
+    assert_eq!(count_mismatches, 0, "count audit mismatches (see stderr)");
     Ok(())
 }

@@ -299,6 +299,12 @@ struct AreaData {
     shot_targets: Vec<(u8, [f32; 3], [f32; 3])>,
     floor_y: f32,
     sky: [f32; 3],
+    /// Header usualBg / underFireBg, mapped through the DB colour map.
+    /// Haunted areas keep sky+usual remapped to under-fire continuously
+    /// (vr-ghosts.js setUnderFireRemap; ScummVM _underFireFrames flicker
+    /// deliberately not emulated — VR comfort).
+    usual_bg: [f32; 3],
+    under_fire_bg: [f32; 3],
     /// Area-level condition blocks at offset + c_ptr.
     condition_blocks: Vec<Vec<u8>>,
     /// Object ids present in the area (for AreaView::object existence).
@@ -561,6 +567,8 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             shot_targets,
             floor_y,
             sky,
+            usual_bg: palette::bg_colour(&gd.db.color_map, area.usual_bg),
+            under_fire_bg: palette::bg_colour(&gd.db.color_map, area.under_fire_bg),
             condition_blocks,
             object_ids,
             default_states,
@@ -633,8 +641,10 @@ fn build_area_meshes(
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(StandardMaterial {
                 base_color: Color::srgb(r, g, b),
-                emissive: bevy::color::LinearRgba::rgb(r * 0.45, g * 0.45, b * 0.45),
-                perceptual_roughness: 1.0,
+                // Flat EGA look: unlit PBR shows base_color as-is. The old
+                // lit+emissive mix washed the palette out (first real
+                // session saw grey 116/170 where EGA says 83/83/83).
+                unlit: true,
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
@@ -753,6 +763,13 @@ fn setup(
         inside_ids: HashSet::new(),
     };
     area_data(&gd, &mut gs, want);
+    // Startup control hint (the original had no HUD; UX aid — the first
+    // session had no visible way to learn the controls).
+    set_hud(
+        &mut gs,
+        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · C: crawl · ESC: release · R: restart",
+        12.0,
+    );
     let ad = gs.areas.get(&want).expect("start area loaded").clone_area();
     println!("area {} ({}): {} objects, {} colliders, {} condition blocks",
         ad.area_id, ad.name, ad.objects.len(), ad.colliders.len(), ad.condition_blocks.len());
@@ -798,14 +815,6 @@ fn setup(
         Transform::from_translation(start),
     ));
 
-    commands.spawn((
-        DirectionalLight {
-            illuminance: 1800.0,
-            shadow_maps_enabled: false,
-            ..default()
-        },
-        Transform::from_rotation(Quat::from_xyzw(-0.5, 0.3, -0.4, 0.7).normalize()),
-    ));
 }
 
 impl AreaData {
@@ -820,6 +829,8 @@ impl AreaData {
             shot_targets: self.shot_targets.clone(),
             floor_y: self.floor_y,
             sky: self.sky,
+            usual_bg: self.usual_bg,
+            under_fire_bg: self.under_fire_bg,
             condition_blocks: self.condition_blocks.clone(),
             object_ids: self.object_ids.clone(),
             default_states: self.default_states.clone(),
@@ -964,8 +975,7 @@ fn spawn_tri_layer(
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::srgb(r, g, b),
-            emissive: bevy::color::LinearRgba::rgb(r * 0.45, g * 0.45, b * 0.45),
-            perceptual_roughness: 1.0,
+            unlit: true, // flat EGA, see build_area_meshes
             ..default()
         })),
         bevy::camera::visibility::RenderLayers::layer(layer),
@@ -1122,8 +1132,9 @@ fn portal_render(
             MeshMaterial3d(materials.add(StandardMaterial {
                 base_color: Color::srgb(1.0, 1.0, 1.0),
                 base_color_texture: Some(image.clone()),
-                emissive: bevy::color::LinearRgba::rgb(1.0, 1.0, 1.0),
-                perceptual_roughness: 1.0,
+                // Unlit: the destination image shows exactly as rendered
+                // into its target texture (emissive white blew it out).
+                unlit: true,
                 ..default()
             })),
             Transform {
@@ -1380,6 +1391,13 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     if let Some(ad) = gs.areas.get(&gd.db.start_area) {
         player.pos = area_start(ad, gd);
     }
+    // Startup control hint (the original had no HUD; UX aid — the first
+    // session had no visible way to learn the controls).
+    set_hud(
+        gs,
+        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · C: crawl · ESC: release · R: restart",
+        12.0,
+    );
     player.yaw = 0.0;
     player.pitch = 0.0;
     println!(
@@ -1960,11 +1978,10 @@ fn player_control(
     }
     if keys.just_pressed(KeyCode::Escape) && grabbed {
         cursor.grab_mode = CursorGrabMode::None;
-        return;
     }
-    if !grabbed {
-        return;
-    }
+    // NOTE: walking works WITHOUT the grab (the original is keyboard-only —
+    // the first N09 session proved a hard "click first" wall is invisible
+    // to players). Look + shoot stay grab-gated below.
 
 
     // Snapshot area data we need (avoids borrowing gs while mutating it).
@@ -2042,12 +2059,14 @@ fn player_control(
     }
     let stance_h = if gs.crawling { CRAWL_HEIGHT } else { 5.0 };
 
-    // ── Look ──────────────────────────────────────────────────────────
-    player.yaw -= motion.delta.x * SENS;
-    player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
+    // ── Look (needs the grab) ─────────────────────────────────────────
+    if grabbed {
+        player.yaw -= motion.delta.x * SENS;
+        player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);
+    }
 
     // ── Shoot (left click while grabbed) ──────────────────────────────
-    if mouse_btn.just_pressed(MouseButton::Left) {
+    if grabbed && mouse_btn.just_pressed(MouseButton::Left) {
         let forward = Vec3::new(
             -player.yaw.sin() * player.pitch.cos(),
             player.pitch.sin(),
@@ -2237,9 +2256,37 @@ fn player_control(
     }
 
     // ── Camera transform ──────────────────────────────────────────────
+    let mut cam_t: Option<Transform> = None;
     if let Ok((mut t, _)) = cam_q.single_mut() {
         t.translation = player.pos;
         t.rotation = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
+        cam_t = Some(*t);
+    }
+
+    // ── Under-fire FX (vr-ghosts.js) ──────────────────────────────────
+    // Haunted areas keep the under-fire background applied continuously
+    // (the original's 5-10 Hz flicker is deliberately not emulated) and
+    // shake the camera laterally ±0.4 units (JS applyShake intensity 0.4).
+    // translation is reset to player.pos every frame above, so the last
+    // frame's jitter is implicitly undone — same as the JS undo-then-add.
+    let fx_on = gs.under_fire && !gs.game_over && !gs.game_won;
+    if let Some(ad2) = gs.areas.get(&gs.current_area) {
+        let bg = if fx_on { ad2.under_fire_bg } else { ad2.sky };
+        for (_, mut cam) in cam_q.iter_mut() {
+            cam.clear_color =
+                ClearColorConfig::Custom(Color::srgb(bg[0], bg[1], bg[2]));
+        }
+        if fx_on {
+            let tsec = time.elapsed_secs();
+            let jitter = |k: f32| ((tsec * 61.0 + k).sin() * 43758.5453).fract() - 0.5;
+            if let Some(mut t) = cam_t {
+                t.translation.x += jitter(1.0) * 0.8;
+                t.translation.z += jitter(7.3) * 0.8;
+                if let Ok((mut tt, _)) = cam_q.single_mut() {
+                    *tt = t;
+                }
+            }
+        }
     }
 }
 
@@ -2248,6 +2295,60 @@ fn player_control(
 /// 0 = all areas parsed, meshed and VM-checked. No window, no GPU.
 ///
 /// NEVER run the plain binary from an agent shell — it opens a window.
+/// Per-room count audit (the "rigtige antal rum og elementer pr. rum" pin):
+/// prints one line per area and hard-fails on the global totals that the
+/// JS golden reference fixes (104 areas, 2533 raw objects = 2125 golden +
+/// 408 type-0 entrances). Same numbers the golden_objects test enforces —
+/// this mode makes them visible in one run.
+fn smoke_counts() -> i32 {
+    let gd = load_game_data();
+    let mut raw_total = 0usize;
+    let mut entrance_total = 0usize;
+    let mut golden_total = 0usize;
+    let mut bad = 0usize;
+    println!("id   name              raw  entr col  tris conn");
+    for area in &gd.db.areas {
+        let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
+            .unwrap_or_default();
+        let name = name.trim().to_string();
+        let objs = match parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale) {
+            Ok(o) => o,
+            Err(e) => {
+                println!("{:<4} {:<17} PARSE FAIL: {}", area.area_id, name, e);
+                bad += 1;
+                continue;
+            }
+        };
+        let entrances = objs.iter().filter(|o| o.obj_type == 0).count();
+        let cols = objs.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
+        let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+        for o in &objs {
+            geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3]);
+        }
+        let tris: usize = groups.iter().map(|g| g.len()).sum();
+        let conns = freescape_data::object_connections(&objs).len();
+        println!(
+            "{:<4} {:<17} {:>4} {:>4} {:>4} {:>5} {:>4}",
+            area.area_id, name, objs.len(), entrances, cols, tris, conns
+        );
+        raw_total += objs.len();
+        entrance_total += entrances;
+        golden_total += objs.len() - entrances;
+    }
+    println!(
+        "counts: {} areas, raw {} = golden {} + entrances {}{}",
+        gd.db.areas.len(), raw_total, golden_total, entrance_total,
+        if bad > 0 { format!(", {} parse failures", bad) } else { String::new() }
+    );
+    let ok = bad == 0
+        && gd.db.areas.len() == 104
+        && raw_total == 2533
+        && entrance_total == 408
+        && golden_total == 2125;
+    println!("counts audit: {}", if ok { "OK" } else { "FAILED" });
+    if ok { 0 } else { 1 }
+}
+
 fn smoke() -> i32 {
     let gd = load_game_data();
     let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
@@ -2402,6 +2503,8 @@ fn smoke() -> i32 {
                     shot_targets: Vec::new(),
                     floor_y: 0.0,
                     sky: [0.0; 3],
+                    usual_bg: [0.0; 3],
+                    under_fire_bg: [0.0; 3],
                     condition_blocks: Vec::new(),
                     object_ids,
                     default_states,
@@ -3857,6 +3960,9 @@ fn main() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
     // binary from an agent shell — it opens a window and blocks.
+    if std::env::args().any(|a| a == "--smoke-counts") {
+        std::process::exit(smoke_counts());
+    }
     if std::env::args().any(|a| a == "--smoke") {
         std::process::exit(smoke());
     }
@@ -3954,6 +4060,8 @@ mod tests {
             shot_targets: Vec::new(),
             floor_y: 0.0,
             sky: [0.0, 0.0, 0.0],
+            usual_bg: [0.0, 0.0, 0.0],
+            under_fire_bg: [0.0, 0.0, 0.0],
             condition_blocks: Vec::new(),
             default_states: HashMap::new(),
         }

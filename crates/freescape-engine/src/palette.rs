@@ -21,6 +21,13 @@ pub const EGA_PALETTE: [[f32; 3]; 16] = [
 ];
 
 /// Sky colour for an area's flags byte (low nibble).
+/// Map an arbitrary header colour index (usualBg / underFireBg) through the
+/// DB colour map into RGB — same path as sky_colour but from a raw index.
+pub fn bg_colour(db_color_map: &[[u8; 4]], idx: u8) -> [f32; 3] {
+    let mapped = freescape_data::map_ega_color(db_color_map, idx & 0x0F);
+    EGA_PALETTE[mapped as usize % 16]
+}
+
 pub fn sky_colour(db_color_map: &[[u8; 4]], flags: u8) -> [f32; 3] {
     let idx = freescape_data::map_ega_color(db_color_map, flags & 0x0F);
     EGA_PALETTE[idx as usize % 16]
