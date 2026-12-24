@@ -112,6 +112,25 @@ Launching".
 - `bevy_sprite::Anchor` is a normalized pivot offset, NOT a viewport anchor.
 - Hierarchy parent is `bevy::ecs::hierarchy::ChildOf` (not `bevy::hierarchy`).
 
+### Engine parity lessons
+
+- **Start placement = traverseEntrance semantics** — `entrance_spawn(start_area,
+  start_entrance)` plus an `inside_ids` arrival seed. NEVER the bounding-box
+  centre (`area_start`): area 1's centre sits on the water plate (obj 3), whose
+  Collided program drowns the player instantly (ADDVAR v29 −128 → GAME OVER
+  seconds after launch — the 2026-12-24 N09 bug). The arrival seed doubles as
+  bounce-through suppression for benign plates under a spawn/arrival point.
+  Gate: `--smoke-spawn-audit` (hard check on the first-session spawn;
+  informational scan of all 408 entrance placements + 104 centres against
+  lethal volumes — the only overlaps are area 1's water plate, incl. entrance
+  42, the drowning GOTO's own destination).
+- **Reference ports use stencil portals, not render targets** — the JS/Three.js
+  port (and ScummVM) render see-through views via stencil masks into the same
+  framebuffer, so their UV conventions do NOT transfer to our Bevy
+  `RenderTarget::Image`-on-a-quad approach. The portal quad's Y orientation is
+  a Bevy-implementation question only; settle it empirically at the first
+  playtest (one-line fix: `v → 1−v` in `quad_mesh()` if flipped).
+
 ## Milestones
 
 | # | Deliverable |
