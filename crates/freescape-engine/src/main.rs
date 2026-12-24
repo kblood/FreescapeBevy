@@ -521,25 +521,8 @@ fn build_area_meshes(
 ) {
     let Some(ad) = gs.areas.get(&gs.current_area) else { return };
     let scale = area_scale(gd, ad.area_id);
-    // Group animation deltas: child id → offset (resolved lists match init).
-    let mut delta_map: HashMap<u8, [f32; 3]> = HashMap::new();
-    for g in ad
-        .objects
-        .iter()
-        .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
-    {
-        let Some(sta) = gs.group_anims.get(&(ad.area_id, g.id)) else {
-            continue;
-        };
-        let kids = resolved_kids(&ad.render_objects, g);
-        for (i, &ki) in kids.iter().enumerate() {
-            if let Some(d) = sta.deltas.get(i) {
-                if *d != [0.0; 3] {
-                    delta_map.insert(ad.render_objects[ki].id, *d);
-                }
-            }
-        }
-    }
+    // Group animation deltas: child id → offset (shared with collision).
+    let delta_map = group_delta_map(gs, ad);
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
     for o in &ad.render_objects {
         let st = gs.obj_states.get(&(ad.area_id, o.id))
@@ -1554,6 +1537,48 @@ fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
     changed
 }
 
+/// Per-child position deltas of the current area's animated groups:
+/// child id → delta (metres). Shared by the mesh build and the collision
+/// geometry shift so both agree on the resolved child lists.
+fn group_delta_map(gs: &GameState, ad: &AreaData) -> HashMap<u8, [f32; 3]> {
+    let mut map = HashMap::new();
+    for g in ad
+        .objects
+        .iter()
+        .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
+    {
+        let Some(st) = gs.group_anims.get(&(ad.area_id, g.id)) else {
+            continue;
+        };
+        let kids = resolved_kids(&ad.render_objects, g);
+        for (i, &ki) in kids.iter().enumerate() {
+            if let Some(d) = st.deltas.get(i) {
+                if *d != [0.0; 3] {
+                    map.insert(ad.render_objects[ki].id, *d);
+                }
+            }
+        }
+    }
+    map
+}
+
+/// Copy `list` with every entry whose id has a delta shifted by it.
+fn shift_aabbs(
+    list: &[(u8, [f32; 3], [f32; 3])],
+    deltas: &HashMap<u8, [f32; 3]>,
+) -> Vec<(u8, [f32; 3], [f32; 3])> {
+    list.iter()
+        .map(|(id, mn, mx)| match deltas.get(id) {
+            Some(d) => (
+                *id,
+                [mn[0] + d[0], mn[1] + d[1], mn[2] + d[2]],
+                [mx[0] + d[0], mx[1] + d[1], mx[2] + d[2]],
+            ),
+            None => (*id, *mn, *mx),
+        })
+        .collect()
+}
+
 /// 5 Hz wall-clock group animation tick (JS tickGroupAnimations cadence).
 fn tick_group_anims(
     mut gs: ResMut<GameState>,
@@ -1778,7 +1803,7 @@ fn player_control(
     // Snapshot area data we need (avoids borrowing gs while mutating it).
     // states_snapshot merges default file-flag states with runtime overrides
     // so the shot raycast can pass through invisible/destroyed objects.
-    let (colliders, shot_targets, floor_y, objects_snapshot, states_snapshot) = {
+    let (mut colliders, mut shot_targets, floor_y, objects_snapshot, states_snapshot) = {
         let ad = match gs.areas.get(&gs.current_area) {
             Some(ad) => ad,
             None => return,
@@ -1797,6 +1822,17 @@ fn player_control(
             states,
         )
     };
+    // Animation-aware collision/shot geometry: shift the boxes of animated
+    // group children by their current delta (ScummVM collision reads the
+    // CURRENT origin — Group::assemble moves it; JS objAABB adds the
+    // group-animation delta, vr-physics.js:111).
+    if let Some(ad) = gs.areas.get(&gs.current_area) {
+        let dm = group_delta_map(&gs, ad);
+        if !dm.is_empty() {
+            colliders = shift_aabbs(&colliders, &dm);
+            shot_targets = shift_aabbs(&shot_targets, &dm);
+        }
+    }
 
     // ── Look ──────────────────────────────────────────────────────────
     player.yaw -= motion.delta.x * SENS;
@@ -3727,6 +3763,20 @@ mod tests {
         // = [0,32,0] - [32,0,0] = [-32, 32, 0].
         assert_eq!(st.deltas[0], st.deltas[1]);
         assert_eq!(st.deltas[0], [-32.0, 32.0, 0.0]);
+    }
+
+    #[test]
+    fn shift_aabbs_moves_animated_children() {
+        let list = vec![
+            (1u8, [0.0, 0.0, 0.0], [2.0, 2.0, 2.0]),
+            (2, [5.0, 0.0, 0.0], [7.0, 2.0, 2.0]),
+        ];
+        let mut dm = HashMap::new();
+        dm.insert(2u8, [10.0, -4.0, 0.0]);
+        let out = shift_aabbs(&list, &dm);
+        // Unanimated entry untouched; animated entry shifted by the delta.
+        assert_eq!(out[0], (1, [0.0, 0.0, 0.0], [2.0, 2.0, 2.0]));
+        assert_eq!(out[1], (2, [15.0, -4.0, 0.0], [17.0, -2.0, 2.0]));
     }
 
     #[test]
