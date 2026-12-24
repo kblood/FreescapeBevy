@@ -169,6 +169,11 @@ struct AreaData {
     area_id: u8,
     name: String,
     objects: Vec<freescape_data::FObject>,
+    /// Merged local + referenced global-room (area 255) objects, used for
+    /// GEOMETRY only. `objects` stays local so camera bounds (area_start),
+    /// colliders and the SHOT set are not dominated by huge shared backdrop
+    /// cubes (e.g. global floor gid 129, ~4000 units across).
+    render_objects: Vec<freescape_data::FObject>,
     /// (object id, min, max) — ids let COLLIDED/SHOT target the object.
     colliders: Vec<(u8, [f32; 3], [f32; 3])>,
     /// Render AABBs of types 1–14 for the SHOT raycast. Wider than
@@ -334,10 +339,24 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
                 })
             })
             .collect();
+        // Merge global-room geometry for rendering. `objects` (local) stays
+        // the source for colliders, shot_targets, floor_y and states above;
+        // only geometry sees the merged set.
+        let render_objects = {
+            let sids = freescape_data::global_structure_ids(&objects);
+            match gd.db.areas.iter().find(|a| a.area_id == 255) {
+                Some(g) => match parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale) {
+                    Ok(pool) => freescape_data::merge_global_objects(&objects, &pool, &sids),
+                    Err(_) => objects.clone(),
+                },
+                None => objects.clone(),
+            }
+        };
         gs.areas.insert(area_id, AreaData {
             area_id,
             name,
             objects,
+            render_objects,
             colliders,
             shot_targets,
             floor_y,
@@ -367,7 +386,7 @@ fn build_area_meshes(
     let Some(ad) = gs.areas.get(&gs.current_area) else { return };
     let scale = area_scale(gd, ad.area_id);
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    for o in &ad.objects {
+    for o in &ad.render_objects {
         let st = gs.obj_states.get(&(ad.area_id, o.id))
             .copied()
             .unwrap_or_else(|| ad.default_states.get(&o.id).copied().unwrap_or_default());
@@ -555,6 +574,7 @@ impl AreaData {
             area_id: self.area_id,
             name: self.name.clone(),
             objects: self.objects.clone(),
+            render_objects: self.render_objects.clone(),
             colliders: self.colliders.clone(),
             shot_targets: self.shot_targets.clone(),
             floor_y: self.floor_y,
@@ -1026,6 +1046,7 @@ fn smoke() -> i32 {
                     area_id: area.area_id,
                     name: name.clone(),
                     objects: objects.clone(),
+                    render_objects: objects.clone(),
                     colliders: Vec::new(),
                     shot_targets: Vec::new(),
                     floor_y: 0.0,
