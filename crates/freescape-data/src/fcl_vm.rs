@@ -1,0 +1,590 @@
+//! FCL virtual machine — executes parsed FCL instructions against game state.
+//!
+//! Mirrors the JS reference (`vr-fcl.js` executeFCL/executeFCLStream) and
+//! ScummVM instruction.cpp semantics:
+//!
+//! - Triggers: each instruction runs only when its condition matches the
+//!   dispatch (COLLIDED on movement, SHOT on firing, TIMEOUT every ~10 s).
+//!   ACTIVATED blocks are never dispatched by the engine-wide passes.
+//! - Conditional control flow: VARNOTEQ(11)/BITNOTEQ(14)/INVISQ(30)/VISQ(31)/
+//!   RINVIS(32)/RVIS(33)/IFGTEQ(46)/IFLTEQ(47) open skip regions; ELSE(44)/
+//!   ENDIF(45) resolve them. Signed int8 comparison for 46/47.
+//! - Effects: VIS/INVIS/TOGVIS/DESTROY flip object flags (local or remote
+//!   area), GOTO switches the current area, SETBIT/CLEARBIT/TOGGLEBIT write
+//!   bits 1..=32, ADDVAR/SUBVAR write vars (score v61, energy v62, shield
+//!   v29 in Castle Master — clamped for energy/shield, not for score).
+//! - No early-out after GOTO: the stream tail runs against the NEW area.
+
+use crate::fcl::{Condition, FclInstruction};
+
+/// Castle Master variable slots (state.js CASTLE_VAR_*).
+pub const VAR_SCORE: usize = 61;
+pub const VAR_ENERGY: usize = 62;
+pub const VAR_SHIELD: usize = 29;
+
+/// Max bits (ScummVM: bits 1..=32; index 0 unused).
+pub const MAX_BITS: usize = 33;
+/// Max variables.
+pub const MAX_VARS: usize = 64;
+
+/// Which object an instruction targets: local area or a remote area id.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    Local,
+    Remote(u8),
+}
+
+/// One object's runtime state (mirrors JS obj.invisible / obj.destroyed).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ObjState {
+    pub invisible: bool,
+    pub destroyed: bool,
+}
+
+/// The area view the VM reads/writes through. The engine implements this
+/// over its parsed areas; tests use a simple map.
+pub trait AreaView {
+    /// Current area id.
+    fn current_area(&self) -> u8;
+    /// Object state in an area (None = object not present).
+    fn object(&self, area: u8, id: u8) -> Option<ObjState>;
+    /// Set object state in an area.
+    fn set_object(&mut self, area: u8, id: u8, state: ObjState);
+    /// Is the object list of `area` known (for RINVIS/RVIS "missing = false")?
+    fn has_area(&self, area: u8) -> bool;
+}
+
+/// Engine-wide game state the VM mutates.
+#[derive(Debug, Clone)]
+pub struct FclState {
+    pub bits: [u8; MAX_BITS],
+    pub vars: [i32; MAX_VARS],
+    pub score: i32,
+    pub energy: i32,
+    pub shield: i32,
+    pub max_energy: i32,
+    pub max_shield: i32,
+    /// Messages printed by PRINT (message id → text resolved by the engine).
+    pub printed: Vec<u8>,
+    /// Area transitions requested by GOTO (area, entrance), in order.
+    pub gotos: Vec<(u8, u8)>,
+}
+
+impl Default for FclState {
+    fn default() -> Self {
+        Self {
+            bits: [0; MAX_BITS],
+            vars: [0; MAX_VARS],
+            score: 0,
+            energy: 100,
+            shield: 0,
+            max_energy: 100,
+            max_shield: 100,
+            printed: Vec::new(),
+            gotos: Vec::new(),
+        }
+    }
+}
+
+/// What happened during one stream execution (for the engine + tests).
+#[derive(Debug, Default)]
+pub struct FclEffects {
+    /// True if at least one instruction executed (ScummVM's return value).
+    pub executed: bool,
+    /// Objects whose visibility/destroyed state changed: (area, id).
+    pub mutated: Vec<(u8, u8)>,
+}
+
+/// Signed int8 comparison helper (ScummVM casts both sides to int8).
+fn s8(v: i32) -> i8 {
+    (v & 0xFF) as i8
+}
+
+/// Execute one instruction stream against `view` + `state`.
+///
+/// `trigger` selects which condition-tagged instructions run: an instruction
+/// runs only when `instr.condition` matches the trigger's condition set.
+/// Castle Master dispatches COLLIDED (movement), SHOT (firing) and TIMEOUT
+/// (~10 s) — ACTIVATED is never dispatched engine-wide.
+pub fn execute_stream(
+    instructions: &[FclInstruction],
+    trigger: Condition,
+    view: &mut dyn AreaView,
+    state: &mut FclState,
+) -> FclEffects {
+    let mut fx = FclEffects::default();
+    if instructions.is_empty() {
+        return fx; // instruction.cpp:157-161 — empty stream executes nothing
+    }
+
+    // Skip-region stack: (depth at which the region opened, skip flag).
+    let mut depth: usize = 0;
+    let mut skip = false;
+    let mut skip_depth: usize = 0;
+
+    for instr in instructions {
+        // Trigger filter: only instructions tagged with the dispatched
+        // condition run. (ScummVM checkConditional.)
+        if instr.condition != trigger {
+            continue;
+        }
+
+        match instr.opcode {
+            // ── Conditional control flow ──────────────────────────────
+            11 => {
+                // VARNOTEQ: skip region if var != value
+                depth += 1;
+                if !skip {
+                    let v = state.vars[instr.source as usize % MAX_VARS];
+                    if v != instr.destination as i32 {
+                        skip = true;
+                        skip_depth = depth - 1;
+                    }
+                }
+            }
+            14 => {
+                // BITNOTEQ: skip region if bit != value
+                depth += 1;
+                if !skip {
+                    let bit = bit_index(instr.source);
+                    let b = state.bits.get(bit).copied().unwrap_or(0);
+                    if b as i32 != instr.destination as i32 {
+                        skip = true;
+                        skip_depth = depth - 1;
+                    }
+                }
+            }
+            30 => {
+                // INVISQ: skip if object invisible
+                depth += 1;
+                if !skip {
+                    if let Some(o) = view.object(view.current_area(), instr.source as u8) {
+                        if o.invisible {
+                            skip = true;
+                            skip_depth = depth - 1;
+                        }
+                    }
+                    // missing object: no skip (instruction.cpp:456-459)
+                }
+            }
+            31 => {
+                // VISQ: skip if object visible
+                depth += 1;
+                if !skip {
+                    if let Some(o) = view.object(view.current_area(), instr.source as u8) {
+                        if !o.invisible {
+                            skip = true;
+                            skip_depth = depth - 1;
+                        }
+                    }
+                }
+            }
+            32 => {
+                // RINVIS: remote area — skip if object invisible there
+                depth += 1;
+                if !skip {
+                    let area = instr.source as u8;
+                    let id = instr.destination as u8;
+                    if view.has_area(area) {
+                        if let Some(o) = view.object(area, id) {
+                            if o.invisible {
+                                skip = true;
+                                skip_depth = depth - 1;
+                            }
+                        }
+                    }
+                }
+            }
+            33 => {
+                // RVIS: remote area — skip if object visible there
+                depth += 1;
+                if !skip {
+                    let area = instr.source as u8;
+                    let id = instr.destination as u8;
+                    if view.has_area(area) {
+                        match view.object(area, id) {
+                            Some(o) => {
+                                if !o.invisible {
+                                    skip = true;
+                                    skip_depth = depth - 1;
+                                }
+                            }
+                            // missing remote object → visible → skip
+                            None => {
+                                skip = true;
+                                skip_depth = depth - 1;
+                            }
+                        }
+                    }
+                }
+            }
+            46 | 47 => {
+                // IFGTEQ / IFLTEQ — signed int8 comparison
+                depth += 1;
+                if !skip {
+                    let v = s8(state.vars[instr.source as usize % MAX_VARS]);
+                    let cmp = instr.destination as i8;
+                    let ok = if instr.opcode == 46 { v >= cmp } else { v <= cmp };
+                    if !ok {
+                        skip = true;
+                        skip_depth = depth - 1;
+                    }
+                }
+            }
+            44 => {
+                // ELSE: flip skip at the current region depth
+                if !skip {
+                    fx.executed = true;
+                }
+                if depth == skip_depth + 1 {
+                    skip = !skip;
+                } else if !skip {
+                    skip = true;
+                    skip_depth = depth.saturating_sub(1);
+                }
+            }
+            45 => {
+                // ENDIF: close region
+                if !skip {
+                    fx.executed = true;
+                }
+                if skip && depth == skip_depth + 1 {
+                    skip = false;
+                }
+                depth = depth.saturating_sub(1);
+            }
+            _ => {
+                if skip {
+                    continue;
+                }
+                fx.executed = true;
+                execute_effect(instr, view, state, &mut fx);
+            }
+        }
+    }
+
+    fx
+}
+
+/// Bit index from a 1-based bit number (ScummVM bits 1..=32).
+fn bit_index(n: u16) -> usize {
+    (n as usize).min(MAX_BITS - 1)
+}
+
+/// Execute one non-control-flow instruction's effect.
+fn execute_effect(
+    instr: &FclInstruction,
+    view: &mut dyn AreaView,
+    state: &mut FclState,
+    fx: &mut FclEffects,
+) {
+    match instr.opcode {
+        // ── Object visibility ─────────────────────────────────────────
+        4 | 7 => set_vis(instr, view, fx, false), // VIS
+        5 | 8 => set_vis(instr, view, fx, true),  // INVIS
+        3 | 6 => toggle_vis(instr, view, fx),     // TOGVIS
+        16 | 17 => {
+            // DESTROY: destroyed + invisible are independent bits, but the
+            // JS port's render/collision predicates test both, so set both
+            // (destroyed implies not drawn; invisible keeps queries simple).
+            let area = target_area(instr, view);
+            let id = target_id(instr);
+            if let Some(mut o) = view.object(area, id) {
+                o.destroyed = true;
+                o.invisible = true;
+                view.set_object(area, id, o);
+                fx.mutated.push((area, id));
+            }
+        }
+        // ── Area transition ───────────────────────────────────────────
+        18 => {
+            // GOTO: record the transition. The engine switches the current
+            // area; the stream tail keeps executing (no early-out).
+            state.gotos.push((instr.source as u8, instr.destination as u8));
+        }
+        // ── Bits ──────────────────────────────────────────────────────
+        12 => {
+            // SETBIT
+            let b = bit_index(instr.source);
+            if (1..=32).contains(&instr.source) {
+                state.bits[b] = 1;
+            }
+        }
+        13 => {
+            // CLEARBIT
+            let b = bit_index(instr.source);
+            if (1..=32).contains(&instr.source) {
+                state.bits[b] = 0;
+            }
+        }
+        29 => {
+            // TOGGLEBIT
+            let b = bit_index(instr.source);
+            if (1..=32).contains(&instr.source) {
+                state.bits[b] ^= 1;
+        }
+        }
+        // ── Variables ─────────────────────────────────────────────────
+        1 => {
+            // ADDVAR score (3-byte value); ScummVM does NOT clamp score
+            state.score += instr.destination as i32;
+            state.vars[VAR_SCORE] = state.score;
+        }
+        2 => {
+            // ADDVAR energy; clamped [0, max]
+            state.energy = (state.energy + instr.destination as i32).clamp(0, state.max_energy);
+            state.vars[VAR_ENERGY] = state.energy;
+        }
+        19 => {
+            // ADDVAR shield; clamped [0, max]
+            state.shield = (state.shield + instr.destination as i32).clamp(0, state.max_shield);
+            state.vars[VAR_SHIELD] = state.shield;
+        }
+        9 => {
+            // ADDVAR by index (clamped for energy/shield slots)
+            let idx = instr.source as usize % MAX_VARS;
+            state.vars[idx] += 1;
+            if idx == VAR_ENERGY {
+                state.vars[idx] = state.vars[idx].clamp(0, state.max_energy);
+            } else if idx == VAR_SHIELD {
+                state.vars[idx] = state.vars[idx].clamp(0, state.max_shield);
+            }
+            sync_mirrors(state);
+        }
+        10 => {
+            // SUBVAR by index (never clamped — instruction.cpp:546-554)
+            let idx = instr.source as usize % MAX_VARS;
+            state.vars[idx] -= 1;
+            sync_mirrors(state);
+        }
+        // ── Messages / sound / misc (engine-side effects) ────────────
+        34 => {
+            // PRINT: message id (source). Riddle ids >= 129 are handled by
+            // the engine (msgIdx - 129).
+            state.printed.push(instr.source as u8);
+        }
+        // 15/28 SOUND/SYNCSND, 25 SPFX, 26 REDRAW, 27 DELAY, 35 SCREEN,
+        // 36 SETFLAGS, 37 STARTANIM, 41 LOOP, 42 AGAIN, 48 EXECUTE:
+        // engine-side or animation-system concerns; recorded as executed
+        // but no state mutation here (milestone 2b scope: state + GOTO).
+        _ => {}
+    }
+}
+
+fn sync_mirrors(state: &mut FclState) {
+    state.score = state.vars[VAR_SCORE];
+    state.energy = state.vars[VAR_ENERGY].clamp(0, state.max_energy);
+    state.shield = state.vars[VAR_SHIELD].clamp(0, state.max_shield);
+}
+
+/// Target area for an instruction: remote (args[0]) or current.
+fn target_area(instr: &FclInstruction, view: &dyn AreaView) -> u8 {
+    match instr_additional_area(instr) {
+        Some(a) if view.has_area(a) => a,
+        _ => view.current_area(),
+    }
+}
+
+/// Target object id: for 2-arg forms args[1], else args[0].
+fn target_id(instr: &FclInstruction) -> u8 {
+    if instr_additional_area(instr).is_some() {
+        instr.destination as u8
+    } else {
+        instr.source as u8
+    }
+}
+
+/// Remote-area form: opcodes 6/7/8 (2-arg TOGVIS/VIS/INVIS) carry the area
+/// in source; 1-arg forms (3/4/5) are local.
+fn instr_additional_area(instr: &FclInstruction) -> Option<u8> {
+    match instr.opcode {
+        6 | 7 | 8 => Some(instr.source as u8),
+        _ => None,
+    }
+}
+
+fn set_vis(instr: &FclInstruction, view: &mut dyn AreaView, fx: &mut FclEffects, invisible: bool) {
+    let area = target_area(instr, view);
+    let id = target_id(instr);
+    if let Some(mut o) = view.object(area, id) {
+        o.invisible = invisible;
+        view.set_object(area, id, o);
+        fx.mutated.push((area, id));
+    }
+}
+
+fn toggle_vis(instr: &FclInstruction, view: &mut dyn AreaView, fx: &mut FclEffects) {
+    let area = target_area(instr, view);
+    let id = target_id(instr);
+    if let Some(mut o) = view.object(area, id) {
+        o.invisible = !o.invisible;
+        view.set_object(area, id, o);
+        fx.mutated.push((area, id));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fcl::parse_fcl;
+
+    /// Simple test area view.
+    struct TestView {
+        current: u8,
+        objects: std::collections::HashMap<(u8, u8), ObjState>,
+        areas: Vec<u8>,
+    }
+
+    impl TestView {
+        fn new() -> Self {
+            Self {
+                current: 1,
+                objects: std::collections::HashMap::new(),
+                areas: vec![1, 2, 255],
+            }
+        }
+        fn add(&mut self, area: u8, id: u8, invisible: bool) {
+            self.objects.insert((area, id), ObjState { invisible, destroyed: false });
+        }
+    }
+
+    impl AreaView for TestView {
+        fn current_area(&self) -> u8 { self.current }
+        fn object(&self, area: u8, id: u8) -> Option<ObjState> {
+            self.objects.get(&(area, id)).copied()
+        }
+        fn set_object(&mut self, area: u8, id: u8, state: ObjState) {
+            self.objects.insert((area, id), state);
+        }
+        fn has_area(&self, area: u8) -> bool { self.areas.contains(&area) }
+    }
+
+    #[test]
+    fn test_trigger_filter() {
+        // SHOT-tagged SETBIT: flag = 0x80 | 12 = 0x8C
+        let ins = parse_fcl(&[0x8C, 5]); // shot | SETBIT 5
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        let fx = execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert!(!fx.executed);
+        assert_eq!(st.bits[5], 0);
+
+        let fx = execute_stream(&ins, Condition::Shot, &mut view, &mut st);
+        assert!(fx.executed);
+        assert_eq!(st.bits[5], 1);
+    }
+
+    #[test]
+    fn test_setbit_clearbit_togglebit() {
+        let ins = parse_fcl(&[0x00, 12, 5, 0x00, 13, 5, 0x00, 29, 5]);
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        // set → 1, clear → 0, toggle → 1
+        assert_eq!(st.bits[5], 1);
+    }
+
+    #[test]
+    fn test_varnoteq_skip() {
+        // BITNOTEQ(3, 1) SETBIT(7) ENDIF — "skip if bit3 != 1".
+        // Flag bytes COMBINE condition (top 2 bits) + opcode (low 6): 
+        // 0x00|14 = 14 (BITNOTEQ), 0x00|12 = 12 (SETBIT), 0x00|45 = 45 (ENDIF).
+        // bit3=0 → 0 != 1 → skip → no set.
+        let bytes = vec![14, 3, 1, 12, 7, 45];
+        let ins = parse_fcl(&bytes);
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.bits[7], 0, "region should have been skipped");
+
+        // bit3=1 → condition false → region runs
+        let mut st2 = FclState::default();
+        st2.bits[3] = 1;
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st2);
+        assert_eq!(st2.bits[7], 1, "region should have run");
+    }
+
+    #[test]
+    fn test_goto_records_transition() {
+        // shot | GOTO(26, 3)
+        let ins = parse_fcl(&[0x92, 26, 3]);
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        let fx = execute_stream(&ins, Condition::Shot, &mut view, &mut st);
+        assert!(fx.executed);
+        assert_eq!(st.gotos, vec![(26, 3)]);
+    }
+
+    #[test]
+    fn test_invisq_guard() {
+        // object 9 invisible → INVISQ(9) skips the SETBIT that follows
+        let mut view = TestView::new();
+        view.add(1, 9, true); // invisible
+        let bytes = vec![30, 9, 12, 11, 45]; // INVISQ 9, SETBIT 11, ENDIF
+        let ins = parse_fcl(&bytes);
+        let mut st = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.bits[11], 0, "invisible object → region skipped");
+
+        // object visible → INVISQ condition false → runs
+        view.add(1, 9, false);
+        let mut st2 = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st2);
+        assert_eq!(st2.bits[11], 1, "visible object → region runs");
+    }
+
+    #[test]
+    fn test_destroy_sets_flags() {
+        // collided | DESTROY(16) obj 4
+        let ins = parse_fcl(&[0x10, 4]);
+        let mut view = TestView::new();
+        view.add(1, 4, false);
+        let mut st = FclState::default();
+        let fx = execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert!(fx.executed);
+        let o = view.object(1, 4).unwrap();
+        assert!(o.destroyed && o.invisible);
+        assert!(fx.mutated.contains(&(1, 4)));
+    }
+
+    #[test]
+    fn test_addvar_score_no_clamp() {
+        // opcode 1: add 3-byte value to score. ScummVM/JS build the value as
+        // b0 | b1<<8 | b2<<16 — 0xFFFFFF is POSITIVE 16777215 (no sign
+        // extension); "no clamping" means the sum is kept as-is.
+        let ins = parse_fcl(&[0x01, 0xFF, 0xFF, 0xFF]);
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        st.score = 5;
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.score, 5 + 16777215);
+        assert_eq!(st.vars[VAR_SCORE], st.score);
+    }
+
+    #[test]
+    fn test_addvar_energy_clamped() {
+        // opcode 2: energy clamped to [0, max]. Values are int8: 100 stays
+        // +100, 250 is -6.
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        st.energy = 5;
+        let ins = parse_fcl(&[0x02, 100]); // +100 → 105 → clamp to max (100)
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.energy, 100);
+
+        st.energy = 5;
+        let ins2 = parse_fcl(&[0x02, 250]); // -6 → clamp to 0
+        execute_stream(&ins2, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.energy, 0);
+    }
+
+    #[test]
+    fn test_print_records_message() {
+        // opcode 34: PRINT message 8
+        let ins = parse_fcl(&[0x00, 34, 8]);
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(st.printed, vec![8]);
+    }
+}

@@ -1,0 +1,11 @@
+{
+  "status": "in_progress",
+  "goal": "Milepæl 2b + 3: FCL VM (globale conditions, GOTO, VIS/INVIS, bits/variabler) + navigationsgraf fra id-254 blobs + kobling af VM til skydning af døre i freescape-engine",
+  "steps": [
+    "2b.1 FCL VM: game state + execution (triggers, GOTO, VIS/INVIS/DESTROY, bits, variables)",
+    "2b.2 VM tests grønne",
+    "3.1 Navigationsgraf fra id-254 connection blobs",
+    "3.2 Kobling: skydning af døre kører FCL i freescape-engine",
+    "3.3 --smoke verificerer uden GUI"
+  ]
+}

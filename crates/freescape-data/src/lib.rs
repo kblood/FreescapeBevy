@@ -8,6 +8,7 @@
 
 pub mod dos_db;
 pub mod fcl;
+pub mod fcl_vm;
 pub mod global_fcl;
 pub mod lang;
 pub mod objects;
@@ -17,3 +18,5 @@ pub use lang::{read_lang_strings, resolve_area_name};
 pub use objects::{FObject, TYPE_NAMES, world_coord, parse_area_objects};
 pub use fcl::{parse_fcl, parse_fcl_raw, FclInstruction, Condition, OPCODE_NAMES};
 pub use global_fcl::parse_global_conditions;
+pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState,
+    VAR_SCORE, VAR_ENERGY, VAR_SHIELD};

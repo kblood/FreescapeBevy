@@ -114,10 +114,11 @@ pub struct FclInstruction {
     pub token: &'static str,
     /// Raw opcode byte.
     pub opcode: u8,
-    /// Source argument (0 if none).
+    /// Source argument (0 if none). For ADDVAR-by-index: the variable slot.
     pub source: u16,
-    /// Destination argument (0 if none).
-    pub destination: u16,
+    /// Destination argument. Signed: ADDVAR values are int8/int32 per
+    /// ScummVM ((int8) casts on opcodes 2/19, int32 on opcode 1).
+    pub destination: i32,
     /// Additional argument (remote-area id for opcodes 32/33, sync flag for 28).
     pub additional: u16,
 }
@@ -163,21 +164,23 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
         // Per-opcode special handling (ScummVM switch).
         match opcode {
             1 => {
-                // add 3-byte value to score (v61); ScummVM: source=61
+                // add 3-byte value to score (v61); ScummVM: source=61, int32
                 instr.source = 61;
-                instr.destination = ((bytes[bp] as u32) | ((bytes[bp + 1] as u32) << 8) | ((bytes[bp + 2] as u32) << 16)) as u16;
+                instr.destination = ((bytes[bp] as i32)
+                    | ((bytes[bp + 1] as i32) << 8)
+                    | ((bytes[bp + 2] as i32) << 16));
                 bp += 3;
             }
             2 => {
-                // energy v62; ScummVM: source=62
+                // energy v62; ScummVM: source=62, (int8) cast
                 instr.source = 62;
-                instr.destination = bytes[bp] as u16;
+                instr.destination = bytes[bp] as i8 as i32;
                 bp += 1;
             }
             19 => {
-                // shield v63; ScummVM: source=63
+                // shield v63; ScummVM: source=63, (int8) cast
                 instr.source = 63;
-                instr.destination = bytes[bp] as u16;
+                instr.destination = bytes[bp] as i8 as i32;
                 bp += 1;
             }
             9 => {
@@ -194,12 +197,12 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
             }
             11 => {
                 instr.source = bytes[bp] as u16;
-                instr.destination = bytes[bp + 1] as u16;
+                instr.destination = bytes[bp + 1] as i8 as i32;
                 bp += 2;
             }
             14 => {
                 instr.source = bytes[bp] as u16;
-                instr.destination = bytes[bp + 1] as u16;
+                instr.destination = bytes[bp + 1] as i8 as i32;
                 bp += 2;
             }
             30 => {
@@ -214,13 +217,13 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
             }
             32 => {
                 instr.source = bytes[bp] as u16;
-                instr.destination = bytes[bp + 1] as u16; // remote area
+                instr.destination = bytes[bp + 1] as i32; // remote area
                 instr.additional = 1;
                 bp += 2;
             }
             33 => {
                 instr.source = bytes[bp] as u16;
-                instr.destination = bytes[bp + 1] as u16;
+                instr.destination = bytes[bp + 1] as i32;
                 instr.additional = 0;
                 bp += 2;
             }
@@ -230,7 +233,7 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
             25 => {
                 // SPFX: 8-bit splits nibbles (DOS variant)
                 instr.source = ((bytes[bp] >> 4) & 0x0F) as u16;
-                instr.destination = (bytes[bp] & 0x0F) as u16;
+                instr.destination = (bytes[bp] & 0x0F) as i32;
                 bp += 1;
             }
             28 => {
@@ -242,7 +245,7 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
                     instr.source = bytes[bp] as u16;
                 }
                 if n_args >= 2 {
-                    instr.destination = bytes[bp + 1] as u16;
+                    instr.destination = bytes[bp + 1] as i32;
                 }
                 bp += n_args;
             }
