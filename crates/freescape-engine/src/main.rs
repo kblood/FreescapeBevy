@@ -554,6 +554,8 @@ fn setup(
             clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
             ..default()
         },
+        // Flat-shaded EGA palette must reach the screen untonemapped.
+        bevy::core_pipeline::tonemapping::Tonemapping::None,
         MainCam,
         Transform::from_translation(start),
     ));
@@ -640,6 +642,255 @@ fn portal_activation(
         println!("portals-bevy: {} active: {:?}", list.len(), list);
     }
     actives.list = list;
+}
+
+/// Max simultaneous portal slots (destination scene renders per frame). The
+/// headless pipeline allows MAX_SIBLINGS=10 nested; the Bevy path starts
+/// tighter — Quest-class draw-call budgets are the eventual constraint.
+const PORTAL_SLOTS_MAX: usize = 4;
+
+/// Marks every entity belonging to a portal slot (root, destination
+/// camera, area meshes, aperture quad) so a slot rebuild despawns them.
+#[derive(Component)]
+struct PortalSlotPart;
+
+/// Unit quad on XY facing +Z with UVs (Plane3d equivalent — the
+/// `math::primitives` module is not exposed in this Bevy setup).
+fn quad_mesh() -> Mesh {
+    Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_POSITION,
+        vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.5, 0.5, 0.0], [-0.5, 0.5, 0.0]],
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_NORMAL,
+        vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+    )
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_UV_0,
+        vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
+    )
+}
+
+#[derive(Component)]
+struct PortalSlot {
+    obj_id: u8,
+    dest_area: u8,
+    image: Handle<Image>,
+}
+
+/// Spawn one colour-grouped mesh entity from triangles on `layer`.
+fn spawn_tri_layer(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    tris: &[&geom::Tri],
+    layer: usize,
+) {
+    if tris.is_empty() {
+        return;
+    }
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
+    for t in tris.iter() {
+        let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
+        let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
+        let n = [
+            e1[1] * e2[2] - e1[2] * e2[1],
+            e1[2] * e2[0] - e1[0] * e2[2],
+            e1[0] * e2[1] - e1[1] * e2[0],
+        ];
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+        let n = [n[0] / len, n[1] / len, n[2] / len];
+        for v in &t.v {
+            positions.push(*v);
+            normals.push(n);
+        }
+    }
+    let mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    let ci = tris[0].colour as usize % 16;
+    let [r, g, b] = palette::EGA_PALETTE[ci];
+    commands.spawn((
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::srgb(r, g, b),
+            emissive: bevy::color::LinearRgba::rgb(r * 0.45, g * 0.45, b * 0.45),
+            perceptual_roughness: 1.0,
+            ..default()
+        })),
+        bevy::camera::visibility::RenderLayers::layer(layer),
+        PortalSlotPart,
+        Transform::default(),
+    ));
+}
+
+/// Texture-based portal rendering (the Bevy mirror of render_scene):
+/// each active aperture gets an offscreen destination camera rendering
+/// into its own image (RenderLayers-isolated), plus an emissive quad at
+/// the aperture showing that image. Slots rebuild only when the active
+/// list changes.
+fn portal_render(
+    mut commands: Commands,
+    mut images: ResMut<Assets<Image>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    gd: Res<GameData>,
+    gs: Res<GameState>,
+    player: Res<Player>,
+    actives: Res<ActivePortals>,
+    windows: Single<&Window, With<PrimaryWindow>>,
+    slot_q: Query<(Entity, &PortalSlot)>,
+    part_q: Query<Entity, With<PortalSlotPart>>,
+) {
+    let keys: Vec<(u8, u8)> = actives.list.iter().map(|(_, o, d)| (*o, *d)).collect();
+    let current: Vec<(u8, u8)> = slot_q.iter().map(|(_, s)| (s.obj_id, s.dest_area)).collect();
+    if keys == current {
+        return;
+    }
+    for e in part_q.iter() {
+        commands.entity(e).despawn();
+    }
+    let res = windows.into_inner().physical_size();
+    let w = (res.x as usize).max(64);
+    let h = (res.y as usize).max(64);
+    let Ok(sgeo) = area_geo(&gd, gs.current_area) else {
+        return;
+    };
+    let conns = freescape_data::object_connections(&sgeo.objects);
+    let cam_pos = [player.pos.x, player.pos.y, player.pos.z];
+    let yaw_cam = player.yaw.to_degrees();
+    for (i, (_, obj_id, dest_area)) in actives.list.iter().enumerate().take(PORTAL_SLOTS_MAX) {
+        let Some(conn) = conns.iter().find(|c| c.object_id == *obj_id) else {
+            continue;
+        };
+        let Ok(dgeo) = area_geo(&gd, *dest_area) else {
+            continue;
+        };
+        let image = images.add(Image::new_target_texture(
+            w as u32,
+            h as u32,
+            bevy::render::render_resource::TextureFormat::Rgba8Unorm,
+            Some(bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb),
+        ));
+        // P2 pose: the destination camera sits where the source camera
+        // maps into dest-local coordinates (portalDestTransform emulated).
+        let (dpos, dyaw) = match portal_pose(&sgeo, &dgeo, conn, cam_pos, yaw_cam) {
+            Some(p) => (p.cam, p.yaw),
+            None => ([dgeo.centre[0], dgeo.floor_y + EYE_HEIGHT, dgeo.centre[1]], 0.0),
+        };
+        let layer = i + 1;
+        commands.spawn((
+            PortalSlot {
+                obj_id: *obj_id,
+                dest_area: *dest_area,
+                image: image.clone(),
+            },
+            PortalSlotPart,
+            Transform::default(),
+        ));
+        commands.spawn((
+            PortalSlotPart,
+            Camera3d::default(),
+            Camera {
+                clear_color: ClearColorConfig::Custom(Color::srgb(
+                    dgeo.sky[0] as f32 / 255.0,
+                    dgeo.sky[1] as f32 / 255.0,
+                    dgeo.sky[2] as f32 / 255.0,
+                )),
+                ..default()
+            },
+            bevy::camera::RenderTarget::Image(image.clone().into()),
+            bevy::camera::visibility::RenderLayers::layer(layer),
+            bevy::core_pipeline::tonemapping::Tonemapping::None,
+            Transform::from_translation(Vec3::new(dpos[0], dpos[1], dpos[2]))
+                .with_rotation(Quat::from_euler(EulerRot::YXZ, dyaw.to_radians(), 0.0, 0.0)),
+        ));
+        // Destination geometry on the portal's layer.
+        let mut groups: Vec<Vec<&geom::Tri>> = vec![Vec::new(); 16];
+        for t in &dgeo.tris {
+            groups[(t.colour as usize) % 16].push(t);
+        }
+        for g in groups {
+            spawn_tri_layer(&mut commands, &mut meshes, &mut materials, &g, layer);
+        }
+        // Aperture quad showing the destination image, facing the player.
+        let Some(apo) = sgeo.objects.iter().find(|o| o.id == *obj_id) else {
+            continue;
+        };
+        let wcs = |r: u8| freescape_data::world_coord(r, sgeo.scale) as f32 / 32.0;
+        let amin = [
+            wcs(apo.pos_units[0]),
+            wcs(apo.pos_units[1]),
+            wcs(apo.pos_units[2]),
+        ];
+        let size = [
+            wcs(apo.size_units[0]),
+            wcs(apo.size_units[1]),
+            wcs(apo.size_units[2]),
+        ];
+        let amax = [amin[0] + size[0], amin[1] + size[1], amin[2] + size[2]];
+        let centre = [
+            (amin[0] + amax[0]) * 0.5,
+            (amin[1] + amax[1]) * 0.5,
+            (amin[2] + amax[2]) * 0.5,
+        ];
+        let thin = if size[0] <= size[1] && size[0] <= size[2] {
+            0
+        } else if size[1] <= size[2] {
+            1
+        } else {
+            2
+        };
+        let side = if cam_pos[thin] > centre[thin] { 1.0 } else { -1.0 };
+        let qpos = [
+            centre[0] + if thin == 0 { 0.06 * side } else { 0.0 },
+            centre[1] + if thin == 1 { 0.06 * side } else { 0.0 },
+            centre[2] + if thin == 2 { 0.06 * side } else { 0.0 },
+        ];
+        // Plane3d is XY-facing +Z; rotate the normal onto the thin axis,
+        // signed toward the camera, and scale local XY onto the other axes.
+        let half_pi = std::f32::consts::FRAC_PI_2;
+        let rot = match thin {
+            0 => Quat::from_rotation_y(half_pi * side),
+            1 => Quat::from_rotation_x(-half_pi * side),
+            _ => {
+                if side > 0.0 {
+                    Quat::IDENTITY
+                } else {
+                    Quat::from_rotation_y(std::f32::consts::PI)
+                }
+            }
+        };
+        let scale = match thin {
+            0 => Vec3::new(size[2], size[1], 1.0),
+            1 => Vec3::new(size[0], size[2], 1.0),
+            _ => Vec3::new(size[0], size[1], 1.0),
+        };
+        commands.spawn((
+            PortalSlotPart,
+            Mesh3d(meshes.add(quad_mesh())),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                base_color: Color::srgb(1.0, 1.0, 1.0),
+                base_color_texture: Some(image.clone()),
+                emissive: bevy::color::LinearRgba::rgb(1.0, 1.0, 1.0),
+                perceptual_roughness: 1.0,
+                ..default()
+            })),
+            Transform {
+                translation: Vec3::new(qpos[0], qpos[1], qpos[2]),
+                rotation: rot,
+                scale,
+            },
+        ));
+    }
 }
 
 /// Resolve an FCL PRINT message id to display text.
@@ -2489,7 +2740,7 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (player_control, portal_activation))
+        .add_systems(Update, (player_control, portal_activation, portal_render))
         .run();
 }
 #[cfg(test)]
