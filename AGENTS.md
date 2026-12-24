@@ -70,6 +70,18 @@ cargo build --release -p freescape-engine --no-default-features --features x11
 # wgpu Vulkan backend when running XR (WGPU_BACKEND=vulkan).
 cargo build -p freescape-engine --features xr
 
+# XR test setups (researched 2026-12-24, ranked):
+# 1. Meta XR Simulator (no headset needed): free ~100 MB OpenXR runtime from
+#    the Horizon developer site; simulates Quest + controllers + stereo in a
+#    desktop window. Set as active runtime, then WGPU_BACKEND=vulkan run.
+# 2. SteamVR "no headset" mode (void world) as OpenXR runtime — backup.
+# 3. oxr-dev/tests/mock_runtime (in the bevy_oxr repo): 21 tests, zero install,
+#    session-flow only (no stereo feel).
+# Browser WebXR is DEAD for now: bevy_webxr on the bevy_0.20 branch is
+# "not yet in a working state" — the JS port (castlemaster-vr) remains the
+# browser reference. With a headset later: Quest via SteamVR/Meta Link;
+# bevy-xr/NOTES.md §6 has the A/B test plan.
+
 # Headless smoke modes (NEVER launch the windowed binary from an agent shell):
 ./target/debug/freescape-engine --smoke               # full parse + 0 failures
 ./target/debug/freescape-engine --smoke-counts        # area/object count audit
