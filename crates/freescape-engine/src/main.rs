@@ -808,6 +808,7 @@ fn setup(
     // the water plate (obj 3, Collided ADDVAR v29 -128 = instant drowning
     // death), while entrance 26 lands on a benign activatable plate (obj 59).
     let start = entrance_spawn(&ad, &gd, gd.db.start_entrance, (0.0, 0.0));
+    let start_yaw = entrance_yaw(&ad, gd.db.start_entrance, 0.0).to_radians();
     // Arrival seed: volumes under the spawn must not fire on the first frame
     // (same rationale as the GOTO handler — the JS port suppresses the
     // arrival frame; bounce-through bug).
@@ -824,7 +825,7 @@ fn setup(
 
     commands.insert_resource(gd);
     commands.insert_resource(gs);
-    commands.insert_resource(Player { pos: start, yaw: 0.0, pitch: 0.0 });
+    commands.insert_resource(Player { pos: start, yaw: start_yaw, pitch: 0.0 });
     commands.insert_resource(ActivePortals::default());
     // Audio device probe: None (silent) when no device — headless-safe.
     commands.insert_resource(Sfx(sfx::SoundBank::new()));
@@ -903,24 +904,24 @@ fn setup(
     // Flat EGA-ish colours; the prompt blinks via intro_update. XR note:
     // the JS plate is a head-locked 3D quad — under OpenXR this overlay
     // must become world/eye-locked (milestone-4 work).
-    commands.spawn((
-        Node {
-            width: bevy::ui::Val::Percent(100.0),
-            height: bevy::ui::Val::Percent(100.0),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.05, 0.03, 0.01, 0.9)),
-        IntroBackdrop,
-    ));
+    //
+    // The backdrop IS the centring column's node: sibling order put the
+    // 90%-alpha plate OVER the opaque text lines (selftest-intro.png: title
+    // rendered at ~10% brightness), and ZIndex(-1) on a root node hard-
+    // crashes the ui pass — parenting is the supported draw-order fix.
     commands
-        .spawn(Node {
-            width: bevy::ui::Val::Percent(100.0),
-            height: bevy::ui::Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        })
+        .spawn((
+            Node {
+                width: bevy::ui::Val::Percent(100.0),
+                height: bevy::ui::Val::Percent(100.0),
+                flex_direction: FlexDirection::Column,
+                justify_content: JustifyContent::Center,
+                align_items: AlignItems::Center,
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.05, 0.03, 0.01, 0.9)),
+            IntroBackdrop,
+        ))
         .with_children(|p| {
             p.spawn((
                 Text::new("CASTLE  MASTER"),
@@ -1558,7 +1559,12 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
         12.0,
     );
-    player.yaw = 0.0;
+    player.yaw = entrance_yaw(
+        gs.areas.get(&gd.db.start_area).expect("start area in cache"),
+        gd.db.start_entrance,
+        0.0,
+    )
+    .to_radians();
     player.pitch = 0.0;
     println!(
         "  RESTART: area {} entrance {}",
@@ -2655,6 +2661,8 @@ fn player_control(
         if let Some(ad2) = gs.areas.get(&target) {
             let ad2c = ad2.clone_area();
             player.pos = entrance_spawn(&ad2c, &gd, entrance, (player.pos.x, player.pos.z));
+            // Arrive facing the entrance direction (JS positionRigForArrival).
+            player.yaw = entrance_yaw(&ad2c, entrance, player.yaw.to_degrees()).to_radians();
             gs.was_blocked = false;
             // Seed the inside-set at the arrival point: a plate under the
             // spawn must not fire on the next frame (the JS port suppresses
@@ -4240,6 +4248,52 @@ fn map_castle_yaw(y: f32) -> f32 {
     }
 }
 
+/// ScummVM heading (degrees) for an entrance rot byte value: the
+/// piecewise part of vr-render.js mapCastleYaw (port of ScummVM
+/// movement.cpp traverseEntrance), WITHOUT the three.js-only -90°
+/// Z-flip offset — this engine's world is the unflipped CM world
+/// (+X east, +Z north), like ScummVM.
+fn castle_heading(y: f32) -> f32 {
+    let sv = if y >= 0.0 && y < 90.0 {
+        90.0 - y
+    } else if y >= 90.0 && y <= 180.0 {
+        450.0 - y
+    } else if y > 180.0 && y <= 225.0 {
+        y
+    } else if y > 225.0 && y < 270.0 {
+        y - 90.0
+    } else {
+        450.0 - y
+    };
+    sv.rem_euclid(360.0)
+}
+
+/// Standing yaw (degrees) on arrival from an entrance: JS
+/// positionRigForArrival semantics. The entrance rot encodes as
+/// 5*size bytes; all-255 is the "keep current facing" sentinel (ScummVM
+/// traverseEntrance's -8096 handling). Geometry beats the entrance yaw only
+/// for portal destination cameras (B148 dest_travel_yaw) — for the PLAYER's
+/// arrival the entrance yaw is authoritative. Without this the spawn kept
+/// the identity yaw (facing -Z), so several areas arrived staring into an
+/// open void ("black screen" reports from areas 16/25/30/36 debug spawns).
+///
+/// Heading→yaw: engine forward = (-sin θ, 0, -cos θ) must match the ScummVM
+/// heading vector (cos h, 0, sin h) ⇒ θ = -(h + 90) (mod 360). Empirical
+/// check: area-1 ent 26 (rotY 140 → h 310 → θ 320) — the rasteriser sweep
+/// at the spawn sees ~20% geometry there vs 0% at the old identity yaw.
+fn entrance_yaw(ad: &AreaData, entrance: u8, cur_yaw_deg: f32) -> f32 {
+    let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) else {
+        return cur_yaw_deg;
+    };
+    let all255 =
+        o.size_units[0] == 255 && o.size_units[1] == 255 && o.size_units[2] == 255;
+    if all255 {
+        return cur_yaw_deg;
+    }
+    let h = castle_heading(5.0 * o.size_units[1] as f32);
+    ((-h - 90.0).rem_euclid(360.0) + 360.0).rem_euclid(360.0)
+}
+
 /// Doorways whose tie-break the JS PoC confirmed wrong by direct evidence
 /// (vr-portals.js TIE_BREAK_FLIPS: a68/o5 and a3/o2).
 const TIE_BREAK_FLIPS: [(u8, u8); 2] = [(68, 5), (3, 2)];
@@ -5699,7 +5753,12 @@ mod tests {
         assert_eq!(gs.countdown, CASTLE_COUNTDOWN_INIT);
         assert!(gs.keys_collected.is_empty());
         assert!(gs.needs_rebuild);
-        assert_eq!(player.yaw, 0.0);
+        // Facing comes from the start entrance's rot (JS positionRigForArrival).
+        let ad1 = gs.areas.get(&gd.db.start_area).unwrap();
+        assert_eq!(
+            player.yaw.to_degrees(),
+            entrance_yaw(ad1, gd.db.start_entrance, 0.0)
+        );
         assert_ne!(player.pos, Vec3::ZERO); // placed at the start area
     }
 
