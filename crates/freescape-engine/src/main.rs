@@ -719,6 +719,9 @@ fn smoke() -> i32 {
     let mut vm_executed = 0usize;
     let mut vm_mutations = 0usize;
     let mut vm_gotos = 0usize;
+    let mut obj_fcl_runs = 0usize;
+    let mut obj_fcl_executed = 0usize;
+    let mut obj_fcl_gotos = 0usize;
     let mut conn_edges = 0usize;
     let mut bad_conns = 0usize;
 
@@ -811,6 +814,34 @@ fn smoke() -> i32 {
                     }
                 }
 
+                // ── Object-level FCL (door scripts): the exact paths the
+                // engine's shot/collision wiring uses. Types 1–14 only
+                // (groups carry animation opcodes; entrances have none).
+                for o in &objects {
+                    if o.obj_type == 0 || o.obj_type == 15 || o.fcl_bytes.is_empty() {
+                        continue;
+                    }
+                    let instrs = parse_fcl(&o.fcl_bytes);
+                    for trigger in [Condition::Collided, Condition::Shot] {
+                        obj_fcl_runs += 1;
+                        let GameState { fcl, obj_states, current_area, areas, area_ids, needs_rebuild, .. } = &mut gs;
+                        let mut view = EngineView {
+                            current_area: *current_area,
+                            areas,
+                            obj_states,
+                            area_ids,
+                            needs_rebuild,
+                        };
+                        let fx = freescape_data::execute_stream(&instrs, trigger, &mut view, fcl);
+                        if fx.executed {
+                            obj_fcl_executed += 1;
+                        }
+                        obj_fcl_gotos += fcl.gotos.len();
+                        fcl.gotos.clear();
+                        fcl.printed.clear();
+                    }
+                }
+
                 println!("area {:3} {:20} objs {:3} tris {:6} colliders {:3} conns {:2}",
                     area.area_id, name, objects.len(), tris, cols, conns.len());
             }
@@ -825,6 +856,8 @@ fn smoke() -> i32 {
         gd.db.areas.len(), total_objs, total_tris, total_colliders, failed);
     println!("smoke-vm: {} block runs, {} executed, {} mutations, {} gotos",
         vm_runs, vm_executed, vm_mutations, vm_gotos);
+    println!("smoke-objfcl: {} runs, {} executed, {} gotos",
+        obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
     println!("smoke-nav: {} connection edges, {} bad targets", conn_edges, bad_conns);
     if failed > 0 || bad_conns > 0 {
         1

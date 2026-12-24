@@ -74,6 +74,9 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Smoke udvidet: objekt-niveau FCL (dørskripterne, typ 1–14)
+  køres under COLLIDED+SHOT: 1766 runs, 420 executed, 318 gotos — verifierer
+  3.2-koblingens eksakte stier uden GUI.
 - **2026-12-24** — Milestone 2b + 3 COMPLETE. FCL VM (fcl_vm.rs, 9 tests),
   navigation graph (connections.rs + golden_nav: 275 conns / 31 blocks /
   205 instrs / 0 mismatches), engine wiring (SHOT/COLLIDED/TIMEOUT + GOTO
