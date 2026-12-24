@@ -1366,6 +1366,11 @@ fn merge_globals(gd: &GameData, objects: &[freescape_data::FObject]) -> Vec<free
 
 /// Merged area geometry + sky + local bounds, shared by render/portal code.
 struct AreaGeo {
+    area_id: u8,
+    scale: u8,
+    /// MERGED objects (local + referenced global-room), like the JS runtime's
+    /// loaded area — connections and entrances may live on global objects.
+    objects: Vec<freescape_data::FObject>,
     tris: Vec<geom::Tri>,
     sky: [u8; 3],
     floor_y: f32,
@@ -1414,10 +1419,244 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         geom::build_area(&mut groups, o, scale, &gd.db.color_map);
     }
     Ok(AreaGeo {
+        area_id,
+        scale,
+        objects: merged,
         tris: groups.into_iter().flatten().collect(),
         sky,
         floor_y: min_p[1],
         centre: [(min_p[0] + max_ps[0]) * 0.5, (min_p[2] + max_ps[2]) * 0.5],
+    })
+}
+
+/// Normalise degrees to (-180, 180].
+fn norm180(d: f32) -> f32 {
+    let mut d = d % 360.0;
+    if d > 180.0 {
+        d -= 360.0;
+    }
+    if d <= -180.0 {
+        d += 360.0;
+    }
+    d
+}
+
+/// ScummVM traverseEntrance heading → engine yaw (port of vr-render.js
+/// `mapCastleYaw`), degrees.
+fn map_castle_yaw(y: f32) -> f32 {
+    let sv = if y >= 0.0 && y < 90.0 {
+        90.0 - y
+    } else if y >= 90.0 && y <= 180.0 {
+        450.0 - y
+    } else if y > 180.0 && y <= 225.0 {
+        y
+    } else if y > 225.0 && y < 270.0 {
+        y - 90.0
+    } else {
+        450.0 - y
+    };
+    let m = (sv - 90.0) % 360.0;
+    if m < 0.0 {
+        m + 360.0
+    } else {
+        m
+    }
+}
+
+/// Doorways whose tie-break the JS PoC confirmed wrong by direct evidence
+/// (vr-portals.js TIE_BREAK_FLIPS: a68/o5 and a3/o2).
+const TIE_BREAK_FLIPS: [(u8, u8); 2] = [(68, 5), (3, 2)];
+
+/// Reciprocal-aperture travel yaw — port of vr-portals.js `destTravelYawDeg`.
+/// "From the destination room's OWN aperture toward the arrival point": find
+/// the dest area's aperture pointing back at `src_area_id`, nearest the
+/// arrival point (raw-255/-8096 axes carry no position), gated to 128 world
+/// units (the measured pairing gap: 114 → 178), then report the side yaw.
+/// Convention: 0=-Z, 90=-X, 180=+Z, 270=+X.
+fn dest_travel_yaw(dest: &AreaGeo, src_area_id: u8, obj_id: u8, ent: &freescape_data::FObject) -> Option<f32> {
+    let wcd = |r: u8| freescape_data::world_coord(r, dest.scale) as f32 / 32.0;
+    let conns = freescape_data::object_connections(&dest.objects);
+    let mut ent_m = [0.0f32; 3];
+    let mut has = [false; 3];
+    for k in 0..3 {
+        has[k] = ent.pos_units[k] != 255;
+        ent_m[k] = wcd(ent.pos_units[k]);
+    }
+    let mut best: Option<([f32; 3], f32, bool)> = None;
+    for d in &dest.objects {
+        if !conns.iter().any(|c| c.object_id == d.id && c.target_area == src_area_id) {
+            continue;
+        }
+        if (d.flags & 0x20) != 0 {
+            continue; // destroyed
+        }
+        if d.size_units[1] == 0 {
+            continue; // floor plates aren't doorways
+        }
+        let dmin = [
+            wcd(d.pos_units[0]),
+            wcd(d.pos_units[1]),
+            wcd(d.pos_units[2]),
+        ];
+        let dmax = [
+            dmin[0] + wcd(d.size_units[0]),
+            dmin[1] + wcd(d.size_units[1]),
+            dmin[2] + wcd(d.size_units[2]),
+        ];
+        let dc = [
+            (dmin[0] + dmax[0]) * 0.5,
+            (dmin[1] + dmax[1]) * 0.5,
+            (dmin[2] + dmax[2]) * 0.5,
+        ];
+        let mut d2 = 0.0f32;
+        for k in 0..3 {
+            if has[k] {
+                d2 += (dc[k] - ent_m[k]) * (dc[k] - ent_m[k]);
+            }
+        }
+        let thin_x = (dmax[0] - dmin[0]) <= (dmax[2] - dmin[2]);
+        if best.map_or(true, |b| d2 < b.1) {
+            best = Some((dc, d2, thin_x));
+        }
+    }
+    // Plausibility gate: 128 JS world units = 4 m (units/32 = metres).
+    let (dc, d2, thin_x) = best?;
+    if d2 > 4.0 * 4.0 {
+        return None;
+    }
+    let flip = TIE_BREAK_FLIPS.contains(&(src_area_id, obj_id));
+    if thin_x {
+        if !has[0] {
+            return None;
+        }
+        let mut side = ent_m[0] > dc[0];
+        if (ent_m[0] - dc[0]).abs() < 1e-3 && flip {
+            side = !side;
+        }
+        Some(if side { 270.0 } else { 90.0 })
+    } else {
+        if !has[2] {
+            return None;
+        }
+        let mut side = ent_m[2] > dc[2];
+        if (ent_m[2] - dc[2]).abs() < 1e-3 && flip {
+            side = !side;
+        }
+        Some(if side { 180.0 } else { 0.0 })
+    }
+}
+
+/// The destination camera pose for one doorway, in dest-LOCAL coordinates.
+/// Emulates vr-portals.js `portalDestTransform` (rotate+translate the dest
+/// scene) on the CAMERA instead: p_local = rot_y(-R)(p_world - doorCentre)
+/// + entranceOrigin, yaw_local = yaw_world - R. Rotation sign matches: the
+/// raster rot_y matrix is identical to THREE's Object3D rotation about Y.
+struct PortalPose {
+    through_yaw: f32,
+    ref_yaw: f32,
+    /// R = norm180(through_yaw - ref_yaw), degrees — the travel rotation.
+    rotation: f32,
+    /// "geometry" = destTravelYaw resolved; "entrance-yaw" = fallback.
+    note: &'static str,
+    cam: [f32; 3],
+    yaw: f32,
+}
+
+fn portal_pose(
+    src: &AreaGeo,
+    dest: &AreaGeo,
+    conn: &freescape_data::ObjectConnection,
+    cam: [f32; 3],
+    yaw_cam: f32,
+) -> Option<PortalPose> {
+    let apo = src.objects.iter().find(|o| o.id == conn.object_id)?;
+    let ent = dest
+        .objects
+        .iter()
+        .find(|o| o.obj_type == 0 && o.id == conn.target_entrance)?;
+    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+    let wcd = |r: u8| freescape_data::world_coord(r, dest.scale) as f32 / 32.0;
+    let dmin = [
+        wcs(apo.pos_units[0]),
+        wcs(apo.pos_units[1]),
+        wcs(apo.pos_units[2]),
+    ];
+    let dmax = [
+        dmin[0] + wcs(apo.size_units[0]),
+        dmin[1] + wcs(apo.size_units[1]),
+        dmin[2] + wcs(apo.size_units[2]),
+    ];
+    let dc = [
+        (dmin[0] + dmax[0]) * 0.5,
+        (dmin[1] + dmax[1]) * 0.5,
+        (dmin[2] + dmax[2]) * 0.5,
+    ];
+    // Through yaw: thinnest world axis of the door, oriented away from the
+    // camera (vr-portals.js findActivePortalsIn; literal port, no Z flip).
+    let through_yaw = if (dmax[0] - dmin[0]) <= (dmax[2] - dmin[2]) {
+        if cam[0] < dc[0] {
+            270.0
+        } else {
+            90.0
+        }
+    } else {
+        if cam[2] < dc[2] {
+            180.0
+        } else {
+            0.0
+        }
+    };
+    // refYaw: geometry beats the entrance's standing yaw (B148).
+    let travel = dest_travel_yaw(dest, src.area_id, conn.object_id, ent);
+    let (ref_yaw, note) = match travel {
+        Some(y) => (y, "geometry"),
+        None => {
+            // Entrance fallback: rot encodes as 5*size bytes; all-255 means
+            // "keep current" → assume already aligned (through yaw).
+            let all255 = ent.size_units[0] == 255
+                && ent.size_units[1] == 255
+                && ent.size_units[2] == 255;
+            let ey = if all255 {
+                through_yaw
+            } else {
+                map_castle_yaw(5.0 * ent.size_units[1] as f32)
+            };
+            (ey, "entrance-yaw")
+        }
+    };
+    let rotation = norm180(through_yaw - ref_yaw);
+    // Dest-local camera. -8096 (raw 255) X/Z axes take the door's own
+    // coordinate (portalDestTransform); Y sentinel aligns dest floor to the
+    // source floor plane the camera stands on.
+    let r = rotation.to_radians();
+    let (sr, cr) = r.sin_cos();
+    let mut ent_xz = [0.0f32; 3];
+    for k in [0usize, 2] {
+        ent_xz[k] = if ent.pos_units[k] == 255 {
+            dc[k]
+        } else {
+            wcd(ent.pos_units[k])
+        };
+    }
+    let dest_feet = if ent.pos_units[1] == 255 {
+        dest.floor_y
+    } else {
+        wcd(ent.pos_units[1])
+    };
+    let dx = cam[0] - dc[0];
+    let dz = cam[2] - dc[2];
+    let cam_local = [
+        cr * dx - sr * dz + ent_xz[0],
+        cam[1] - src.floor_y + dest_feet,
+        sr * dx + cr * dz + ent_xz[2],
+    ];
+    Some(PortalPose {
+        through_yaw,
+        ref_yaw,
+        rotation,
+        note,
+        cam: cam_local,
+        yaw: yaw_cam - rotation,
     })
 }
 
@@ -1480,6 +1719,8 @@ struct PortalOutcome {
     /// Distinct destination colours seen through the window.
     dest_colours: usize,
     dest_yaw: f32,
+    /// P2 pose info (see PortalPose).
+    pose: PortalPose,
 }
 
 /// The P1 pipeline: stand in `src_area_id` facing a doorway, render the
@@ -1492,26 +1733,22 @@ fn portal_pipeline(
     w: usize,
     h: usize,
 ) -> Result<(PortalOutcome, raster::Raster), String> {
-    let area = gd
-        .db
-        .areas
-        .iter()
-        .find(|a| a.area_id == src_area_id)
-        .ok_or(format!("area {} not found", src_area_id))?;
-    let scale = area.scale;
-    let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, scale)?;
-    let conns = freescape_data::object_connections(&objects);
+    let src = area_geo(gd, src_area_id)?;
+    let scale = src.scale;
+    // Connections over the MERGED object set (local + referenced globals),
+    // matching the JS runtime's area.objectConnections — a doorway may be a
+    // global object.
+    let conns = freescape_data::object_connections(&src.objects);
     let conn = conns
         .iter()
         .filter(|c| c.target_area != src_area_id)
         .find(|c| want_dest.map_or(true, |d| c.target_area == d))
         .ok_or(format!("area {}: no usable connection", src_area_id))?;
-    let apo = objects
+    let apo = src
+        .objects
         .iter()
         .find(|o| o.id == conn.object_id)
         .ok_or("connection object missing from area".to_string())?;
-
-    let src = area_geo(gd, src_area_id)?;
     // Stand between the area centre and the aperture, looking at it.
     let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
     let amin = [
@@ -1560,19 +1797,34 @@ fn portal_pipeline(
 
     let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
 
-    // Destination camera: bbox centre, best of 8 yaws (P2 refines pose).
+    // Destination camera. P2 pose: inverse-transform the source camera into
+    // dest-local coordinates (portalDestTransform emulated on the camera).
+    // Falls back to the P1 bbox-centre sweep on dead entrance refs.
     let dest = area_geo(gd, conn.target_area)?;
-    let dpos = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
-    let mut best = (0usize, 0usize, 0.0f32);
-    for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
-        let dmv = raster::camera_mvp(dpos, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-        let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
-        let (dcol, dgeo) = score_raster(&dr, dest.sky);
-        if (dcol, dgeo) > (best.0, best.1) {
-            best = (dcol, dgeo, dy);
+    let (dpos, dyaw, pose) = match portal_pose(&src, &dest, conn, cam, yaw) {
+        Some(p) => (p.cam, p.yaw, p),
+        None => {
+            let dpos = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
+            let mut best = (0usize, 0usize, 0.0f32);
+            for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+                let dmv = raster::camera_mvp(dpos, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+                let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
+                let (dcol, dgeo) = score_raster(&dr, dest.sky);
+                if (dcol, dgeo) > (best.0, best.1) {
+                    best = (dcol, dgeo, dy);
+                }
+            }
+            (dpos, best.2, PortalPose {
+                through_yaw: 0.0,
+                ref_yaw: 0.0,
+                rotation: 0.0,
+                note: "no-entrance",
+                cam: [0.0; 3],
+                yaw: 0.0,
+            })
         }
-    }
-    let dmv = raster::camera_mvp(dpos, best.2, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    };
+    let dmv = raster::camera_mvp(dpos, dyaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
     let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
 
     // Composite: blit destination pixels inside the silhouette.
@@ -1612,7 +1864,8 @@ fn portal_pipeline(
             dest_geom_px,
             changed_px,
             dest_colours: colours.len(),
-            dest_yaw: best.2,
+            dest_yaw: dyaw,
+            pose,
         },
         base,
     ))
@@ -1663,8 +1916,13 @@ fn render_portal() -> i32 {
                 return 1;
             }
             println!(
-                "render-portal: area {} -> area {} via obj {} (window {} px, dest-geometry {} px, changed {} px, {} dest colours, dest yaw {})",
-                o.src_area, o.dest_area, o.obj_id, o.window_px, o.dest_geom_px, o.changed_px, o.dest_colours, o.dest_yaw
+                "render-portal: area {} -> area {} via obj {} (window {} px, dest-geometry {} px, changed {} px, {} dest colours)",
+                o.src_area, o.dest_area, o.obj_id, o.window_px, o.dest_geom_px, o.changed_px, o.dest_colours
+            );
+            println!(
+                "render-portal-pose: {} through={} ref={} R={} dest_cam=[{:.1},{:.1},{:.1}] dest_yaw={:.1}",
+                o.pose.note, o.pose.through_yaw, o.pose.ref_yaw, o.pose.rotation,
+                o.pose.cam[0], o.pose.cam[1], o.pose.cam[2], o.dest_yaw
             );
             if o.dest_geom_px > 0 {
                 0
@@ -1680,6 +1938,117 @@ fn render_portal() -> i32 {
     }
 }
 
+/// `--portal-stats`: travel-rotation histogram R over every connection, the
+/// oracle for the P2 pose port. Field-note B148 measured the JS reference at
+/// -90:79, 0:59, 90:59, 180:60 (257 reciprocal doorways of 262 portals).
+fn portal_stats() -> i32 {
+    let gd = load_game_data();
+    let mut hist = [0i32; 4]; // -90, 0, 90, 180
+    let mut off_grid = 0usize;
+    let mut same_area = 0usize;
+    let mut dead = 0usize;
+    let mut no_apo = 0usize;
+    let mut geo = 0usize;
+    let mut ent_fb = 0usize;
+    for a in gd.db.areas.iter() {
+        if a.area_id == 255 {
+            continue;
+        }
+        let src = match area_geo(&gd, a.area_id) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        for c in freescape_data::object_connections(&src.objects) {
+            if c.target_area == a.area_id {
+                same_area += 1;
+                continue;
+            }
+            let dest = match area_geo(&gd, c.target_area) {
+                Ok(d) => d,
+                Err(_) => {
+                    dead += 1;
+                    continue;
+                }
+            };
+            let apo = match src.objects.iter().find(|o| o.id == c.object_id) {
+                Some(o) => o,
+                None => {
+                    no_apo += 1;
+                    continue;
+                }
+            };
+            // Camera placement mirrors portal_pipeline: stand between the
+            // area centre and the aperture, looking at it.
+            let wcc = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+            let amin = [
+                wcc(apo.pos_units[0]),
+                wcc(apo.pos_units[1]),
+                wcc(apo.pos_units[2]),
+            ];
+            let amax = [
+                amin[0] + wcc(apo.size_units[0]),
+                amin[1] + wcc(apo.size_units[1]),
+                amin[2] + wcc(apo.size_units[2]),
+            ];
+            let ctr = [
+                (amin[0] + amax[0]) * 0.5,
+                (amin[1] + amax[1]) * 0.5,
+                (amin[2] + amax[2]) * 0.5,
+            ];
+            let dx = ctr[0] - src.centre[0];
+            let dz = ctr[2] - src.centre[1];
+            let len = (dx * dx + dz * dz).sqrt();
+            let cam = if len < 0.5 {
+                [ctr[0], src.floor_y + EYE_HEIGHT, ctr[2]]
+            } else {
+                let dist = 6.0f32.min(len * 0.7);
+                [
+                    ctr[0] + dx / len * dist,
+                    src.floor_y + EYE_HEIGHT,
+                    ctr[2] + dz / len * dist,
+                ]
+            };
+            let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
+            match portal_pose(&src, &dest, &c, cam, yaw) {
+                Some(p) => {
+                    if p.note == "geometry" {
+                        geo += 1;
+                    } else {
+                        ent_fb += 1;
+                    }
+                    let q = (p.rotation / 90.0).round() * 90.0;
+                    if (p.rotation - q).abs() < 1.0 {
+                        match q as i32 {
+                            -90 => hist[0] += 1,
+                            0 => hist[1] += 1,
+                            90 => hist[2] += 1,
+                            180 => hist[3] += 1,
+                            _ => off_grid += 1,
+                        }
+                    } else {
+                        off_grid += 1;
+                    }
+                }
+                None => dead += 1,
+            }
+        }
+    }
+    println!(
+        "portal-stats: connections: same-area {} dead/no-entrance {} aperture-missing {}",
+        same_area, dead, no_apo
+    );
+    println!(
+        "portal-stats: refYaw resolved: geometry {} entrance-fallback {}",
+        geo, ent_fb
+    );
+    println!(
+        "portal-stats: R histogram  -90:{}  0:{}  90:{}  180:{}  off-grid {}",
+        hist[0], hist[1], hist[2], hist[3], off_grid
+    );
+    println!("portal-stats: B148 reference  -90:79  0:59  90:59  180:60");
+    0
+}
+
 fn main() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
@@ -1692,9 +2061,14 @@ fn main() {
     if std::env::args().any(|a| a == "--render-view") {
         std::process::exit(render_view());
     }
-    // --render-portal: P1 single-doorway texture blit, headless.
+    // --render-portal: P1/P2 single-doorway texture blit, headless.
     if std::env::args().any(|a| a == "--render-portal") {
         std::process::exit(render_portal());
+    }
+    // --portal-stats: travel-rotation histogram over every connection,
+    // compared against field-note B148 (-90:79, 0:59, 90:59, 180:60).
+    if std::env::args().any(|a| a == "--portal-stats") {
+        std::process::exit(portal_stats());
     }
 
     App::new()

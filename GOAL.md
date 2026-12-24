@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: portals P0+P1 DONE (aperture detection + single-doorway texture blit) — next: P2 pose math
+## Current milestone: portals P0–P2 DONE (aperture + texture blit + pose math) — next: P3 siblings + activation
 
-**Status: 2b+3 complete; portal P0+P1 done (2026-12-24), 48/48 tests green, smoke-portal 6/6 doorways showing destination geometry**
+**Status: 2b+3 complete; portal P0–P2 done (2026-12-24), 48/48 tests green, smoke-portal 6/6, portal-stats histogram ≈ B148**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -97,11 +97,12 @@
    `render_objects`. 99/104 areas have globalStructureIds.
 
 ### Next steps
-1. **Portals P2–P4**: P0+P1 DONE — `portal_pipeline` (main.rs) renders the
-   destination area and blits it inside the aperture silhouette; smoke-portal
-   6/6. Next: P2 pose math (`destTravelYawDeg`, B148), then P3 siblings +
-   screen-size activation, P4 nesting. Texture-based is the default choice.
-   Then port the proven pose/blit logic into the Bevy render path.
+1. **Portals P3–P4**: P0–P2 DONE — pose math ports `destTravelYawDeg` /
+   `portalDestTransform` (emulated on the camera); `--portal-stats`
+   histogram ≈ B148 (-90:72/79, 0:62/59, 90:67/59, 180:56/60); merged
+   object set resolves all 38 formerly-dead entrance refs (they were global
+   entrances). Next: P3 siblings + screen-size activation, P4 nesting,
+   then port the proven pose/blit logic into the Bevy render path.
 2. ~~Verification camera~~ DONE via `--render-view --auto` (8 yaw x 5 pitch
    sweep, keeps most informative). Remaining: global walls are render-only —
    wiring them into gameplay colliders (solid) is a later, verified step.

@@ -36,6 +36,13 @@ is one renderer with many games.
 4. **Portals and FCL: read the field notes before writing code.** Every
    weird rule in them was paid for with a bug (B147–B178 in particular).
 5. **English for code and docs**, like the other GameDev projects.
+6. **Turn-continuation contract (hard rule).** A working turn may ONLY end
+   when (a) a milestone step is complete AND committed, or (b) a hard block
+   needs the user (credentials, missing files, a decision with no sensible
+   default). Never end a turn with "should I continue?", "next round?" or an
+   open question that has a default — take the default, note it, keep
+   working. `.pi/goal.json` must always name the next concrete coding action
+   so any wake-up resumes without deliberation.
 
 ## Layout
 
