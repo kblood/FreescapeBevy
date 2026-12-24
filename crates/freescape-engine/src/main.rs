@@ -1939,6 +1939,68 @@ fn smoke() -> i32 {
     for p in &printed_msgs {
         println!("  [{}]: {}", p, resolve_message(&gd.strings, &gd.riddles, *p));
     }
+    // ── Campaign reachability (complete-playthrough audit) ─────────────
+    // BFS over the connection graph from the start area; report unreachable
+    // areas and whether the win conditions are reachable: area 74 in the
+    // graph, or any FCL site that SETs game bit 31.
+    let mut reach: HashSet<u8> = HashSet::new();
+    let mut queue: Vec<u8> = vec![gd.db.start_area];
+    reach.insert(gd.db.start_area);
+    let mut setbit31 = 0usize;
+    while let Some(a) = queue.pop() {
+        let Ok(geo) = area_geo(&gd, a) else { continue };
+        // EVERY GOTO counts (any trigger condition), not just the first
+        // COLLIDED one per object: 44:o41 is a type-1 cube with 14 COLLIDED
+        // gotos whose FIRST points back at 44 — first-only scanning would
+        // miss the 44→45 (SHRINE) edge. Skip regions pick the branch at
+        // runtime; the audit graph must contain all of them.
+        for o in &geo.objects {
+            if o.obj_type == 0 || o.obj_type == 15 || o.fcl_bytes.is_empty() {
+                continue;
+            }
+            for i in freescape_data::parse_fcl(&o.fcl_bytes) {
+                if i.opcode == 18 && reach.insert(i.source as u8) {
+                    queue.push(i.source as u8);
+                }
+                if i.opcode == 12 && i.source == 31 {
+                    setbit31 += 1;
+                }
+            }
+        }
+    }
+    // Area condition blocks (ALL areas) + global table.
+    for area in &gd.db.areas {
+        for block in parse_area_conditions(&gd.dec, area.offset, area.c_ptr) {
+            setbit31 += freescape_data::parse_fcl(&block)
+                .iter()
+                .filter(|i| i.opcode == 12 && i.source == 31)
+                .count();
+        }
+    }
+    for block in &gd.global_conditions {
+        setbit31 += freescape_data::parse_fcl(block)
+            .iter()
+            .filter(|i| i.opcode == 12 && i.source == 31)
+            .count();
+    }
+    let unreachable: Vec<u8> = gd.db.areas.iter()
+        .map(|a| a.area_id)
+        .filter(|a| !reach.contains(a))
+        .collect();
+    let win_area = CASTLE_WIN_AREA;
+    let win_area_exists = gd.db.areas.iter().any(|a| a.area_id == win_area);
+    println!("smoke-reach: {}/{} areas reachable from start {} (entrance {}), win area {} {}{}, {} SETBIT-31 sites",
+        reach.len(),
+        gd.db.areas.len(),
+        if unreachable.is_empty() { "ALL".trim() } else { "" },
+        gd.db.start_entrance,
+        win_area,
+        if !win_area_exists { "MISSING FROM DB" } else if reach.contains(&win_area) { "REACHABLE" } else { "UNREACHABLE" },
+        if win_area_exists && !reach.contains(&win_area) { " (graph)" } else { "" },
+        setbit31);
+    if !unreachable.is_empty() {
+        println!("  unreachable areas: {:?}", unreachable);
+    }
     // smoke-portal: P1 single-doorway pipeline on the first areas that have
     // an outgoing connection. "ok" = destination geometry visible through
     // the aperture window.
