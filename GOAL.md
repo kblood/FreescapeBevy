@@ -62,8 +62,8 @@
 ### Next steps
 1. **Portals (plan milestone 3)**: doorway rendering + stencil portals
    (port `vr-portals.js` design; read the B147–B178 field notes first).
-2. VM refinement: PRINT text resolution from CMLE strings, SOUND/SPFX
-   engine effects, cinematic GOTO (multi-step) handling.
+2. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
+   handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
 3. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
 4. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
@@ -78,6 +78,10 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — PRINT-resolution: FCL-beskeder slås op i CMLE-tavlen
+  (direkte index; 8="NO EFFECT", 17="KEY COLLECTED"). Smoke: 22 distinkte
+  beskeder verificeret over hele datasettet. Riddles (≥129) udskriver
+  nummer indtil UI-arbejde.
 - **2026-12-24** — Entrance-præcis GOTO-ankomst: entré-XZ (255-byte = behold
   akse), fødder = målgivers gulv, døde refs → arealcen. Smoke tæller
   resolvability: 237/275 resolvable, 38 døde refs (KEY FINDING #7).

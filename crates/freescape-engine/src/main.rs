@@ -499,9 +499,26 @@ struct Player {
     pitch: f32,
 }
 
+/// Resolve an FCL PRINT message id to display text.
+/// HUD messages index the CMLE string table directly (verified: 8 =
+/// "NO EFFECT", 17 = "KEY COLLECTED", 18/19 = key-door messages).
+/// msgIdx >= 129 is a fullscreen riddle (riddle = msgIdx - 129); riddle
+/// text resolution is UI-side and deferred — report the riddle number.
+fn resolve_message(strings: &[String], msg: u8) -> String {
+    if msg >= 129 {
+        format!("RIDDLE {}", msg - 129)
+    } else {
+        strings
+            .get(msg as usize)
+            .cloned()
+            .unwrap_or_else(|| format!("Message {}", msg))
+    }
+}
+
 /// Run one instruction stream and apply its effects. Returns true if a GOTO
 /// was recorded (caller should switch area before running further streams).
 fn run_stream(
+    gd: &GameData,
     gs: &mut GameState,
     instrs: &[freescape_data::FclInstruction],
     trigger: Condition,
@@ -528,7 +545,7 @@ fn run_stream(
         println!("    mutated obj ({}, {})", m.0, m.1);
     }
     for p in &fcl.printed {
-        println!("    PRINT message {}", p);
+        println!("    PRINT [{}]: {}", p, resolve_message(&gd.strings, *p));
     }
     !fcl.gotos.is_empty()
 }
@@ -541,13 +558,13 @@ fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition) {
     };
     for (i, block) in blocks.iter().enumerate() {
         let instrs = parse_fcl(block);
-        if run_stream(gs, &instrs, trigger, &format!("area block {}", i)) {
+        if run_stream(gd, gs, &instrs, trigger, &format!("area block {}", i)) {
             apply_goto(gs);
         }
     }
     for (i, block) in gd.global_conditions.iter().enumerate() {
         let instrs = parse_fcl(block);
-        if run_stream(gs, &instrs, trigger, &format!("global block {}", i)) {
+        if run_stream(gd, gs, &instrs, trigger, &format!("global block {}", i)) {
             apply_goto(gs);
         }
     }
@@ -629,7 +646,7 @@ fn player_control(
             if let Some(o) = objects_snapshot.iter().find(|o| o.id == hit_id) {
                 if !o.fcl_bytes.is_empty() {
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id)) {
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id)) {
                         apply_goto(&mut gs);
                     }
                 }
@@ -676,7 +693,7 @@ fn player_control(
             if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
                 if !o.fcl_bytes.is_empty() {
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
                         apply_goto(&mut gs);
                     }
                 }
@@ -757,6 +774,7 @@ fn smoke() -> i32 {
     let mut bad_conns = 0usize;
     let mut conn_resolvable = 0usize;
     let mut conn_dead_refs = 0usize;
+    let mut printed_msgs: Vec<u8> = Vec::new();
 
     // Type-0 entrance ids per area (GOTO arrival resolvability check).
     let mut entrance_ids: HashMap<u8, HashSet<u8>> = HashMap::new();
@@ -859,6 +877,7 @@ fn smoke() -> i32 {
                         let fx = freescape_data::execute_stream(&instrs, trigger, &mut view, fcl);
                         if fx.executed {
                             vm_executed += 1;
+                            printed_msgs.extend(fcl.printed.iter().copied());
                         }
                         vm_mutations += fx.mutated.len();
                         vm_gotos += fcl.gotos.len();
@@ -889,6 +908,7 @@ fn smoke() -> i32 {
                         let fx = freescape_data::execute_stream(&instrs, trigger, &mut view, fcl);
                         if fx.executed {
                             obj_fcl_executed += 1;
+                            printed_msgs.extend(fcl.printed.iter().copied());
                         }
                         obj_fcl_gotos += fcl.gotos.len();
                         fcl.gotos.clear();
@@ -914,6 +934,13 @@ fn smoke() -> i32 {
         obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
     println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs",
         conn_edges, bad_conns, conn_resolvable, conn_dead_refs);
+    // Distinct PRINT ids seen across all VM runs, resolved against CMLE.
+    printed_msgs.sort_unstable();
+    printed_msgs.dedup();
+    println!("smoke-msgs: {} distinct PRINT ids", printed_msgs.len());
+    for p in &printed_msgs {
+        println!("  [{}]: {}", p, resolve_message(&gd.strings, *p));
+    }
     if failed > 0 || bad_conns > 0 {
         1
     } else {
