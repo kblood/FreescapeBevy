@@ -91,7 +91,15 @@ RTX 5090) is reachable only via the T3 environment `caldor-systemproductname`
 (environmentId `0ff366c7-b3d5-42f1-9bce-e27083562808`, T3 project
 `mcp:c516c5ac-1e54-40e4-a107-41ad02557fa1`, delegate model claude-haiku-5-5).
 Current LAN IP (reported 2026-12-24): **192.168.50.131**. Prefer
-patch-paste deployment: apply the diff to the source tree at
+tmpfiles.org file transfer for deploys (60-min expiry): upload from the build
+machine (`curl -F"file=@main.rs" https://tmpfiles.org/api/v1/upload`), extract
+the direct download URL from the returned page
+(`grep -oE 'https://tmpfiles.org/dl/[0-9.a-f]+/[^"]*'`), then have the N09
+delegate `curl -fL` it. Dead ends (verified 2026-12-24): the Windows firewall
+blocks inbound LAN ports (8772 HTTP server unreachable from N09 without
+admin), N09's SMB share is unreachable from Windows (error 1702), no SSH on
+either side, and T3 thread attachments cannot cross into linked environments.
+Apply to the source tree at
 `/home/caldor/Games/FreescapeBevy/build/`, rebuild with the silent recipe,
 install the binary, verify with `--smoke` plus a timeout-wrapped windowed run
 (`DISPLAY=:0 XAUTHORITY=/run/user/<uid>/xauth_*` — a window briefly appearing
