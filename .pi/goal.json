@@ -1,18 +1,18 @@
 {
-  "status": "blocked",
+  "status": "active",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 58: N09-deploy færdigt og verificeret (catbox-rute; commit 26d54f6 + blob-hashs; binær sha256 89b7c23a...; smoke 104 areas 0 failures; spawn-audit CLEAR; 49+6+19 tests grønt, 2 sfx audio-gated — kendt N09-hul uden libasound2-dev). --bot 300 færdig: 300s, 1 area, 0 transitions, 1 død (water-plate ADDVAR v29 -128 — parity-korrekt: JS checkEndConditions slår tabt ved shield ≤ 0), 75 shots, 43 uses, 0 panics/errors; stabil 246s efter restart. Ingen motorfejl fundet af bot-hunten. Trin (1) afsluttes nu af brugerens retest på N09.",
+  "note": "2026-12-24 turn 58b: Brugeren playtestede N09-deployen og rapporterede 'helt masse geometri mangler'. Diagnose: (a) flippe-trekanttællere identiske pre/post-flip (11204/123) — dataOK; (b) Bevy StandardMaterial default CullMode::Back + JS DoubleSide + flipper invertede polygon winding => spejlede flader culled usynlige. Fix c3501bf: cull_mode None på alle 3 StandardMaterial-steder; 21/21 tests grønne; spawn-view-histogrammer identiske (culling påvirkede ikke den view — men fixen er parity-korrekt). Redeploy sendt til delegate (bundle ee07f73e..., litterbox f8znsz.zip + catbox lmkho6.zip, commit c3501bf, main-blob bd799988...). Spørgsmålstillet bruger om præcise symptomer (gennemskinnelige flader vs tomrum, hvor, hvad) — hvis geometri mangler efter cull-fixen, mistænkes degenereret geometri fra flippe-ordinaterne (om-mirror/polygon z-negation).",
   "steps": [
-    "Bruger-click på N09 desktop-genvej (KDE 'Tillad opstart' kan poppe én gang) → retest-tjeckliste: gate-nøgle-objekt til VENSTR? spejlvending væk? A/D-strafe, mus-look, LMB (klik 1 = capture, klik 2 = skyd)",
-    "Derefter: parity-tuning på brugerens fund (trin 3) — portal ±90 deprioriteret medmindre portaler rapporteres forkerte",
-    "Valgfri N09-lydfix: sudo apt install libasound2-dev → default-audio-build virker (ikke blokkere)",
-    "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "Afvent delegate-rapport fra N09-redeploy (c3501bf) → rapportér til bruger",
+    "Bruger retest på N09: geometri til stede? + svar på symptomsopklaring (hvad mangler, hvor, x-ray vs tomrum, ændrer sig ved bevægelse)",
+    "Hvis geometri stadig mangler: dybgeom-gennemgang af flippe-matematik (geom.rs om-mirror + polygon z-negation vs JS vr-game.js:241-293) + render-sweep pre/post-flip",
+    "Derefter: parity-tuning på fundne fejl, startmenu, WebXR (4), 3DCK (5), Amiga/C64 (6)"
   ],
   "turns": 58,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T20:17:30.000Z",
-  "nextAction": "Afvent brugerens retest på N09 (click + tjeckliste); ingen agent-side arbejde venter — trin (1) verificeres kun af brugerens øjne.",
-  "reason": "Deploy færdigt + bot300 paritet-grøn; trin (1) afsluttes af brugerens retest på N09 — brugeren skal klikke desktop-genvejen og køre tjecklisten.",
-  "next": "Brugerens retest-tilbageføring modtages → parity-tuning eller videre (startmenu/WebXR)."
+  "updatedAt": "2026-12-24T22:05:00.000Z",
+  "nextAction": "Afvent N09-redeploy-rapport (delegate kører); indsamle brugerens symptombeskrivelse imens.",
+  "reason": "Cull-fix committet (c3501bf) og redeploy sendt; afventer delegate + brugerens retest/symptomer.",
+  "next": "Delegate-rapport → bruger-retest; hvis stadig manglende geometri: flippe-matematik-dybdegennemgang."
 }
