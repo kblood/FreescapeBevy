@@ -54,6 +54,41 @@ docs/                Design notes, format notes, decisions
 tests/               Golden data and cross-checks against the JS reference
 ```
 
+## Build recipes
+
+```bash
+# Local dev (Windows): default features = audio (rodio).
+cargo build -p freescape-engine
+cargo test --workspace
+
+# Silent Linux build WITHOUT audio deps (e.g. N09/Kubuntu without libasound2-dev):
+cargo build --release -p freescape-engine --no-default-features --features x11
+
+# Headless smoke modes (NEVER launch the windowed binary from an agent shell):
+./target/debug/freescape-engine --smoke               # full parse + 0 failures
+./target/debug/freescape-engine --smoke-counts        # area/object count audit
+./target/debug/freescape-engine --smoke-reach         # nav reachability + win area
+./target/debug/freescape-engine --smoke-fcl-coverage  # every opcode classified
+./target/debug/freescape-engine --smoke-messages      # PRINT ids resolve
+./target/debug/freescape-engine --smoke-anims         # STARTANIM targets (info)
+./target/debug/freescape-engine --smoke-activate      # F-interaction coverage
+./target/debug/freescape-engine --smoke-exec-all      # all programs, real data
+./target/debug/freescape-engine --render-view         # headless area render (BMP)
+```
+
+### Bevy 0.20 feature gotchas (learned the hard way)
+
+- **`default_font` is a feature** — without it the font asset is absent and every
+  `Text2d`/`Text` measures 0 px high (invisible UI, no warnings).
+- **`bevy_sprite_render` is a feature** — `SpriteRenderPlugin` is the ONLY
+  consumer of `TextLayoutInfo` (the 2D-text extractor). Without it, measured
+  text still never draws. Needed for both `Text2d` and `bevy_ui` text.
+- HUD text = `Text2d` at pixel coordinates on an overlay `Camera2d
+  { order: 1, clear_color: ClearColorConfig::None }` — the official Bevy 0.20
+  pattern; `bevy_ui`-based HUDs measured fine but drew nothing in this setup.
+- `bevy_sprite::Anchor` is a normalized pivot offset, NOT a viewport anchor.
+- Hierarchy parent is `bevy::ecs::hierarchy::ChildOf` (not `bevy::hierarchy`).
+
 ## Milestones
 
 | # | Deliverable |

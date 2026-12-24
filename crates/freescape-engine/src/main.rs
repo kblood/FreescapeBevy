@@ -1171,11 +1171,6 @@ fn portal_render(
     }
 }
 
-/// Resolve an FCL PRINT message id to display text.
-/// HUD messages index the CMLE string table directly (verified: 8 =
-/// "NO EFFECT", 17 = "KEY COLLECTED", 18/19 = key-door messages).
-/// msgIdx >= 129 is a fullscreen riddle (riddle = msgIdx - 129); riddle
-/// text resolution is UI-side and deferred — report the riddle number.
 /// Resolve a PRINT operand: msg < 129 is a CMLE string; msg >= 129 is a
 /// riddle (msg - 129), rendered as its lines joined with " / " (the real
 /// game shows riddles fullscreen — HUD layout is still pending).
