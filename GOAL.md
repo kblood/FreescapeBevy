@@ -144,7 +144,7 @@
   verificeret, backups `.bak-turn53`, release-build exit 0 (11 warnings),
   install (`freescape-engine` sha256 `89b7c23a…`), `--smoke` exit 0
   (104 areas, 2533 objects, 0 failures), `--smoke-spawn-audit`
-  "first-session spawn CLEAR" (6 legale overlaps = vand-pladen, info only).
+  "first-session spawn CLEAR" (6 kendte overlaps = vand-pladen, info only).
 - **Afvigelse**: almindelig `cargo test --workspace` fejler på N09 (exit 101),
   for default-`audio`-featuren bygger alsa-sys, som kræver `libasound2-dev`
   (ikke installeret). Kørt i stedet x11-only: 49 data-unit + 6 golden +
@@ -155,9 +155,18 @@
 - **Næst**: bruger-click på desktop-genvejen (KDE "Tillad opstart" kan poppe
   én gang) → retest: gate-nøgle-objekt til VENSTR? spejlvending væk?
   A/D-strafe, mus-look, LMB (klik 1 = capture, klik 2 = skyd).
-- Parallelt: `--bot 300` bug-hunt kører på 4CE (start 20:11:31Z, log
-  `/tmp/bot300.log`); indledende scan: 0 panics/errors. Stale game-proc
-  PID 8156 (19:16-launch) dræbt som oprydning.
+- Parallelt: `--bot 300` bug-hunt færdig på 4CE: **300 s, 1 area, 0
+  transitions, 1 død, 75 shots, 43 uses, 0 panics/errors** (3,9 Mio
+  trace-linjer). Dødsårsag: water-plate obj 3 (`ADDVAR v29 -128` = instant
+  drowning i originaldata) → `GAME OVER: shield depleted` → restart —
+  **parity-korrekt**: JS `checkEndConditions()` (vr-castle-rules.js) markerer
+  også tabt ved shield ≤ 0 (ScummVM castle.cpp), og testen
+  `start_spawn_not_in_lethal_volume` picker mekanismen. 0 transitions =
+  bot-policy (random walk finder ikke wilderness-gåden) — ikke motorfejl.
+  Stabil: 246 s efter restart uden ny død; interaktioner giver korrekte
+  beskeder (PRINT [118] "IT'S VERY HEAVY"). Konklusion: ingen motorfejl
+  fundet — trin (3) parity-tuning kan afvente brugerens retest-fund.
+  Stale game-proc PID 8156 (19:16-launch) dræbt som oprydning.
 
 ### Brugerens overtagelse + transfer-rute brudt og helet (2026-12-24, turn 55-56)
 
