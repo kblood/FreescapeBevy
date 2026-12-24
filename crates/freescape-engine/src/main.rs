@@ -16,7 +16,7 @@
 use bevy::{
     input::mouse::AccumulatedMouseMotion,
     prelude::*,
-    sprite::{Anchor, Text2d},
+    sprite::{Text2d, Text2dShadow},
     text::{FontSize, TextColor, TextFont},
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
@@ -787,34 +787,59 @@ fn setup(
     // Audio device probe: None (silent) when no device — headless-safe.
     commands.insert_resource(Sfx(sfx::SoundBank::new()));
 
-    // HUD message line (Text2d, bottom centre — JS showHud equivalent).
-    // Anchor picks the viewport reference point; the Transform offsets it.
-    commands.spawn((
-        Text2d::new(""),
-        TextFont {
-            font_size: FontSize::Px(26.0),
-            ..default()
-        },
-        TextColor(Color::WHITE),
-        Anchor::BOTTOM_CENTER,
-        Transform::from_translation(Vec3::new(0.0, 48.0, 0.0)),
-        Visibility::Hidden,
-        HudText,
-    ));
 
     let sky = ad.sky;
     commands.spawn((
         Camera3d::default(),
-        Camera {
-            clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
-            ..default()
-        },
-        // Flat-shaded EGA palette must reach the screen untonemapped.
-        bevy::core_pipeline::tonemapping::Tonemapping::None,
+            Camera {
+                clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
+                ..default()
+            },
+            // Flat-shaded EGA palette must reach the screen untonemapped.
+            bevy::core_pipeline::tonemapping::Tonemapping::None,
         MainCam,
         Transform::from_translation(start),
     ));
 
+    // Overlay UI camera: draws the HUD text on top of the 3D view. Without
+    // it the UI root nodes have no camera to composite through (Bevy 0.20
+    // renders UI through the highest-order camera of the primary window,
+    // and the 3D pass alone does not pick the text up).
+    commands.spawn((
+        Camera2d,
+        Camera {
+            order: 1,
+            clear_color: ClearColorConfig::None,
+            ..default()
+        },
+    ));
+
+    // HUD lines are camera CHILDREN (local space): Bevy 0.20's Anchor is a
+    // normalized pivot offset, NOT a viewport anchor — unparented Text2d sat
+    // at the world origin, outside every view (first session saw no HUD).
+    // Camera looks down local -Z, so -6 local Z is 6 units in front; the
+    // message line sits below the view axis, the status line above.
+    // HUD lines are world-space Text2d at pixel coordinates, drawn by the
+    // overlay Camera2d (order 1, no clear) over the 3D view — the official
+    // Bevy 0.20 text2d pattern. (bevy_ui text measured but never drew; the
+    // 2D-text extractor is the only consumer of TextLayoutInfo.)
+    commands.spawn((
+        Text2d::new(""),
+        TextFont { font_size: FontSize::Px(26.0), ..default() },
+        TextColor(Color::WHITE),
+        Text2dShadow::default(),
+        Visibility::Hidden,
+        Transform::from_translation(Vec3::new(0.0, -320.0, 0.0)),
+        HudText,
+    ));
+    commands.spawn((
+        Text2d::new(""),
+        TextFont { font_size: FontSize::Px(20.0), ..default() },
+        TextColor(Color::WHITE),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(0.0, 320.0, 0.0)),
+        StatusText,
+    ));
 }
 
 impl AreaData {
@@ -1796,9 +1821,13 @@ fn set_hud(gs: &mut GameState, text: &str, secs: f32) {
 /// HUD message entity marker (Text2d line at the bottom centre).
 #[derive(Component)]
 struct HudText;
+/// Persistent status line marker (keys · score · strength · spirits):
+/// "<keys> · <score %07d> · <strength tier> · <spirits destroyed>", top centre.
+#[derive(Component)]
+struct StatusText;
 
 /// Decay the HUD timer and sync the Text2d entity.
-fn hud_update(
+fn hud_message_update(
     mut text_q: Query<(&mut Text2d, &mut Visibility), With<HudText>>,
     mut gs: ResMut<GameState>,
     time: Res<Time>,
@@ -1814,6 +1843,37 @@ fn hud_update(
             *vis = Visibility::Visible;
         } else {
             *vis = Visibility::Hidden;
+        }
+    }
+}
+/// Persistent status line (top centre): the original's panel as one line.
+fn status_update(
+    mut status_q: Query<&mut Text2d, With<StatusText>>,
+    gs: Res<GameState>,
+    gd: Res<GameData>,
+) {
+    // Status line: strings 141 ("X KEYS COLLECTED"), 135+shield/6 (strength
+    // tier), 133 ("X DESTROYED") with the X-substitution castle.cpp does.
+    let shield = gs.fcl.vars[29].max(0).min(24) as usize;
+    let tier = (shield / 6).min(4);
+    let keys_n = gs.keys_collected.len();
+    let spirits = gs.fcl.vars[28].max(0);
+    let line = format!(
+        "{} · {:07} · {} · {}",
+        gd.strings
+            .get(141)
+            .map(|s| s.replace('X', &keys_n.to_string()))
+            .unwrap_or_else(|| format!("{} KEYS COLLECTED", keys_n)),
+        gs.fcl.vars[61],
+        gd.strings.get(135 + tier).map(|s| s.trim()).unwrap_or("?"),
+        gd.strings
+            .get(133)
+            .map(|s| s.replace('X', &spirits.to_string()))
+            .unwrap_or_else(|| format!("{} DESTROYED", spirits)),
+    );
+    for mut t in status_q.iter_mut() {
+        if t.0 != line {
+            t.0 = line.clone();
         }
     }
 }
@@ -4141,7 +4201,7 @@ fn main() {
             ..default()
         }))
         .add_systems(Startup, setup)
-        .add_systems(Update, (player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_update))
+        .add_systems(Update, (player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update))
         .run();
 }
 #[cfg(test)]
