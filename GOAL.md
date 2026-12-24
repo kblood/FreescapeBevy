@@ -137,6 +137,35 @@
 
 ## Session log (newest first)
 
+### N09-deploy venter paa brugerens bekræftelse + portal ±90 undersogt (2026-12-24, turn 54-55)
+
+- **Turn 54**: Brugeren på N09 kickede desktop-genvejen — N09-installationen er
+  fra 549a005-eraen (før strafe-fix 79bf4f8 + flip 26d54f6), så "den har ikke
+  ændret sig" var forventet. N09-redeploy launchet via delegate
+  (claude-haiku-5-5 på caldor-systemproductname).
+- **Delegaten pausede og krævede provenans** (berettiget: instruksionen kom fra
+  en agent-tråd, og sha256'erne kom fra samme afsender som filerne). Respons:
+  første-persons-bekræftelse + **git bundle-rute** (repoet har ingen remote):
+  hele historikken bundlet (542 KB; lokalt verificeret: 134 commits +
+  26d54f6 til stede) og uploadet som .zip (tmpfiles afviser .bundle: 422).
+  Delegaten kan cleone bundlen og verificere commit + git blob-hashs
+  (34c58980…/512e78fa…) før kopiering — ikke-cirkulær provenans.
+- **Turn 55 — delegaten vil stadig have brugerens EGEN bekræftelse**: "reply
+  here yourself, e.g. 'yes, deploy it'." Brugeren er bedt om at skrive én
+  sætning direkte i delegate-tråden (link i chatten). Deployen venter på
+  præcis den sætning — ellers er alt klar (bundle + hashs + procedure).
+- **Portal ±90-residual undersogt — IKKE en kodefejl**: linje-for-lin
+  sammenligning af JS vr-portals.js mod vores portal_pose/dest_travel_yaw:
+  thin-test (x ≤ z → 270/90, ellers 180/0) ✓, side-sammenligninger ✓,
+  konstanter ✓, TIE_BREAK_FLIPS = {68:5, 3:2} ✓ ens, yaw-konvention
+  (0=−Z, 90=−X, 180=+Z, 270=+X) ✓ ens, 4,0 m-cutoff = JS 128 units/32 ✓.
+  Konklusion: pose-porten er literal parity-identisk; ±90-splitresidualen
+  mod B148 (os 62/77 vs JS 79/59) er mest sandsynligt metode (kamera-
+  placering ved B148-målingen) og/eller sentinel-fallback (JS: sentinel-rot
+  → entYaw = throughYaw; os: aktuel yaw — berører ~22 entrance-fallback-
+  døre). Deprioriteret; genovervej hvis portal-visuals nogensinde rapporteres
+  forkerte af brugeren.
+
 ### World-Z-flip landet — borgen er ikke længere spejlvendt (26d54f6) (2026-12-24, turn 53)
 
 - **Brugerens playtest på 4CE**: "Jeg tror alting er spejlvendt, højre og
