@@ -404,6 +404,19 @@ impl AreaView for EngineView<'_> {
 }
 
 fn data_dir() -> PathBuf {
+    // Runtime resolution first (deployed builds are location-independent):
+    //   <exe_dir>/data  — the deployed layout (deploy-n09.sh installs it)
+    //   <exe_dir>/../../tests/data — cargo target/<profile>/ inside a checkout
+    // The compile-time manifest path stays as the final fallback (dev runs).
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            for cand in [dir.join("data"), dir.join("../../tests/data")] {
+                if cand.join("CMEDF").exists() {
+                    return cand;
+                }
+            }
+        }
+    }
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     // crates/freescape-engine → workspace root
     manifest.join("../../tests/data").canonicalize().unwrap_or(manifest.join("../../tests/data"))
