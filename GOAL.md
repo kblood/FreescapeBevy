@@ -563,3 +563,22 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   i>1 XORs with seed_start+i.
 - **2026-12-24** — Milestone 0 started: skeleton + AGENTS.md + GOAL.md written.
   Next: Rust parser + goldens.
+## 2026-12-24 (late) — GPU ground truth + spawn yaw fix
+
+- **Capture tooling verdict**: DWM `CopyFromScreen` (tools/cap.ps1) is UNRELIABLE for
+  the engine window — it showed the scene as dark/washed while the GPU itself rendered
+  exact EGA. Ground truth = `FREESCAPE_DIAG=1` Bevy `Screenshot` readback →
+  `shots/diag.bmp` (custom BMP dumper; the `image` crate in this feature diet has no
+  PNG encoder, so `save_to_disk` cannot work).
+- **Area 1 renders correctly**: GPU readback shows 40.5 % non-sky in exact EGA
+  ((170,170,170) 15.7 %, (84,84,84) 10.8 %, (0,170,170) 9.7 %). The historic
+  "grey/black screen" reports were (a) the drowning-spawn bug (fixed b649ed9),
+  (b) Camera2d wash (fixed by bevy_ui migration b9ade76), (c) capture artifacts.
+- **"Black" debug areas 16/25/30/36 were facing, not rendering**: spawns kept the
+  identity yaw while geometry sits to the side/behind. Fixed: `entrance_yaw()`
+  applies the entrance `rot` (5·size_units[1]) on setup/restart/GOTO, converting
+  ScummVM heading → engine yaw via θ = −(h+90) (engine world is UNFLIPPED CM
+  coords; NOT the three.js Z-flip −90° baked into vr-render.js mapCastleYaw).
+  Area-1 ent 26: rotY 140 → heading 310 → yaw 320° (rasteriser sweep + GPU
+  readback confirm ~20–40 % geometry there vs ~0 % at 220°/identity).
+- Smoke still EXIT=0 (103/104 areas reachable, 21 unit tests green).
