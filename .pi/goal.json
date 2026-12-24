@@ -1,19 +1,20 @@
 {
-  "status": "blocked",
-  "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
-  "note": "Status-panel + besked-HUD lands: Text2d-linjer (top: nøgler/score/styrke/ånder, bund: beskeder) renderer efter to manglende bevy-features (default_font + bevy_sprite_render) blev tilføjet. N09 kører 82ed7a0 — HUD-fix med i næste batch-redeploy. Næste: brugerens ny testkørsel (portal-see-through + HUD-læsbarhed); derefter fald-død/startmenu og WebXR.",
+  "status": "active",
+  "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
+  "note": "2026-12-24: Brugerens desktop-klik på N09 gav en grå KDE/Breeze-dialog (95,6% #AAAAAA, ingen spil-rendering) = start-fejl eller crash. VIGTIGT: SSH-ruten 192.168.50.17 peger NU på raspberrypi400 (DHCP-omtilkning) — N09 nås kun via T3-miljøet caldor-systemproductname (0ff366c7). Headless-smoke bestod på N09 ved install (cm-src-45/19919eb), så fejlen er specifik for windowed-kørsel (X11/Vulkan/wgpu?) eller også er install/genvej ødelagt. XR-integration (bevy_mod_openxr PR#212, Vulkan-only) bygger i baggrunden på Windows.",
   "steps": [
-    "P0-P4 portal-milepæl DONE; Bevy portal-stil DONE (e31c313, 1a452fa)",
-    "Parity DONE: riddles, SOUND, cinematic, solidBox, win/lose+crush+restart, HUD, campaign-audit, gruppe-animationer, sensors/ghosts (636dfda), crawl (9954656)",
-    "N09-DEPLOY DONE: /home/caldor/Games/FreescapeBevy + ~/Skrivebord/castlemaster.desktop (build-recept: --no-default-features --features x11, c9d38b5)",
-    "Udsat: fald-død (kræver gulv-højdekort+tyngdekraft = multi-level-milepæl)",
-    "Derefter: ånd-død via SHOT, startmenu, visuel tuning; WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
+    "N09-diagnose: delegate (haiku) på caldor-systemproductname undersøger install, .desktop, windowed-run stderr, Vulkan-ICD → rodårsage",
+    "Ret rodårsagen + genudrul til N09 (deploy-mønster via T3, IKKE den gamle SSH-IP)",
+    "Visuel verifikation: ScummVM-reference (C:\\Modding\\CastleMaster\\CastMa) + egen motor, capture-loop via Qwen4-subagent (thinking off)",
+    "Parity-tuning: portal-Y-flip (one-liner hvis bekræftet), HUD/rikke-læsbarhed",
+    "XR-build færdigt → commit bevy_mod_openxr PR#212-integration (xr-feature)",
+    "Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 58,
+  "turns": 1,
   "maxTurns": 60,
-  "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T14:26:26.606Z",
-  "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4.",
-  "reason": "Al headless-verificerbar parity er færdig (bevægelse, portal-/døre-logik, FCL-audits, beskedtekster, win/lose, kampagne-komplethed 103/104+win+10 nøgler). De sidste punkter kræver brugerens playtest på N09: visuel tuning af portal see-through (mulom Y-flip på portal-kvadradet — one-liner fix hvis bekræftet) og HUD/rikke-læsbarhed.",
-  "next": "Bruger-playtest på N09 → feedback → portal/HUD-tuning. WebXR-milepæl 4: afvent research-agent, dokumenter plan."
+  "startedAt": "2026-12-24T14:53:43Z",
+  "updatedAt": "2026-12-24T14:53:53.695Z",
+  "nextAction": "Afvent N09-diagnose-delegate → ret rodårsage → genudrul → bed bruger om nyt playtest-klik. parallelt: færdiggør XR-build + commit.",
+  "reason": null,
+  "next": "N09-diagnose returnerer rodårsage; derefter fix + redeploy."
 }

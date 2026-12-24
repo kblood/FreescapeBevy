@@ -4,3 +4,7 @@ smoke.log
 *.bmp
 bevy_start.log
 test.log
+xr_build.log
+engine_run.log
+ref-*.png
+cmp.py
