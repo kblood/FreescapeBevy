@@ -3,45 +3,56 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: 1 — Bevy renderer built, visual check pending
+## Current milestone: 2 — FCL parse done, VM execution next
 
-**Status: engine bygger (2026-12-24), 13/13 tests green**
+**Status: FCL parser + golden verified vs JS reference (2026-12-24), 25/25 tests green**
 
 ### Done
-- [x] Repo skeleton + AGENTS.md + GOAL.md
-- [x] `freescape-data`: rolling-XOR decrypt, DOS DB parse (104 areas), EGA map,
-      language strings, name resolution — golden verified
-- [x] **Object-level parse** (`objects.rs`): 9-byte headers, types 0–15,
-      group children/offsets, packed colours, ordinates, raw FCL bytes —
-      **golden: 2125 objects across 104 areas, 0 mismatches** (type, origin,
-      size vs `export_new`)
-- [x] Scheduled wake-up task: daily 04:15, continues GOAL.md autonomously
-- [x] **Milestone 1 engine compiled**: root workspace + `freescape-engine`
-      (Bevy 0.20.1): `palette.rs` (EGA 16), `geom.rs` (cube/rectangle/
-      pyramid/polygon → triangles, ScummVM gfx.cpp face-colour mapping),
-      `main.rs` (area load, colour-grouped meshes, FPS rig, WASD+mouse,
-      sky from area flags). `cargo build` OK.
+- [x] Milestone 0: repo + data reader (commits `114bf16`)
+- [x] Object-level parse + golden: 2125 objects / 104 areas, 0 mismatches (`11200b2`)
+- [x] Milestone 1 engine: Bevy 0.20.1 renderer, EGA palette, ScummVM
+      gfx.cpp geometry, FPS rig (`7bd4269`)
+- [x] `--smoke` headless mode: 104 areas, 2533 objects, 15136 triangles,
+      1585 colliders, 0 failures + AABB collision with wall sliding (`1c4c9b9`)
+- [x] **FCL parse (milestone 2a)**: `fcl.rs` (ScummVM 8bitDetokeniser
+      semantics), `global_fcl.rs` (GBCT table), golden vs JS reference:
+      6 blocks / 44 instructions, 0 mismatches (`fdf0602`)
+- [x] Scheduled wake-up task: daily 04:15
 
-### Next steps (milestone 1 — rest)
-1. Smoke-test the binary WITHOUT opening a blocking window in CI:
-   add a `--smoke` mode (like OpenCityBevy) that builds the scene headless
-   and exits; NEVER run the plain binary from an agent shell (it hangs).
-2. Verify WILDERNESS visually: user runs `cargo run -p freescape-engine`, 
-   compares against `C:\Modding\CastleMaster\export_new\area_1.obj`.
-3. Collision: AABB walk (solidBox vs rawExtent distinction from castle-ir).
-4. Then milestone 2: FCL VM.
+### KEY FINDING (do not re-derive)
+Castle Master DOS entrances carry NO inline FCL (all type-0 objects are
+objSize 9). Navigation = id-254 connection blobs (entranceId→targetArea
+pairs). The game's FCL = GLOBAL condition table: GBCT u16 LE at 0x48 →
+[numConds][len, FCL bytes]+ (6 blocks, 44 instructions in CMEDF). ScummVM
+runs these every collision/shot/10s-timer (executeLocalGlobalConditions).
+
+### Next steps (milestone 2b — FCL VM)
+1. Game-state model: bits, variables (score v61, energy v62, shield v63),
+   object visibility/destroyed flags, current area.
+2. VM execution of global conditions: COLLIDED/TIMEOUT/SHOT/ACTIVATED
+   triggers; GOTO (area transition), VIS/INVIS/TOGVIS/DESTROY object
+   state, SETBIT/CLEARBIT/TOGGLEBIT, PRINT (message id), SOUND.
+3. Entrance classification: parse the id-254 connection blobs into the
+   navigation graph (JS: parser.js connectionMap; export_new areas have
+   `connections`).
+4. Wire the VM into freescape-engine: shooting a door runs its FCL.
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
 - Group offsets use `v > 127 ? v - 255 : v` (128 → -127, not two's complement)
 - Export file order ≠ DB offset order; match areas by `area_id`
 - Golden `origin`/`size` are f64 (scale division can be fractional)
+- FCL flag byte = condition (top 2 bits) + opcode (low 6 bits) — ONE byte
 - Bevy 0.20 API: `Camera { clear_color }` separate from `Camera3d::default()`;
-  `AccumulatedMouseMotion` resource (not EventReader); `CursorOptions.grab_mode`;
+  `AccumulatedMouseMotion` resource; `CursorOptions.grab_mode`;
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
 
+- **2026-12-24** — Milestone 2a: FCL parser (ScummVM semantics) + GBCT
+  global-condition table + golden vs JS reference (6 blocks, 44 instrs,
+  0 mismatches). KEY FINDING: CM entrances have no inline FCL; game FCL
+  is global. Also: --smoke mode + AABB collision (1c4c9b9). 25/25 tests.
 - **2026-12-24** — Milestone 1 engine: workspace root + freescape-engine
   (Bevy 0.20.1), palette/geom/main written, `cargo build` OK. Smoke-run af
   plain binary HÆNGER (window blocking) — tilføj `--smoke` headless mode.
