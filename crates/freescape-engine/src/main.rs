@@ -671,6 +671,12 @@ fn build_area_meshes(
                 // lit+emissive mix washed the palette out (first real
                 // session saw grey 116/170 where EGA says 83/83/83).
                 unlit: true,
+                // CullMode::None = parity with the JS port's THREE.DoubleSide:
+                // the world-Z flip mirrors polygon ordinates (z negation),
+                // which reverses triangle winding; Bevy's default
+                // CullMode::Back then hid every mirrored face — the N09
+                // playtest reported "massive missing geometry".
+                cull_mode: None,
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
@@ -1147,6 +1153,7 @@ fn spawn_tri_layer(
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::srgb(r, g, b),
             unlit: true, // flat EGA, see build_area_meshes
+            cull_mode: None, // DoubleSide parity — see build_area_meshes
             ..default()
         })),
         bevy::camera::visibility::RenderLayers::layer(layer),
@@ -1309,6 +1316,7 @@ fn portal_render(
                 // Unlit: the destination image shows exactly as rendered
                 // into its target texture (emissive white blew it out).
                 unlit: true,
+                cull_mode: None, // DoubleSide parity — see build_area_meshes
                 ..default()
             })),
             Transform {
