@@ -74,8 +74,88 @@ fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f
             Some((mn2, mx2))
         }
         4..=9 => Some((mn, mx)), // pyramids: bounding box blocks
+        10..=14 => {
+            // D1 (vr-physics.js): ScummVM's collision walk has NO type filter
+            // (area.cpp:487-526) — polygons and lines block the player too.
+            // Bounds come from the ORDINATES alone (geometricobject.cpp:
+            // 274-411); lines (type 10) additionally fatten by +2 units on
+            // the two zero-size axes. Pass-through carve-outs: COLLIDED-GOTO
+            // doorways and diagonal (non-straight) lines.
+            if o.ordinates.len() < 6 || polygon_passes_through(o) {
+                return None;
+            }
+            // Ordinate bytes are raw; JS scales by 32/max(1,scale) into world
+            // units, our metres divide by 32 again → raw / max(1, scale).
+            let inv = 1.0 / (scale.max(1) as f32);
+            let mut mn2 = [f32::MAX; 3];
+            let mut mx2 = [f32::MIN; 3];
+            let mut i = 0;
+            while i + 2 < o.ordinates.len() {
+                for a in 0..3 {
+                    let v = o.ordinates[i + a] as f32 * inv;
+                    mn2[a] = mn2[a].min(v);
+                    mx2[a] = mx2[a].max(v);
+                }
+                i += 3;
+            }
+            if o.obj_type == 10 {
+                // Line fattening: +2 units on the two zero-size axes.
+                let f = 2.0 / 32.0;
+                let (sx, sy, sz) = (o.size_units[0], o.size_units[1], o.size_units[2]);
+                if sx == 0 && sy == 0 {
+                    mn2[0] -= f;
+                    mx2[0] += f;
+                    mn2[1] -= f;
+                    mx2[1] += f;
+                } else if sx == 0 && sz == 0 {
+                    mn2[0] -= f;
+                    mx2[0] += f;
+                    mn2[2] -= f;
+                    mx2[2] += f;
+                } else if sy == 0 && sz == 0 {
+                    mn2[1] -= f;
+                    mx2[1] += f;
+                    mn2[2] -= f;
+                    mx2[2] += f;
+                }
+            }
+            // Inflate computed zero extents by ±2 units so slab tests hit
+            // (JS objAABB: "invisible to the player, reliable hit target").
+            for a in 0..3 {
+                if (mx2[a] - mn2[a]).abs() < 1e-4 {
+                    mn2[a] -= 2.0 / 32.0;
+                    mx2[a] += 2.0 / 32.0;
+                }
+            }
+            Some((mn2, mx2))
+        }
         _ => None,
     }
+}
+
+/// JS `polygonPassesThrough`: a COLLIDED-GOTO doorway stays walk-through
+/// (the trigger fires after the move; a solid panel would seal the door),
+/// and a diagonal line's AABB is "wildly inaccurate" (ScummVM's own words).
+fn polygon_passes_through(o: &freescape_data::FObject) -> bool {
+    // Diagonal line: type 10, two endpoints, no two coordinates shared.
+    if o.obj_type == 10 && o.ordinates.len() >= 6 {
+        let same = |a: usize, b: usize| o.ordinates[a] == o.ordinates[b];
+        let straight =
+            (same(0, 3) && same(1, 4)) || (same(0, 3) && same(2, 5)) || (same(1, 4) && same(2, 5));
+        if !straight {
+            return true;
+        }
+    }
+    // COLLIDED-tagged GOTO: walk-through trigger volume.
+    if !o.fcl_bytes.is_empty() {
+        let has_collided_goto = freescape_data::parse_fcl(&o.fcl_bytes)
+            .iter()
+            .any(|i| i.opcode == 18 && i.condition == freescape_data::Condition::Collided);
+        if has_collided_goto {
+            return true;
+        }
+    }
+    false
 }
 
 /// First collider overlapping a player AABB centred at (x, z); None = free.
