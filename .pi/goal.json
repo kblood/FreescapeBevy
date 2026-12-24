@@ -1,7 +1,7 @@
 {
   "status": "in_progress",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
-  "note": "Første session-fejl rettet (unlit EGA-rendering, walk-without-grab, hjælpeline, count-audit). N09-rebuild kører via delegate. Næste: vent på brugerens nye session-feedback + portal/HUD visuel tuning; derefter WebXR.",
+  "note": "F-aktiverings-mekanik (ScummVM activate-parity) + fuld sensor-loop-test landet (5e673f4). N09 kører 82ed7a0 (farver+WASD) — F-tast med i næste batch-redeploy. Næste: lever/gate-button-dækning via F-stien verificeres mod data; derefter brugerens nyet session (portal-see-through + HUD) og WebXR.",
   "steps": [
     "P0-P4 portal-milepæl DONE; Bevy portal-stil DONE (e31c313, 1a452fa)",
     "Parity DONE: riddles, SOUND, cinematic, solidBox, win/lose+crush+restart, HUD, campaign-audit, gruppe-animationer, sensors/ghosts (636dfda), crawl (9954656)",
@@ -12,6 +12,6 @@
   "turns": 20,
   "maxTurns": 40,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T12:59:17.240Z",
+  "updatedAt": "2026-12-24T15:05:00.000Z",
   "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4."
 }
