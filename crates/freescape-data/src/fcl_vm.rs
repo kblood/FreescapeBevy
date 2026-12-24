@@ -86,14 +86,20 @@ pub struct CinematicGoto {
 
 impl Default for FclState {
     fn default() -> Self {
+        // CastleEngine::initGameState (castle.cpp:400-421): shield var 29 = 16,
+        // energy var 62 = 1, var[8] = 128 (the "-1" sign bit), shield max 24.
+        let mut vars = [0; MAX_VARS];
+        vars[8] = 128;
+        vars[29] = 16;
+        vars[62] = 1;
         Self {
             bits: [0; MAX_BITS],
-            vars: [0; MAX_VARS],
+            vars,
             score: 0,
-            energy: 100,
-            shield: 0,
+            energy: 1,
+            shield: 16,
             max_energy: 100,
-            max_shield: 100,
+            max_shield: 24,
             printed: Vec::new(),
             gotos: Vec::new(),
             cinematic: None,
@@ -541,8 +547,8 @@ mod fuzz_tests {
             for b in state.bits.iter_mut() {
                 *b = (rng.below(2)) as u8;
             }
-            state.energy = rng.below(101) as i32; // 0..=max
-            state.shield = rng.below(101) as i32; // 0..=max
+            state.energy = rng.below(state.max_energy as u64 + 1) as i32; // 0..=max
+            state.shield = rng.below(state.max_shield as u64 + 1) as i32; // 0..=max
             state.score = rng.below(1000) as i32 - 500;
             // Mirror consistency: the VM syncs score↔vars[61] on WRITE
             // (opcodes 1/9/10); seed both sides equal so the invariant

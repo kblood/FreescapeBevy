@@ -178,8 +178,9 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
                 bp += 1;
             }
             19 => {
-                // shield v63; ScummVM: source=63, (int8) cast
-                instr.source = 63;
+                // shield: CM overrides k8bitVariableShield to 29
+                // (castle.cpp:44; the 63 default is Driller's). (int8) cast.
+                instr.source = 29;
                 instr.destination = bytes[bp] as i8 as i32;
                 bp += 1;
             }

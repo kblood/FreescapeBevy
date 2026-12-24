@@ -288,6 +288,19 @@ struct CinematicState {
 /// vr-fcl.js CINEMATIC_STEP_MS = 150 (seconds here).
 const CINEMATIC_STEP_SECS: f32 = 0.15;
 
+/// Castle Master rule constants (ScummVM castle.cpp:400-421/1335-1360,
+/// freescape.cpp:878-910; mirrored by vr-castle-rules.js/state.js).
+const CASTLE_VAR_KEY_COUNT: usize = 31;
+const CASTLE_VAR_LAST_KEY: usize = 32;
+const CASTLE_VAR_SPIRITS_DESTROYED: usize = 28;
+const CASTLE_SPIRITS_TO_KILL: i64 = 26;
+const CASTLE_SPIRITS_METER_MAX: i64 = 64;
+const CASTLE_COUNTDOWN_INIT: i64 = 2147483639; // INT_MAX - 8
+const CASTLE_WIN_BIT: usize = 31;
+const CASTLE_WIN_AREA: u8 = 74;
+const CASTLE_MSG_TIMEOUT: u8 = 1;
+const CASTLE_MSG_WIN: u8 = 5;
+
 /// Mutable game state the FCL VM reads and writes.
 #[derive(Resource)]
 struct GameState {
@@ -303,6 +316,15 @@ struct GameState {
     pending_goto: Option<(u8, u8)>,
     /// Launch cinematic in flight: paced multi-hop GOTO chain.
     cinematic: Option<CinematicState>,
+    /// Castle Master win/lose state (ScummVM castle.cpp rules).
+    game_over: bool,
+    game_won: bool,
+    /// Spirits meter: starts at 32, +1 per 2 minutes, max 64 → countdown -1.
+    spirits_meter: i32,
+    last_minute_half: i64,
+    countdown: i64,
+    countdown_acc: f32,
+    keys_collected: Vec<u8>,
     timer: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
@@ -629,6 +651,13 @@ fn setup(
         needs_rebuild: false,
         pending_goto: None,
         cinematic: None,
+        game_over: false,
+        game_won: false,
+        spirits_meter: 32,
+        last_minute_half: i64::MAX, // trips on the first tick (ScummVM seeds the full minutes)
+        countdown: CASTLE_COUNTDOWN_INIT,
+        countdown_acc: 0.0,
+        keys_collected: Vec::new(),
         timer: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
@@ -1132,6 +1161,77 @@ fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition, sf
     }
 }
 
+/// Castle Master per-tick rules, ScummVM-authentic: tryToCollectKey +
+/// countdown + spirits meter (castle.cpp:1335-1360), then the win/lose
+/// checks (castle.cpp:423-432 + freescape.cpp:878-910). Called every
+/// frame from player_control — the JS port approximates ScummVM's
+/// collision-tick cadence the same way.
+fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
+    if gs.game_over || gs.game_won {
+        return;
+    }
+    // Key sweep: FCL sets var 32 = id of the last picked-up key; var 31
+    // counts collected keys (max 10); the key's game bit blocks re-pickup.
+    let last_key = gs.fcl.vars[CASTLE_VAR_LAST_KEY];
+    if last_key > 0 {
+        if gs.keys_collected.len() < 10 {
+            gs.fcl.vars[CASTLE_VAR_KEY_COUNT] += 1;
+            let key_id = last_key as u8;
+            if (1..=32).contains(&key_id) {
+                gs.fcl.bits[key_id as usize] = 1;
+            }
+            gs.keys_collected.push(key_id);
+            println!("  KEY COLLECTED ({}/10)", gs.keys_collected.len());
+        }
+        gs.fcl.vars[CASTLE_VAR_LAST_KEY] = 0;
+    }
+    // Countdown: once per real second (freescape.cpp:1203, 50Hz timer /50).
+    gs.countdown_acc += dt;
+    while gs.countdown_acc >= 1.0 {
+        gs.countdown_acc -= 1.0;
+        if gs.countdown > 0 {
+            gs.countdown -= 1;
+        }
+    }
+    // Spirits meter: +1 each time minutes/2 changes (every 2 real minutes);
+    // position = meter * (26 - var28) / 26; at max the countdown is forced
+    // to -1, routing through the authentic timeout path (castle.cpp:1348).
+    let minutes = gs.countdown / 60;
+    if gs.last_minute_half != minutes / 2 {
+        gs.last_minute_half = minutes / 2;
+        gs.spirits_meter += 1;
+        let destroyed = gs.fcl.vars[CASTLE_VAR_SPIRITS_DESTROYED].max(0) as i64;
+        let pos =
+            gs.spirits_meter as i64 * (CASTLE_SPIRITS_TO_KILL - destroyed) / CASTLE_SPIRITS_TO_KILL;
+        if pos >= CASTLE_SPIRITS_METER_MAX {
+            gs.countdown = -1;
+        }
+    }
+    // checkIfGameEnded: win = game bit 31 OR area 74 (message 5);
+    // lose = shield 0 (CM leaves _noShieldMessage EMPTY — silent) or
+    // countdown expired (message 1, the "OVERPOWERED" timeout).
+    if gs.fcl.bits[CASTLE_WIN_BIT] != 0 || gs.current_area == CASTLE_WIN_AREA {
+        gs.game_won = true;
+        println!(
+            "  GAME WON: {}",
+            resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_WIN)
+        );
+        return;
+    }
+    if gs.fcl.shield == 0 {
+        gs.game_over = true;
+        println!("  GAME OVER: shield depleted");
+        return;
+    }
+    if gs.countdown <= 0 {
+        gs.game_over = true;
+        println!(
+            "  GAME OVER (timeout): {}",
+            resolve_message(&gd.strings, &gd.riddles, CASTLE_MSG_TIMEOUT)
+        );
+    }
+}
+
 /// Move the first recorded GOTO into pending_goto (the area switch happens
 /// in player_control where Commands/assets are available).
 fn apply_goto(gs: &mut GameState) {
@@ -1193,6 +1293,12 @@ fn player_control(
         } else if let Some(cine) = gs.cinematic.as_mut() {
             cine.next_in = CINEMATIC_STEP_SECS;
         }
+    }
+
+    // Castle Master rules: key sweep, countdown, spirits meter, win/lose.
+    castle_rules_tick(&mut gs, &gd, time.delta_secs());
+    if gs.game_over || gs.game_won {
+        return; // frozen until restart (end screen/restart is a later step)
     }
 
     // Capture the cursor on click; release with Escape.
@@ -1542,6 +1648,13 @@ fn smoke() -> i32 {
                     needs_rebuild: false,
                     pending_goto: None,
                     cinematic: None,
+                    game_over: false,
+                    game_won: false,
+                    spirits_meter: 32,
+                    last_minute_half: i64::MAX,
+                    countdown: CASTLE_COUNTDOWN_INIT,
+                    countdown_acc: 0.0,
+                    keys_collected: Vec::new(),
                     timer: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
@@ -2960,6 +3073,85 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// GameState stub for the Castle Master rules tests (no areas needed —
+    /// castle_rules_tick only touches fcl/flags/countdown).
+    fn rules_gs() -> GameState {
+        GameState {
+            fcl: FclState::default(),
+            obj_states: HashMap::new(),
+            current_area: 1,
+            area_ids: HashSet::new(),
+            areas: HashMap::new(),
+            needs_rebuild: false,
+            pending_goto: None,
+            cinematic: None,
+            game_over: false,
+            game_won: false,
+            spirits_meter: 32,
+            last_minute_half: i64::MAX,
+            countdown: CASTLE_COUNTDOWN_INIT,
+            countdown_acc: 0.0,
+            keys_collected: Vec::new(),
+            timer: 0.0,
+            was_blocked: false,
+            inside_ids: HashSet::new(),
+        }
+    }
+
+    #[test]
+    fn rules_win_by_bit_and_area() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.fcl.bits[CASTLE_WIN_BIT] = 1;
+        castle_rules_tick(&mut gs, &gd, 0.016);
+        assert!(gs.game_won && !gs.game_over);
+        let mut gs2 = rules_gs();
+        gs2.current_area = CASTLE_WIN_AREA;
+        castle_rules_tick(&mut gs2, &gd, 0.016);
+        assert!(gs2.game_won);
+    }
+
+    #[test]
+    fn rules_lose_by_shield() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        assert_eq!(gs.fcl.shield, 16); // ScummVM initGameState
+        gs.fcl.shield = 0;
+        gs.fcl.vars[29] = 0;
+        castle_rules_tick(&mut gs, &gd, 0.016);
+        assert!(gs.game_over && !gs.game_won);
+    }
+
+    #[test]
+    fn rules_spirits_meter_forces_timeout() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.spirits_meter = 63; // next bump reaches 64 = max
+        castle_rules_tick(&mut gs, &gd, 0.5);
+        // First tick trips (last_minute_half seeded to MAX), meter 63→64,
+        // position 64 ≥ 64 → countdown -1 → timeout game over.
+        assert_eq!(gs.countdown, -1);
+        assert!(gs.game_over && !gs.game_won);
+    }
+
+    #[test]
+    fn rules_key_sweep() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.fcl.vars[CASTLE_VAR_LAST_KEY] = 5;
+        castle_rules_tick(&mut gs, &gd, 0.016);
+        assert_eq!(gs.keys_collected, vec![5]);
+        assert_eq!(gs.fcl.vars[CASTLE_VAR_KEY_COUNT], 1);
+        assert_eq!(gs.fcl.vars[CASTLE_VAR_LAST_KEY], 0);
+        assert_eq!(gs.fcl.bits[5], 1); // bit blocks re-pickup
+        // Second sweep with the same id: the bit is set but FCL should not
+        // re-set var 32; a manual re-set still collects (ScummVM sweeps the
+        // value whenever it is > 0).
+        gs.fcl.vars[CASTLE_VAR_LAST_KEY] = 5;
+        castle_rules_tick(&mut gs, &gd, 0.016);
+        assert_eq!(gs.keys_collected.len(), 2);
+    }
 
     /// The Bevy activation must reproduce the verified headless result:
     /// area 2's door-approach viewpoint activates obj 1 at frac ≈ 0.325
