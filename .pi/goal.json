@@ -1,16 +1,16 @@
 {
   "status": "in_progress",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
-  "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: færdiggør N09-deployet (delegate kører: rustup+build+install+genvej — vent på notifikation, luk derefter Pi-serveren på port 8772), derefter crawl (var 30) + fald/falling-død. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
+  "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: ånd-figur-død via ghost-head SHOT-programmer (vr-game.js:1150) + startmenu; portal-/HUD-visuel tuning venter på brugerens game-run på N09 (spillet er installeret med genvej). Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
-    "P0-P4 portal-milepæl DONE headless; Bevy portal-stil DONE compile+boot (e31c313, 1a452fa)",
-    "Parity DONE: riddles, SOUND, cinematic GOTO, solidBox D1, win/lose+crush+restart, HUD (7c0d6cf), campaign-audit 103/104 (0a78877), gruppe-animationer (d7d7425, 4147aa2, 140db10), sensors/ghosts (6d968dc, 636dfda)",
-    "N09-deploy UNDER VEJ: kilde tar.gz (5d5ba36) på Pi-deling + temp-server port 8772; delegate bygger+installerer på N09 (caldor-systemproductname) med rustup + --no-default-features (lydfri) + .desktop-genvej i ~/Skrivebord",
-    "Derefter: crawl (var 30), fald/falling-død, portal-tuning venter på visuel game-run",
-    "WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
+    "P0-P4 portal-milepæl DONE; Bevy portal-stil DONE (e31c313, 1a452fa)",
+    "Parity DONE: riddles, SOUND, cinematic, solidBox, win/lose+crush+restart, HUD, campaign-audit, gruppe-animationer, sensors/ghosts (636dfda), crawl (9954656)",
+    "N09-DEPLOY DONE: /home/caldor/Games/FreescapeBevy + ~/Skrivebord/castlemaster.desktop (build-recept: --no-default-features --features x11, c9d38b5)",
+    "Udsat: fald-død (kræver gulv-højdekort+tyngdekraft = multi-level-milepæl)",
+    "Derefter: ånd-død via SHOT, startmenu, visuel tuning; WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
   "turns": 18,
   "maxTurns": 40,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T11:50:44.188Z"
+  "updatedAt": "2026-12-24T13:20:00.000Z"
 }
