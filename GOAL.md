@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: portals P0 (aperture detection) DONE — next: P1 portal rendering + a better verification camera
+## Current milestone: portals P0+P1 DONE (aperture detection + single-doorway texture blit) — next: P2 pose math
 
-**Status: 2b+3 complete; portal P0 (aperture detection) + headless rasterizer done (2026-12-24), 46/46 tests green**
+**Status: 2b+3 complete; portal P0+P1 done (2026-12-24), 48/48 tests green, smoke-portal 6/6 doorways showing destination geometry**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -97,10 +97,11 @@
    `render_objects`. 99/104 areas have globalStructureIds.
 
 ### Next steps
-1. **Portals P1–P4**: P0 aperture detection DONE; next single-portal PoC
-   (offscreen destination render + aperture quad), then pose math
-   (`destTravelYawDeg`), siblings, nesting. Decide texture-based vs stencil
-   (open question to user). Read B147–B178 field notes first.
+1. **Portals P2–P4**: P0+P1 DONE — `portal_pipeline` (main.rs) renders the
+   destination area and blits it inside the aperture silhouette; smoke-portal
+   6/6. Next: P2 pose math (`destTravelYawDeg`, B148), then P3 siblings +
+   screen-size activation, P4 nesting. Texture-based is the default choice.
+   Then port the proven pose/blit logic into the Bevy render path.
 2. ~~Verification camera~~ DONE via `--render-view --auto` (8 yaw x 5 pitch
    sweep, keeps most informative). Remaining: global walls are render-only —
    wiring them into gameplay colliders (solid) is a later, verified step.

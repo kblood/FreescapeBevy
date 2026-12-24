@@ -1,12 +1,14 @@
 {
   "status": "in_progress",
-  "goal": "Milepæl 3 (portals): see-through døre + headless selv-visuel kontrol (CPU-rasterizer → BMP). P0 aperture-detektion komplet.",
-  "note": "2b+3 was done at 9b0bee4. Now continuing the portal milestone. This session: 53eaeee (walk-through), b2fa76d (portal plan), 9d35e0c (aperture probe), 3e0546e (P0 aperture detection + golden, 46/46 tests green). User asked me to find a way to do my OWN visual verification (headless rasterizer) instead of handing every visual check to them. Working rules: commit after each finished step, keep tests green, use --smoke/headless (no GUI window), long builds in background with a log.",
+  "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
+  "note": "Brugerens eksplicitte målsætning (2026-12-24): 'få Castle Master til at køre i FreescapeBevy engine som vi laver så det kører som det originale spil'. Data-parsing/FCL/nav er klar (milepæl 0-3.3). Rasterizer + pixelanalyse giver selv-visuel kontrol. Portal-sprgsmålet default't til texture-based. Arbejdsregler: commit efter hvert trin, tests grønne, headless (--smoke/--render-view/--render-portal), ingen GUI fra agent-shell, lange builds separat kommando.",
   "steps": [
-    "P0 — aperture detection (black-opening rule, field notes §4): DONE 3e0546e — 530 openings, golden 0 mismatches, 46/46 tests green",
-    "Selv-visuel kontrol: headless CPU-rasterizer (--render-view → BMP, kører før Bevy-init som --smoke) — IN PROGRESS",
-    "P1 — single-portal PoC (texture-based vs stencil — afventer brugeres valg) — PENDING",
-    "P2 — pose math (destTravelYawDeg) — PENDING",
-    "Åbne spørgsmål til brugeren: (1) texture-based vs stencil, (2) Quest som mål (P4 draw-call budget), (3) destination-room state freshness"
+    "P0 — aperture-detektion: DONE 3e0546e (golden 0 mismatches)",
+    "Selv-visuel kontrol (rasterizer + bmp_stats + --auto sweep + key-skip + global merge): DONE 4251803/fe4f99f/cf347d5/2cef990/b3b7825",
+    "P1 — single-portal PoC texture-baseret (headless pipeline + smoke-portal): IN PROGRESS — kode skrevet, byg/verificer næste",
+    "P2 — pose math (destTravelYawDeg, B148): PENDING",
+    "P3 — siblings + aktivering (PORTAL_MIN_SCREEN_FRAC): PENDING",
+    "P4 — nesting + draw-call budget: PENDING",
+    "Original-parity-rest: SOUND/SPFX, cinematics, riddle-tekster, solidBox-kollision, win/lose-goto-kæder, WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ]
 }

@@ -306,3 +306,19 @@ pub fn render(
     }
     r
 }
+
+/// Project a world point to screen pixels (x right, y down — same row
+/// convention as `Raster::rgb`). `None` when the point is behind the near
+/// plane, so callers can reject degenerate/invisible quads.
+pub fn project(mvp: &Mat4, p: [f32; 3], w_px: usize, h_px: usize) -> Option<[f32; 2]> {
+    let c = xform(mvp, [p[0], p[1], p[2], 1.0]);
+    if c[3] <= 0.001 {
+        return None;
+    }
+    let ndc_x = c[0] / c[3];
+    let ndc_y = c[1] / c[3];
+    Some([
+        (ndc_x * 0.5 + 0.5) * w_px as f32,
+        (1.0 - (ndc_y * 0.5 + 0.5)) * h_px as f32,
+    ])
+}

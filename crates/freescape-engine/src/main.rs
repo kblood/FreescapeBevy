@@ -1143,7 +1143,30 @@ fn smoke() -> i32 {
     for p in &printed_msgs {
         println!("  [{}]: {}", p, resolve_message(&gd.strings, *p));
     }
-    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 {
+    // smoke-portal: P1 single-doorway pipeline on the first areas that have
+    // an outgoing connection. "ok" = destination geometry visible through
+    // the aperture window.
+    let mut portal_tested = 0usize;
+    let mut portal_ok = 0usize;
+    for a in gd.db.areas.iter() {
+        if portal_tested >= 6 {
+            break;
+        }
+        if a.area_id == 255 {
+            continue;
+        }
+        match portal_pipeline(&gd, a.area_id, None, 320, 240) {
+            Ok((o, _)) => {
+                portal_tested += 1;
+                if o.dest_geom_px > 0 {
+                    portal_ok += 1;
+                }
+            }
+            Err(_) => {}
+        }
+    }
+    println!("smoke-portal: {} doorways tested, {} showing destination geometry", portal_tested, portal_ok);
+    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || (portal_tested > 0 && portal_ok == 0) {
         1
     } else {
         0
@@ -1319,6 +1342,344 @@ fn render_view() -> i32 {
     0
 }
 
+// ── Portal P1: single-doorway texture blit (headless) ────────────────────
+//
+// Texture-based PoC (docs/portals-plan.md P1): render the destination area
+// with its own camera, then blit those pixels inside the aperture object's
+// screen-space silhouette. Pose math (destTravelYawDeg) is P2 — the
+// destination camera here is just bbox-centre + best-of-8 yaws, mirroring
+// the JS PoC's "translation only" minimalism.
+
+/// Merge global-room geometry into a local object set. Bounds, colliders
+/// and camera placement must stay on LOCAL objects (a huge global backdrop
+/// cube would otherwise dominate everything).
+fn merge_globals(gd: &GameData, objects: &[freescape_data::FObject]) -> Vec<freescape_data::FObject> {
+    let struct_ids = freescape_data::global_structure_ids(objects);
+    match gd.db.areas.iter().find(|a| a.area_id == 255) {
+        Some(g) => match parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale) {
+            Ok(pool) => freescape_data::merge_global_objects(objects, &pool, &struct_ids),
+            Err(_) => objects.to_vec(),
+        },
+        None => objects.to_vec(),
+    }
+}
+
+/// Merged area geometry + sky + local bounds, shared by render/portal code.
+struct AreaGeo {
+    tris: Vec<geom::Tri>,
+    sky: [u8; 3],
+    floor_y: f32,
+    /// xz bounding-box centre of the area's OWN objects.
+    centre: [f32; 2],
+}
+
+fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
+    let area = gd
+        .db
+        .areas
+        .iter()
+        .find(|a| a.area_id == area_id)
+        .ok_or(format!("area {} not found", area_id))?;
+    let scale = area.scale;
+    let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, scale)?;
+    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+    let mut min_p = [f32::MAX; 3];
+    let mut max_ps = [f32::MIN; 3];
+    for o in &objects {
+        if o.obj_type == 0 || o.obj_type == 15 {
+            continue;
+        }
+        for k in 0..3 {
+            let p = wc(o.pos_units[k]);
+            let s = wc(o.size_units[k]);
+            min_p[k] = min_p[k].min(p);
+            max_ps[k] = max_ps[k].max(p + s);
+        }
+    }
+    if min_p[0] == f32::MAX {
+        return Err(format!("area {} has no geometric objects", area_id));
+    }
+    let sky_f = palette::sky_colour(&gd.db.color_map, area.flags);
+    let sky = [
+        (sky_f[0] * 255.0) as u8,
+        (sky_f[1] * 255.0) as u8,
+        (sky_f[2] * 255.0) as u8,
+    ];
+    let merged = merge_globals(gd, &objects);
+    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+    for o in &merged {
+        if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
+            continue;
+        }
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map);
+    }
+    Ok(AreaGeo {
+        tris: groups.into_iter().flatten().collect(),
+        sky,
+        floor_y: min_p[1],
+        centre: [(min_p[0] + max_ps[0]) * 0.5, (min_p[2] + max_ps[2]) * 0.5],
+    })
+}
+
+/// Convex hull (monotone chain) of 2D points; degenerate sets pass through.
+fn convex_hull(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut p = points.to_vec();
+    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+    p.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3);
+    if p.len() < 3 {
+        return p;
+    }
+    let cross = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let mut hull: Vec<[f32; 2]> = Vec::with_capacity(p.len() * 2);
+    for pt in p.iter() {
+        while hull.len() >= 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], *pt) <= 0.0 {
+            hull.pop();
+        }
+        hull.push(*pt);
+    }
+    let keep = hull.len() + 1;
+    for pt in p.iter().rev() {
+        while hull.len() >= keep && cross(hull[hull.len() - 2], hull[hull.len() - 1], *pt) <= 0.0 {
+            hull.pop();
+        }
+        hull.push(*pt);
+    }
+    hull.pop();
+    hull
+}
+
+/// Ray-cast point-in-polygon test.
+fn point_in_poly(x: f32, y: f32, poly: &[[f32; 2]]) -> bool {
+    let mut inside = false;
+    let n = poly.len();
+    let mut j = n - 1;
+    for i in 0..n {
+        let (xi, yi) = (poly[i][0], poly[i][1]);
+        let (xj, yj) = (poly[j][0], poly[j][1]);
+        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+            inside = !inside;
+        }
+        j = i;
+    }
+    inside
+}
+
+/// Numbers from one portal_pipeline run, for smoke stats and CLI output.
+struct PortalOutcome {
+    src_area: u8,
+    dest_area: u8,
+    obj_id: u8,
+    /// Pixels inside the aperture silhouette.
+    window_px: usize,
+    /// Window pixels carrying destination GEOMETRY (colour != destination sky).
+    dest_geom_px: usize,
+    /// Window pixels the blit actually changed.
+    changed_px: usize,
+    /// Distinct destination colours seen through the window.
+    dest_colours: usize,
+    dest_yaw: f32,
+}
+
+/// The P1 pipeline: stand in `src_area_id` facing a doorway, render the
+/// destination area, blit it inside the aperture silhouette. Returns the
+/// composited raster plus stats, or a human-readable reason for refusal.
+fn portal_pipeline(
+    gd: &GameData,
+    src_area_id: u8,
+    want_dest: Option<u8>,
+    w: usize,
+    h: usize,
+) -> Result<(PortalOutcome, raster::Raster), String> {
+    let area = gd
+        .db
+        .areas
+        .iter()
+        .find(|a| a.area_id == src_area_id)
+        .ok_or(format!("area {} not found", src_area_id))?;
+    let scale = area.scale;
+    let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, scale)?;
+    let conns = freescape_data::object_connections(&objects);
+    let conn = conns
+        .iter()
+        .filter(|c| c.target_area != src_area_id)
+        .find(|c| want_dest.map_or(true, |d| c.target_area == d))
+        .ok_or(format!("area {}: no usable connection", src_area_id))?;
+    let apo = objects
+        .iter()
+        .find(|o| o.id == conn.object_id)
+        .ok_or("connection object missing from area".to_string())?;
+
+    let src = area_geo(gd, src_area_id)?;
+    // Stand between the area centre and the aperture, looking at it.
+    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+    let amin = [
+        wc(apo.pos_units[0]),
+        wc(apo.pos_units[1]),
+        wc(apo.pos_units[2]),
+    ];
+    let amax = [
+        amin[0] + wc(apo.size_units[0]),
+        amin[1] + wc(apo.size_units[1]),
+        amin[2] + wc(apo.size_units[2]),
+    ];
+    let ctr = [
+        (amin[0] + amax[0]) * 0.5,
+        (amin[1] + amax[1]) * 0.5,
+        (amin[2] + amax[2]) * 0.5,
+    ];
+    let dx = ctr[0] - src.centre[0];
+    let dz = ctr[2] - src.centre[1];
+    let len = (dx * dx + dz * dz).sqrt();
+    if len < 0.5 {
+        return Err("aperture sits at the area centre".to_string());
+    }
+    let dist = 6.0f32.min(len * 0.7);
+    // yaw=0 looks down -Z, +yaw turns toward -X: forward = (-sin y, 0, -cos y).
+    let cam = [ctr[0] + dx / len * dist, src.floor_y + EYE_HEIGHT, ctr[2] + dz / len * dist];
+    let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
+    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+
+    // Aperture silhouette: convex hull of the projected object AABB.
+    let mut pts: Vec<[f32; 2]> = Vec::with_capacity(8);
+    for i in 0..8u8 {
+        let p = [
+            if i & 1 != 0 { amax[0] } else { amin[0] },
+            if i & 2 != 0 { amax[1] } else { amin[1] },
+            if i & 4 != 0 { amax[2] } else { amin[2] },
+        ];
+        if let Some(s) = raster::project(&mvp, p, w, h) {
+            pts.push(s);
+        }
+    }
+    let hull = convex_hull(&pts);
+    if hull.len() < 3 {
+        return Err("aperture is not in front of the camera".to_string());
+    }
+
+    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
+
+    // Destination camera: bbox centre, best of 8 yaws (P2 refines pose).
+    let dest = area_geo(gd, conn.target_area)?;
+    let dpos = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
+    let mut best = (0usize, 0usize, 0.0f32);
+    for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+        let dmv = raster::camera_mvp(dpos, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+        let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
+        let (dcol, dgeo) = score_raster(&dr, dest.sky);
+        if (dcol, dgeo) > (best.0, best.1) {
+            best = (dcol, dgeo, dy);
+        }
+    }
+    let dmv = raster::camera_mvp(dpos, best.2, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
+
+    // Composite: blit destination pixels inside the silhouette.
+    let mut window_px = 0usize;
+    let mut dest_geom_px = 0usize;
+    let mut changed_px = 0usize;
+    let mut colours: std::collections::HashSet<[u8; 3]> = std::collections::HashSet::new();
+    for y in 0..h {
+        for x in 0..w {
+            if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, &hull) {
+                continue;
+            }
+            window_px += 1;
+            let i = (y * w + x) * 3;
+            let dp = [dr.rgb[i], dr.rgb[i + 1], dr.rgb[i + 2]];
+            if dp != [base.rgb[i], base.rgb[i + 1], base.rgb[i + 2]] {
+                changed_px += 1;
+                base.rgb[i] = dp[0];
+                base.rgb[i + 1] = dp[1];
+                base.rgb[i + 2] = dp[2];
+            }
+            if dp != dest.sky {
+                dest_geom_px += 1;
+                colours.insert(dp);
+            }
+        }
+    }
+    if window_px == 0 {
+        return Err("aperture projects to zero pixels".to_string());
+    }
+    Ok((
+        PortalOutcome {
+            src_area: src_area_id,
+            dest_area: conn.target_area,
+            obj_id: conn.object_id,
+            window_px,
+            dest_geom_px,
+            changed_px,
+            dest_colours: colours.len(),
+            dest_yaw: best.2,
+        },
+        base,
+    ))
+}
+
+/// `--render-portal [src] [--to dest] [--out file.bmp] [--w --h]`: render
+/// one doorway with its destination visible through the aperture.
+fn render_portal() -> i32 {
+    let args: Vec<String> = std::env::args().collect();
+    let mut src_area: Option<u8> = None;
+    let mut want_dest: Option<u8> = None;
+    let mut out = String::from("render_portal.bmp");
+    let mut w = 640usize;
+    let mut h = 480usize;
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--render-portal" {
+            if i + 1 < args.len() {
+                if let Ok(id) = args[i + 1].parse::<u8>() {
+                    src_area = Some(id);
+                    i += 1;
+                }
+            }
+        } else if a == "--to" && i + 1 < args.len() {
+            if let Ok(id) = args[i + 1].parse::<u8>() {
+                want_dest = Some(id);
+                i += 1;
+            }
+        } else if a == "--out" && i + 1 < args.len() {
+            out = args[i + 1].clone();
+            i += 1;
+        } else if a == "--w" && i + 1 < args.len() {
+            w = args[i + 1].parse().unwrap_or(w);
+            i += 1;
+        } else if a == "--h" && i + 1 < args.len() {
+            h = args[i + 1].parse().unwrap_or(h);
+            i += 1;
+        }
+        i += 1;
+    }
+    let gd = load_game_data();
+    let want = src_area.unwrap_or(gd.db.start_area);
+    match portal_pipeline(&gd, want, want_dest, w, h) {
+        Ok((o, img)) => {
+            if let Err(e) = img.save_bmp(&out) {
+                eprintln!("render-portal: write {}: {}", out, e);
+                return 1;
+            }
+            println!(
+                "render-portal: area {} -> area {} via obj {} (window {} px, dest-geometry {} px, changed {} px, {} dest colours, dest yaw {})",
+                o.src_area, o.dest_area, o.obj_id, o.window_px, o.dest_geom_px, o.changed_px, o.dest_colours, o.dest_yaw
+            );
+            if o.dest_geom_px > 0 {
+                0
+            } else {
+                eprintln!("render-portal: WARNING: no destination geometry in the window");
+                1
+            }
+        }
+        Err(e) => {
+            eprintln!("render-portal: {}", e);
+            1
+        }
+    }
+}
+
 fn main() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
@@ -1330,6 +1691,10 @@ fn main() {
     // agent can visually verify its own work (no window, no GPU).
     if std::env::args().any(|a| a == "--render-view") {
         std::process::exit(render_view());
+    }
+    // --render-portal: P1 single-doorway texture blit, headless.
+    if std::env::args().any(|a| a == "--render-portal") {
+        std::process::exit(render_portal());
     }
 
     App::new()
