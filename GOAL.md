@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: 2b + 3 DONE — next: portals (milestone 3 in plan) or VM refinement
+## Current milestone: portals P0 (aperture detection) DONE — next: P1 portal rendering + a better verification camera
 
-**Status: FCL VM + navigation graph + engine wiring complete (2026-12-24), 38/38 tests green, smoke verifies headless**
+**Status: 2b+3 complete; portal P0 (aperture detection) + headless rasterizer done (2026-12-24), 46/46 tests green**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -65,15 +65,33 @@
    detection ("player inside object volume", Y-aware for floor plates) is
    portal-milestone work: the JS inside-test is a documented trap
    (bounce-through-arrival bug, vr-game.js comments).
+9. **Aperture probe on real CMEDF** (`tools/portal_aperture_probe.mjs`):
+   530 all-black openings among 2092 geometric objects; **265 of 275** GOTO
+   connection objects are themselves all-black — so the field-note "trigger
+   object vs. separate black window" split is real but rare (exceptions:
+   a8/o11↔o17, a30/o6↔o8). `apertures.rs::is_aperture` = geometric type
+   (1–14) whose every face colour is 0 (key) or 1 (black); golden-verified.
+10. **Self visual verification**: headless CPU rasterizer (`raster.rs`,
+   `--render-view [area] --yaw --pitch --out` → 24-bit BMP) + `tools/
+   bmp_stats.py` (colour histogram, near-black ratio, brightness profile).
+   The model CANNOT see images, so verification is programmatic, not visual.
+   Works on geometry-rich areas (1/23/30: varied EGA colours, yaw-responsive);
+   thin/sparse areas (16/26/101: 26–40 tris, skyColor=0 black sky) render
+   near-black from the bbox-centre camera at pitch=0 — camera placement is
+   the next improvement.
 
 ### Next steps
-1. **Portals (plan milestone 3)**: doorway rendering + stencil portals
-   (port `vr-portals.js` design; read the B147–B178 field notes first);
-   walk-through COLLIDED detection (inside-volume, Y-aware edge detection).
-2. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
+1. **Portals P1–P4**: P0 aperture detection DONE; next single-portal PoC
+   (offscreen destination render + aperture quad), then pose math
+   (`destTravelYawDeg`), siblings, nesting. Decide texture-based vs stencil
+   (open question to user). Read B147–B178 field notes first.
+2. **Verification camera**: the bbox-centre default misses thin/sparse areas
+   (horizontal plates edge-on at pitch=0). Add a multi-viewpoint sweep or
+   geometry-centroid camera so `--render-view` covers all 104 areas.
+3. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
    handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
-3. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
-4. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
+4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
+5. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
@@ -86,6 +104,16 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Portal P0 + selv-visuel kontrol: (a) `apertures.rs`
+   genkender dør-åbninger (geometrisk objekt hvor alle flader er farve
+   0/1) + golden-test (0 mismatches, 530 åbninger). Probe mod rigtig CMEDF:
+   265/275 GOTO-objekter er selv sort åbnings-panel. (b) Headless
+   software-rasterizer (`raster.rs`, `--render-view` → BMP) +
+   `tools/bmp_stats.py` pixelanalyse, så agenten kan kontrollere egen
+   rendering uden GUI. Kavitat: modellen kan ikke se billeder, så kontrol er
+   programmatisk. Virker på geometri-rige arealer; tynde/sparsomme arealer
+   (16/26/101) render sorte fra bbox-center-camera ved pitch=0 (kant-mod-
+   kamera + sort himmel) — camera-placering er næste forbedring.
 - **2026-12-24** — Shot-dækning: 51/275 connections-objekter har ingen
   movement-collider (13 horisontale rektangler, 27 pentagoner, 11
   hexagoner) — raycast ramte dem ikke. Nu: render-AABBs for typ 1–14 som
