@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity — N09 spawn-fix landet (b649ed9), redeploy i flight — næst: playtest-feedback → portal/HUD-tuning, derefter startmenu + WebXR (4)
+## Current milestone: parity — world-Z-flip landet (26d54f6, spejlvendt verden rettet) — næst: bruger-retest på 4CE → portal-pose ±90-residual, derefter startmenu + WebXR (4)
 
-**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting**
+**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting — turn 53: flipZAxisCM-paritet landet (26d54f6), 21/21 engine-tests + smoke grønt, afventer bruger-retest på 4CE**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -136,6 +136,54 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### World-Z-flip landet — borgen er ikke længere spejlvendt (26d54f6) (2026-12-24, turn 53)
+
+- **Brugerens playtest på 4CE**: "Jeg tror alting er spejlvendt, højre og
+  venstre… den ting man skal skyde for at åbne porten er til højre for
+  porten — den burde være til venstre." DOM: geometri, ikke controls.
+  JS-referencen kalder `flipZAxisCM(state.parsed)` (vr-game.js:220/241) på
+  hele den indlæste verden FØR rendering; motoren renderede rå CM-koordinater
+  (+X east, +Z north) med Bevy-kamera der kigger −Z = CM south → spejlvendt
+  billede. Bekræftet i kilde: vr-render.js:1873-1878 "After the world-Z flip…".
+- **flipZAxisCM portt 1:1 til dataparitet** (geom.rs + main.rs, 26 edits):
+  - Alle objekter: `origin[2] = -(origin[2] + size[2])` — geom.rs
+    `origin_size` + `flip_z()`-helper ved hver AABB-konsument i main.rs.
+  - Pyramider 8↔9: type-swap + `colors[0]↔colors[2]` (rendererens
+    side-index-konvention omnummererer ±Y-facetterne).
+  - Pyramider 4-7: SIMULTAN ordinate-mirror `ord[1] = sz − ord[3]`,
+    `ord[3] = sz − ord[1]` (JS bruger temp-variabler; kun at mirrere uden
+    swap vrider side 0/2 — JS field notes' "wrong base shape" for brønde/
+    tagsektioner/løbegård)
+  - Polyliner/polygoner 10-14: alle z-ordinater negerede (absolute coords).
+  - Entrances: bar z-negation, 255-sentinel bevaret. Grupper:
+    `delta_z = −file-delta` (JS `assembleGroup` læser flippen; child0's
+    size-led cancellation i deltaet — udledt og verificeret mod kilde).
+  - Konsumenter flippet: collider_aabb, support_aabb, shot_targets,
+    area_start, entrance_spawn, area_geo-centre, portal_pose,
+    dest_travel_yaw, scan_active_from, portal_render-aperturer,
+    portal_viewpoints, render-view/portal-pipeline/portal-stats-kameraer.
+  - `entrance_yaw` bruger nu `map_castle_yaw` (JS-formlen `(sv−90) mod 360`,
+    post-flip-verden); `castle_heading` (ubeklædt piecewise) slettet.
+- **Verifikation**: build grønt (1m24s), 21/21 engine-tests (aktiverings-
+  testens frac ≈ 0.325 mirror-invariant) + alle data-golden ustraffede
+  (raw), smoke EXIT=0, spawn-audit first-session CLEAR (6 overlaps = uændret
+  vand-obj 3), bot 30s uden panics/dødsfald (7 skud/4 brug), GPU-readback
+  ved spawn: 37 % non-sort i eksakte EGA-farver (baseline-konsistent),
+  portal-stats: grid-total 257 = 257 MATCH mod B148, 0:58/180:60 ≈
+  JS 0:59/180:60.
+- **Residual (follow-up)**: portal-stats' ±90-split er spejlvendt mod JS
+  (os -90:62/90:77 vs JS -90:79/90:59) — blandede akse-døre flips R → −R
+  under world-flip, mens pose-konstanterne (TIE_BREAK_FLIPS, side-logik)
+  blev kalibreret pra-flip. Portal-pose ±90 er egen follow-up (B148-område);
+  world-flippen i sig selv er JS-præcis.
+- Strafe-fixet forbliver korrekt post-flip: højrehåndet system,
+  forward = (−sinθ, 0, −cosθ) ⇒ right = (cosθ, 0, −sinθ) — flippen ændrer
+  geometri, ikke camera-konventionen.
+- **Næste**: bruger-retest på 4CE (release build launchet): gate-eksemplaret
+  (key-objekt til VENSTR for porten), A/D-strafe, mus-look, LMB-skud
+  (klik 1 = capture, klik 2 = skyd). Derefter portal-pose ±90-undersøgelse
+  og N09-redeploy (tmpfiles-ruten; upload skal fornyes med strafe-fix + flip).
 
 ### Self-test: intro-tekst fixet + GPU-readback er sandhedskilden (2026-12-24)
 - **Intro-tekst laegdeling rettet**: baggrunden (90%-alpha) dækkede teksten
@@ -592,8 +640,9 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - **"Black" debug areas 16/25/30/36 were facing, not rendering**: spawns kept the
   identity yaw while geometry sits to the side/behind. Fixed: `entrance_yaw()`
   applies the entrance `rot` (5·size_units[1]) on setup/restart/GOTO, converting
-  ScummVM heading → engine yaw via θ = −(h+90) (engine world is UNFLIPPED CM
-  coords; NOT the three.js Z-flip −90° baked into vr-render.js mapCastleYaw).
-  Area-1 ent 26: rotY 140 → heading 310 → yaw 320° (rasteriser sweep + GPU
-  readback confirm ~20–40 % geometry there vs ~0 % at 220°/identity).
+  ScummVM heading → engine yaw. Since the turn-53 world-Z flip (26d54f6) this
+  is JS `mapCastleYaw` itself: θ = (sv−90) mod 360 (pre-flip it was
+  θ = −(h+90) in unflipped CM coords — area-1 ent 26 rotY 140 → sv 310 →
+  yaw 220°, the mirror about 270° of the old 320°; the flipped GPU
+  readback confirms a full scene at the spawn).
 - Smoke still EXIT=0 (103/104 areas reachable, 21 unit tests green).
