@@ -347,9 +347,23 @@ fn build_area_meshes(
     }
 }
 
+/// Nudge a position out of colliders along ±x (used for spawn safety).
+fn nudge_out(ad: &AreaData, mut x: f32, z: f32) -> f32 {
+    if !blocked(&ad.colliders, ad.floor_y, x, z) {
+        return x;
+    }
+    for &dx in &[4.0f32, -4.0, 8.0, -8.0, 12.0, -12.0] {
+        x += dx;
+        if !blocked(&ad.colliders, ad.floor_y, x, z) {
+            return x;
+        }
+        x -= dx;
+    }
+    x
+}
+
 /// Player start position for an area: centre of the bounding box, nudged
-/// out of colliders. (Entrance-precise GOTO arrival deferred — needs the
-/// entrance pairing tables; the centre works for all CM areas today.)
+/// out of colliders.
 fn area_start(ad: &AreaData, gd: &GameData) -> Vec3 {
     let scale = area_scale(gd, ad.area_id);
     let mut min = Vec3::splat(f32::MAX);
@@ -372,17 +386,35 @@ fn area_start(ad: &AreaData, gd: &GameData) -> Vec3 {
         max = max.max(p + s);
     }
     let centre = (min + max) * 0.5;
-    let mut start = Vec3::new(centre.x, ad.floor_y + EYE_HEIGHT, centre.z);
-    if blocked(&ad.colliders, ad.floor_y, start.x, start.z) {
-        for &dx in &[4.0f32, -4.0, 8.0, -8.0, 12.0, -12.0] {
-            start.x += dx;
-            if !blocked(&ad.colliders, ad.floor_y, start.x, start.z) {
-                break;
-            }
-            start.x -= dx;
-        }
+    let x = nudge_out(ad, centre.x, centre.z);
+    Vec3::new(x, ad.floor_y + EYE_HEIGHT, centre.z)
+}
+
+/// GOTO arrival placement (ScummVM traverseEntrance semantics, via the JS
+/// port's positionRigForArrival):
+/// - entrance == 0: keep the player's current XZ (gotoArea skips traverse).
+/// - entrance > 0: place at that entrance object's XZ; a 255 position byte
+///   means "keep the current coordinate on this axis".
+/// - Feet Y is always the target area's floor (the JS rig has floor-snap
+///   physics; this engine does not, and entrance origin Y is unreliable —
+///   e.g. area 2 entrance 37 has Y=0).
+/// - Dead references (38/275 in CMEDF: the entrance id exists in neither
+///   source nor target area) fall back to the area centre.
+fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)) -> Vec3 {
+    if entrance == 0 {
+        let x = nudge_out(ad, cur_xz.0, cur_xz.1);
+        return Vec3::new(x, ad.floor_y + EYE_HEIGHT, cur_xz.1);
     }
-    start
+    if let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) {
+        let scale = area_scale(gd, ad.area_id);
+        let w = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+        let x = if o.pos_units[0] == 255 { cur_xz.0 } else { w(o.pos_units[0]) };
+        let z = if o.pos_units[2] == 255 { cur_xz.1 } else { w(o.pos_units[2]) };
+        let x = nudge_out(ad, x, z);
+        return Vec3::new(x, ad.floor_y + EYE_HEIGHT, z);
+    }
+    // Dead reference → area centre.
+    area_start(ad, gd)
 }
 
 fn setup(
@@ -672,11 +704,10 @@ fn player_control(
         }
         if let Some(ad2) = gs.areas.get(&target) {
             let ad2c = ad2.clone_area();
-            player.pos = area_start(&ad2c, &gd);
+            player.pos = entrance_spawn(&ad2c, &gd, entrance, (player.pos.x, player.pos.z));
             gs.was_blocked = false;
         }
         gs.needs_rebuild = true;
-        let _ = entrance; // entrance-precise placement deferred (see area_start)
     }
 
     // ── Rebuild meshes if FCL mutated visibility ──────────────────────
@@ -724,6 +755,17 @@ fn smoke() -> i32 {
     let mut obj_fcl_gotos = 0usize;
     let mut conn_edges = 0usize;
     let mut bad_conns = 0usize;
+    let mut conn_resolvable = 0usize;
+    let mut conn_dead_refs = 0usize;
+
+    // Type-0 entrance ids per area (GOTO arrival resolvability check).
+    let mut entrance_ids: HashMap<u8, HashSet<u8>> = HashMap::new();
+    for a in &gd.db.areas {
+        if let Ok(objs) = parse_area_objects(&gd.dec, a.offset, a.object_count, a.scale) {
+            entrance_ids.insert(a.area_id,
+                objs.iter().filter(|o| o.obj_type == 0).map(|o| o.id).collect());
+        }
+    }
 
     for area in &gd.db.areas {
         let name = freescape_data::resolve_area_name(&gd.strings, area.area_id, area.name_index)
@@ -748,6 +790,18 @@ fn smoke() -> i32 {
                         eprintln!("area {}: connection obj {} → area {} NOT IN DB",
                             area.area_id, c.object_id, c.target_area);
                         bad_conns += 1;
+                        continue;
+                    }
+                    // Entrance resolvability (reported, not an error: CMEDF
+                    // has 38 dead refs — ids in neither source nor target).
+                    if c.target_entrance == 0
+                        || entrance_ids.get(&c.target_area)
+                            .map(|ids| ids.contains(&c.target_entrance))
+                            .unwrap_or(false)
+                    {
+                        conn_resolvable += 1;
+                    } else {
+                        conn_dead_refs += 1;
                     }
                 }
 
@@ -858,7 +912,8 @@ fn smoke() -> i32 {
         vm_runs, vm_executed, vm_mutations, vm_gotos);
     println!("smoke-objfcl: {} runs, {} executed, {} gotos",
         obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
-    println!("smoke-nav: {} connection edges, {} bad targets", conn_edges, bad_conns);
+    println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs",
+        conn_edges, bad_conns, conn_resolvable, conn_dead_refs);
     if failed > 0 || bad_conns > 0 {
         1
     } else {

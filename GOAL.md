@@ -53,13 +53,17 @@
    int8 (250 = -6). Score unclamped; energy/shield clamped [0, max].
 6. BITNOTEQ semantics: "skip region if bit != value" — region RUNS when
    bit == value (easy to invert when writing tests).
+7. **38/275 GOTO entrance ids are dead refs** — the id exists in neither
+   the source nor the target area (verified against the JS parser). Fall
+   back to area centre. Entrance origin Y is unreliable (area 2 ent 37
+   has Y=0): use the target area's floor for feet Y — the JS rig has
+   floor-snap physics, this engine does not.
 
 ### Next steps
 1. **Portals (plan milestone 3)**: doorway rendering + stencil portals
    (port `vr-portals.js` design; read the B147–B178 field notes first).
-2. VM refinement: entrance-precise GOTO arrival (currently area centre),
-   PRINT text resolution from CMLE strings, SOUND/SPFX engine effects,
-   cinematic GOTO (multi-step) handling.
+2. VM refinement: PRINT text resolution from CMLE strings, SOUND/SPFX
+   engine effects, cinematic GOTO (multi-step) handling.
 3. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
 4. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
@@ -74,6 +78,9 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Entrance-præcis GOTO-ankomst: entré-XZ (255-byte = behold
+  akse), fødder = målgivers gulv, døde refs → arealcen. Smoke tæller
+  resolvability: 237/275 resolvable, 38 døde refs (KEY FINDING #7).
 - **2026-12-24** — Smoke udvidet: objekt-niveau FCL (dørskripterne, typ 1–14)
   køres under COLLIDED+SHOT: 1766 runs, 420 executed, 318 gotos — verifierer
   3.2-koblingens eksakte stier uden GUI.
