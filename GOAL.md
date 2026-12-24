@@ -137,6 +137,37 @@
 
 ## Session log (newest first)
 
+### Turn 67: N09-deploy #4 — SUCCES (ray-parity + sigtekort) — afventer bruger-retest (2026-12-24)
+
+- **Håndovering (turn 66)**: bundle `freescape_turn65` (570707 bytes,
+  sha256 `cfaebaf7…c131`) uploadet til litterbox (`2pjnr8.zip`) +
+  catbox (`lx8vjh.zip`), byte-verificeret sender-side. Dækkede ray-
+  parity-fiksen (6e9e1c7); main.rs-blob `74bfbadd…`, geom.rs uændret
+  `512e78fa…`.
+- **Delegerapport (turn 67, run ordinal 5, fuldført 22:18:42Z)**:
+  - Download-sha256 match (litterbox direkte — korrekt URL, ingen
+    fallback nødvendig).
+  - Commit-linje `6e9e1c7` ✓; blob-hashs `74bfbadd…`/`512e78fa…` ✓
+    (geom.rs byte-identisk — uændret siden deploy #2).
+  - Backups `.bak-turn65`; kilde-tjek: `pick_ray_target` ×7,
+    `ShotTarget` ×13, `crosshair` ×3 ✓.
+  - x11-release-build exit 0; tests exit 0 (49 data + 6 golden +
+    20 engine — de 2 audio-gated sfx-tests køres ikke på N09, som
+    kjent: 22 upstream → 20 her).
+  - Installéret binær sha256 `bf0e3cf4…2120` (ny — ander end deploy
+    #3's `956dfd1d…`).
+  - `--smoke` exit 0 (104 areas, 2533 objects, 11204 triangles, 1896
+    colliders, 0 failures); `--smoke-spawn-audit` "first-session spawn
+    CLEAR" (6 lethal overlaps som info).
+  - Window-appen ikke startet (constraint overholdt); rollback
+    dokumenteret (bak-turn65).
+- **Status**: goals trin (2) er fuldført 2. gang — N09 har nu ray-
+  parity + sigtekort. Trin (3) bruger-retest kræver brugeren → goal
+  blocked. Brugeren skal klikke skrivebords-genvejen og tjekke:
+  (a) skyd hullet i muren ved porten — buen (id 2, SHOT:3) / pladen
+  (id 28, SHOT:22) skal nu affyre, (b) sigtekortet (rav '+') er
+  synligt, (c) græs/sky/tracer uændret.
+
 ### Turn 65: Skud i hullet ved porten triggede noget + sigtekort — fuld JS-parity raycast (2026-12-24)
 
 - **Bruger-retest (deploy #3)**: skuddet synligt ✓ og græsset grønt ✓ —

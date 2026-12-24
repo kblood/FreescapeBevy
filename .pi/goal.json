@@ -1,17 +1,17 @@
 {
-  "status": "active",
+  "status": "blocked",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 66 (cyklus-turn 6): N09-deploy #4 håndoveret til delegate — bundle freescape_turn65 (570707 bytes, sha256 cfaebaf7...c131, sender-side verificeret på litterbox https://litter.catbox.moe/2pjnr8.zip + catbox https://files.catbox.moe/lx8vjh.zip) dækkler ray-parity + sigtekort (6e9e1c7); main.rs-blob 74bfbadd..., geom.rs uændret 512e78fa.... Delegate kører (run ordinal 5); rapport ventes via wake. Derefter: bruger-retest (port-hul + sigtekort).",
+  "note": "2026-12-24 turn 67 (cyklus-turn 6): N09-deploy #4 SUCCES — delegerapport verificeret: sha256 cfaebaf7...c131 match; commit 6e9e1c7; blobs 74bfbadd/512e78fa; kilde-tjek pick_ray_target x7 + ShotTarget x13 + crosshair x3; x11-build exit 0; tests 49+6+20 grønt; binær bf0e3cf4...2120 (ny); --smoke 0 failures; spawn-audit CLEAR; app ikke startet. Trin (1) shot-feedback (tracer + port-fiks + sigtekort) og trin (2) deploy er complete; trin (3) bruger-retest kræver brugeren.",
   "steps": [
-    "Afvent N09-delegate rapport (deploy #4: build/test/install/smoke) — verificér binær-sha256 + kildekrav (pick_ray_target/ShotTarget/crosshair)",
-    "Bruger-retest på N09: skyd hullet ved porten (buens SHOT-program skal affyre) + sigtekort synlig + græs/sky/tracer uændret",
+    "Bruger-retest på N09 (klik genvejen): (a) skyd hullet i muren ved porten — buen (id 2)/pladen (id 28) skal nu affyre, (b) sigtekort (rav '+') synligt, (c) græs/sky/tracer uændret",
+    "Hvis retest-fejl: symptomer → ny parity-jagt (raycast-parity er nu JS-ekakt; næste mistænkte: range 24 m vs JS ~256 m, eller zone-specifik geometri)",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 5,
+  "turns": 6,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T22:18:01.447Z",
-  "nextAction": "Vent på delegate-rapport for deploy #4; verificér; derefter bruger-retest.",
-  "reason": "Aktiv cyklus — deploy #4 (ray-parity + sigtekort) håndoveret og kører; bruger-retest venter på deploy + brugeren.",
-  "next": "Delegate-rapport → verificér → bruger-retest → milepæl-lukning eller ny cyklus."
+  "updatedAt": "2026-12-24T22:18:22.464Z",
+  "nextAction": "Afvent brugerens retest-dom på N09 — deploy #4 er installeret og verificeret; brugeren skal selv starte spillet og skyde hullet ved porten.",
+  "reason": "Trin (1) shot-feedback og (2) N09-deploy #4 er fuldført og verificeret (binær bf0e3cf4..., smoke 0 failures). Trin (3) er brugerens retest — kræver brugeren, som skal klikke skrivebords-genvejen og skyde hullet ved porten.",
+  "next": "Retest-dom → milepæl lukket eller ny parity-cyklus; derefter startmenu/WebXR/3DCK/Amiga-C64."
 }
