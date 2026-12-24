@@ -3,7 +3,7 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: portals P0–P4 DONE headless (aperture → blit → pose → siblings → nesting) — next: port to the Bevy render path
+## Current milestone: parity — portals (headless + Bevy path), riddles, SOUND, cinematic GOTO, solidBox D1 and win/lose rules DONE — next: restart/end after win/lose + crush death
 
 **Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting**
 
@@ -137,6 +137,20 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Parity-trin, 3 commits: (1) **cinematic multi-hop GOTO**
+  (e12e45a): VM detekterer GOTO-kæder adskilt kun af REDRAWs (11 kægestart i
+  CM-data — drawbridge/church-roof-flingen er reel); engine takster hops à
+  150 ms via pending_goto +ører trailing bagefter. (2) **solidBox D1**
+  (dc456a3): typer 10-14 får collider fra ORDINATER alene (ScummVM
+  kollisionswalk har intet typefilter); +311 collider (1585→1896),
+  pass-through for COLLIDED-GOTO + diagonale linjer. (3) **win/lose**
+  (c5a07e8): opcode 19 → var 29 (castle.cpp:44 — CM-override, 63 var
+  Driller's); FclState-defaults = initGameState (shield 16/max 24, energy 1,
+  var8=128); castle_rules_tick (key sweep var32→31+bit, countdown 1/s,
+  spirits-meter 32+→64=timer-out via countdown=-1); win = bit 31 eller
+  areal 74 (besked 5), lose = shield 0 (stile! CM _noShieldMessage er TOM)
+  eller timeout (besked 1). Smoke-vm executed 543→335 — betingelser ser nu
+  autentiske start-vars. Næste: restart/end efter win/lose + crush-død.
 - **2026-12-24** — Bevy portal-sti + parity-start: (a) `portal_activation`
   system deler aktiveringsmatematik med headless-scanen (`scan_active_from`;
   unit test reproducerer headless frac 0.325). (b) `portal_render`: per

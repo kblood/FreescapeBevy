@@ -3,12 +3,11 @@
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
   "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: færdiggør P2-pose (build + --portal-stats histogram vs B148 {-90:79, 0:59, 90:59, 180:60} + smoke + commit), derefter P3 siblings/aktivering, så Bevy-render-stien. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
-    "P0-P4 portal-milepæl DONE headless (3e0546e..477bad4)",
-    "Bevy portal-stil DONE compile+boot: aktivering (e31c313), destination-kamerae + quads + Tonemapping::None (1a452fa)",
-    "Parity trin 1+2 DONE: riddle-resolution golden 22/128 (f7cd66f), SOUND/SPFX VM-record (440bccb) + rodio-SoundBank (d766bcd)",
-    "NÆSTE: kinematisk multi-step GOTO (startCinematicTeleport-reference i vr-fcl.js:475) — GOTO-kæder med REDRAW-filter + cinematic-eierskab af streamen",
-    "Derefter: solidBox-kollision, win/lose-goto-kæder; portal-tuning venter på visuel game-run",
-    "Senere: WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "P0-P4 portal-milepæl DONE headless; Bevy portal-stil DONE compile+boot (e31c313, 1a452fa)",
+    "Parity DONE: riddles (f7cd66f), SOUND VM+engine (440bccb, d766bcd), cinematic GOTO (e12e45a), solidBox D1 (dc456a3), win/lose rules (c5a07e8)",
+    "NÆSTE: restart/end-efter win/lose (endGame → restart-kæde) + crush-død (crushCheckAfterReveal) — begge ScummVM-authoritative (castle.cpp:434-450, vr-fcl.js:32-50)",
+    "Derefter: gruppe-animationer (STARTANIM/LOOP/AGAIN-paced resume som JS deferred FCL), fald/gravity-død, HUD-message-visning i spillet",
+    "Portal-tuning venter på visuel game-run; derefter WebXR (4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
   "turns": 1,
   "maxTurns": 40,
