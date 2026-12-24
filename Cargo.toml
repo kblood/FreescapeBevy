@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/freescape-data", "crates/freescape-engine"]
+
+# Keep dev builds reasonable; Bevy deps benefit from opt-level on hot paths.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

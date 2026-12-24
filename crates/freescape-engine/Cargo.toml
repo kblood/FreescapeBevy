@@ -1,0 +1,16 @@
+[package]
+name = "freescape-engine"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+freescape-data = { path = "../freescape-data" }
+# Same feature diet as OpenCityBevy: no audio/UI/fonts yet (milestone 1 is
+# geometry + walk only; HUD comes with the FCL/message work).
+bevy = { version = "=0.20.1", default-features = false, features = [
+    "std", "multi_threaded", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",
+    "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_mesh", "bevy_shader",
+    "bevy_camera", "bevy_color", "keyboard", "mouse",
+] }

@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: 1 — object parse done, Bevy renderer next
+## Current milestone: 1 — Bevy renderer built, visual check pending
 
-**Status: object-level parse COMPLETE (2026-12-24), 13/13 tests green**
+**Status: engine bygger (2026-12-24), 13/13 tests green**
 
 ### Done
 - [x] Repo skeleton + AGENTS.md + GOAL.md
@@ -16,27 +16,36 @@
       **golden: 2125 objects across 104 areas, 0 mismatches** (type, origin,
       size vs `export_new`)
 - [x] Scheduled wake-up task: daily 04:15, continues GOAL.md autonomously
+- [x] **Milestone 1 engine compiled**: root workspace + `freescape-engine`
+      (Bevy 0.20.1): `palette.rs` (EGA 16), `geom.rs` (cube/rectangle/
+      pyramid/polygon → triangles, ScummVM gfx.cpp face-colour mapping),
+      `main.rs` (area load, colour-grouped meshes, FPS rig, WASD+mouse,
+      sky from area flags). `cargo build` OK.
 
-### Next steps (milestone 1 — Bevy renderer)
-1. Root `Cargo.toml` workspace + `crates/freescape-engine` Bevy 0.20.1 crate
-   (match other GameDev projects' pin: `bevy = "=0.20.1"`)
-2. `freescape-data`: add `parse_all_areas()` convenience + entrance/exit
-   classification hooks (raw FCL kept; classification lands with milestone 2)
-3. Engine: load area 1 (WILDERNESS), build meshes from cubes/rectangles/
-   pyramids/polygons (type→geometry table in ScummVM `area.cpp`), EGA palette
-   via `map_ega_color`, flat shading
-4. First-person rig: WASD + mouse, collision via AABBs (see castle-ir notes:
-   `solidBox` vs `rawExtent` distinction matters)
-5. Run on desktop, screenshot WILDERNESS, compare against `area_1.obj` render
+### Next steps (milestone 1 — rest)
+1. Smoke-test the binary WITHOUT opening a blocking window in CI:
+   add a `--smoke` mode (like OpenCityBevy) that builds the scene headless
+   and exits; NEVER run the plain binary from an agent shell (it hangs).
+2. Verify WILDERNESS visually: user runs `cargo run -p freescape-engine`, 
+   compares against `C:\Modding\CastleMaster\export_new\area_1.obj`.
+3. Collision: AABB walk (solidBox vs rawExtent distinction from castle-ir).
+4. Then milestone 2: FCL VM.
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
 - Group offsets use `v > 127 ? v - 255 : v` (128 → -127, not two's complement)
 - Export file order ≠ DB offset order; match areas by `area_id`
 - Golden `origin`/`size` are f64 (scale division can be fractional)
+- Bevy 0.20 API: `Camera { clear_color }` separate from `Camera3d::default()`;
+  `AccumulatedMouseMotion` resource (not EventReader); `CursorOptions.grab_mode`;
+  `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
 
+- **2026-12-24** — Milestone 1 engine: workspace root + freescape-engine
+  (Bevy 0.20.1), palette/geom/main written, `cargo build` OK. Smoke-run af
+  plain binary HÆNGER (window blocking) — tilføj `--smoke` headless mode.
+  Basalt opdateret: 280k ctx (int8 KV), 32768 max output.
 - **2026-12-24** — Object parse done: `objects.rs` (types 0–15, groups, colours,
   ordinates, raw FCL). Golden `tests/golden_objects.json` (2125 objects, 104
   areas) — 0 mismatches. 13/13 tests green. Scheduled daily wake-up created.
