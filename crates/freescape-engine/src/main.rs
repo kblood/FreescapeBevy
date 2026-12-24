@@ -1161,6 +1161,88 @@ fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition, sf
     }
 }
 
+/// ScummVM area.cpp:438-448 + group.cpp:206-217: a visible, non-destroyed
+/// GROUP (type 15) child overlapping the player box crushes the player.
+/// Child boxes come from `shot_targets` — render AABBs of types 1-14,
+/// exactly the geometric children Group::collides tests. CM message 3
+/// ("CRUSHED"); _soundIndexCrushed = -1 → the crush is silent.
+fn crushed_by_groups(
+    objects: &[freescape_data::FObject],
+    states: &HashMap<u8, ObjState>,
+    shot_targets: &[(u8, [f32; 3], [f32; 3])],
+    pmin: [f32; 3],
+    pmax: [f32; 3],
+) -> bool {
+    let overlaps = |mn: &[f32; 3], mx: &[f32; 3]| {
+        pmin[0] < mx[0]
+            && pmax[0] > mn[0]
+            && pmin[1] < mx[1]
+            && pmax[1] > mn[1]
+            && pmin[2] < mx[2]
+            && pmax[2] > mn[2]
+    };
+    objects.iter().any(|o| {
+        if o.obj_type != 15 {
+            return false;
+        }
+        o.child_ids.iter().any(|&cid| {
+            let st = states
+                .get(&cid)
+                .copied()
+                .unwrap_or(ObjState {
+                    invisible: false,
+                    destroyed: false,
+                });
+            if st.invisible || st.destroyed {
+                return false;
+            }
+            shot_targets
+                .iter()
+                .find(|(id, _, _)| *id == cid)
+                .map(|(_, mn, mx)| overlaps(mn, mx))
+                .unwrap_or(false)
+        })
+    })
+}
+
+/// initGameState() + gotoArea(_startArea, _startEntrance)
+/// (freescape.cpp:785-788): fresh FCL state, start area, start placement.
+/// Cached AreaData stays (areas map); meshes rebuild via needs_rebuild.
+fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
+    let area_ids = gs.area_ids.clone();
+    let areas = std::mem::take(&mut gs.areas);
+    *gs = GameState {
+        fcl: FclState::default(),
+        obj_states: HashMap::new(),
+        current_area: gd.db.start_area,
+        area_ids,
+        areas,
+        needs_rebuild: true,
+        pending_goto: None,
+        cinematic: None,
+        game_over: false,
+        game_won: false,
+        spirits_meter: 32,
+        last_minute_half: i64::MAX,
+        countdown: CASTLE_COUNTDOWN_INIT,
+        countdown_acc: 0.0,
+        keys_collected: Vec::new(),
+        timer: 0.0,
+        was_blocked: false,
+        inside_ids: HashSet::new(),
+    };
+    area_data(gd, gs, gd.db.start_area);
+    if let Some(ad) = gs.areas.get(&gd.db.start_area) {
+        player.pos = area_start(ad, gd);
+    }
+    player.yaw = 0.0;
+    player.pitch = 0.0;
+    println!(
+        "  RESTART: area {} entrance {}",
+        gd.db.start_area, gd.db.start_entrance
+    );
+}
+
 /// Castle Master per-tick rules, ScummVM-authentic: tryToCollectKey +
 /// countdown + spirits meter (castle.cpp:1335-1360), then the win/lose
 /// checks (castle.cpp:423-432 + freescape.cpp:878-910). Called every
@@ -1298,7 +1380,16 @@ fn player_control(
     // Castle Master rules: key sweep, countdown, spirits meter, win/lose.
     castle_rules_tick(&mut gs, &gd, time.delta_secs());
     if gs.game_over || gs.game_won {
-        return; // frozen until restart (end screen/restart is a later step)
+        // ScummVM shows a fullscreen end/game-over screen and waits for a
+        // key, then initGameState() + gotoArea(_startArea, _startEntrance)
+        // (freescape.cpp:785-788). R/Enter/Space restarts here.
+        if keys.just_pressed(KeyCode::KeyR)
+            || keys.just_pressed(KeyCode::Enter)
+            || keys.just_pressed(KeyCode::Space)
+        {
+            restart_game(&mut gs, &gd, &mut player);
+        }
+        return;
     }
 
     // Capture the cursor on click; release with Escape.
@@ -1499,6 +1590,21 @@ fn player_control(
             );
         }
         gs.needs_rebuild = true;
+    }
+
+    // ── Crush check (ScummVM area.cpp:438-448, freescape.cpp:931-938) ──
+    if !gs.game_over && !gs.game_won {
+        const PR: f32 = 0.9; // blocked_by's PLAYER_RADIUS
+        const PH: f32 = 5.0; // PLAYER_HEIGHT
+        let pmin = [player.pos.x - PR, floor_y, player.pos.z - PR];
+        let pmax = [player.pos.x + PR, floor_y + PH, player.pos.z + PR];
+        if crushed_by_groups(&objects_snapshot, &states_snapshot, &shot_targets, pmin, pmax) {
+            gs.game_over = true;
+            println!(
+                "  GAME OVER (crushed): {}",
+                resolve_message(&gd.strings, &gd.riddles, 3)
+            );
+        }
     }
 
     // ── Rebuild meshes if FCL mutated visibility ──────────────────────
@@ -3097,6 +3203,68 @@ mod tests {
             was_blocked: false,
             inside_ids: HashSet::new(),
         }
+    }
+
+    fn synth_obj(obj_type: u8, id: u8, child_ids: Vec<u8>) -> freescape_data::FObject {
+        freescape_data::FObject {
+            obj_type,
+            flags: 0,
+            id,
+            pos_units: [0, 0, 0],
+            size_units: [0, 0, 0],
+            colors: Vec::new(),
+            ordinates: Vec::new(),
+            child_ids,
+            offset1: [0, 0, 0],
+            offset2: [0, 0, 0],
+            fcl_bytes: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn crush_detects_visible_group_child() {
+        // Group (type 15) with one geometric child whose render AABB
+        // overlaps the player box → crushed.
+        let objects = vec![
+            synth_obj(15, 1, vec![2]),
+            synth_obj(1, 2, vec![]),
+        ];
+        let states: HashMap<u8, ObjState> = HashMap::new();
+        let targets = vec![(2u8, [0.0, 0.0, 0.0], [2.0, 5.0, 2.0])];
+        let pmin = [-0.5, 0.0, -0.5];
+        let pmax = [0.5, 5.0, 0.5];
+        assert!(crushed_by_groups(&objects, &states, &targets, pmin, pmax));
+        // A destroyed or invisible child does not crush.
+        let mut st = HashMap::new();
+        st.insert(2u8, ObjState { invisible: false, destroyed: true });
+        assert!(!crushed_by_groups(&objects, &st, &targets, pmin, pmax));
+        st.insert(2u8, ObjState { invisible: true, destroyed: false });
+        assert!(!crushed_by_groups(&objects, &st, &targets, pmin, pmax));
+        // A child with no render box (not in shot_targets) does not crush.
+        assert!(!crushed_by_groups(&objects, &states, &[], pmin, pmax));
+        // A disjoint player box does not crush.
+        assert!(!crushed_by_groups(&objects, &states, &targets, [9.0, 0.0, 9.0], [10.0, 5.0, 10.0]));
+    }
+
+    #[test]
+    fn restart_resets_to_start() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.current_area = 99;
+        gs.game_over = true;
+        gs.fcl.shield = 0;
+        gs.keys_collected.push(5);
+        gs.countdown = -1;
+        let mut player = Player { pos: Vec3::ZERO, yaw: 1.0, pitch: 0.5 };
+        restart_game(&mut gs, &gd, &mut player);
+        assert!(!gs.game_over && !gs.game_won);
+        assert_eq!(gs.current_area, gd.db.start_area);
+        assert_eq!(gs.fcl.shield, 16); // initGameState
+        assert_eq!(gs.countdown, CASTLE_COUNTDOWN_INIT);
+        assert!(gs.keys_collected.is_empty());
+        assert!(gs.needs_rebuild);
+        assert_eq!(player.yaw, 0.0);
+        assert_ne!(player.pos, Vec3::ZERO); // placed at the start area
     }
 
     #[test]
