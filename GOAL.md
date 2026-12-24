@@ -137,6 +137,17 @@
 
 ## Session log (newest first)
 
+### Status-HUD renderer endelig 2026-12-24 (40e21aa)
+- Statuslinje (top): `<nøgler> · <score %07d> · <styrke-tier> · <ånder \`dstregeret>` med
+  spillets egne CM-streng (141, 135+shield/6, 133, jf. castle.cpp:523-544);=beskedlinje (bund).
+- **Rodårsager** til at HUD aldrig var synt: to manglende bevy-features —
+  `default_font` (uden FiraMono-asset: måling = 0 højde) og `bevy_sprite_render`
+  (SpriteRenderPlugin fraværende: tekst aldrig ekstraheret/tegnet). bevy_ui-tekst
+  målede men tegnede heller ikke (samme extractor).
+- Løsning: Text2d i pixel-koordinater tegnet af overlay-Camera2d (order 1, clear None);
+  pixel-verificeret (status 2092 hvide px, besked 4084 hvide px).
+- Deploy-rezept (`--no-default-features --features x11`) genverificeret: EXIT=0.
+
 ### ACTIVATED-dækning auditeret 2026-12-24
 - `--smoke-activate`: **528 objekter med ACTIVATED-programmer, alle 528
   ray-hittable** (typer 1-14) — F-stien dækker hele interaktionsfladen.
