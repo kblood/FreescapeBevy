@@ -1166,6 +1166,34 @@ fn smoke() -> i32 {
         }
     }
     println!("smoke-portal: {} doorways tested, {} showing destination geometry", portal_tested, portal_ok);
+    // smoke-portal-sib: activation-only scan (projection, no rendering)
+    // over room-centre AND door-approach viewpoints: how many areas show
+    // at least one activatable aperture, and the max sibling count.
+    let mut sib_areas = 0usize;
+    let mut sib_max = 0usize;
+    for a in gd.db.areas.iter() {
+        if a.area_id == 255 {
+            continue;
+        }
+        let src = match area_geo(&gd, a.area_id) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        let mut m = 0usize;
+        for (vcam, vyaw) in portal_viewpoints(&src) {
+            let n = scan_active_portals(&src, vcam, vyaw, 320, 240).len();
+            if n > m {
+                m = n;
+            }
+        }
+        if m > 0 {
+            sib_areas += 1;
+        }
+        if m > sib_max {
+            sib_max = m;
+        }
+    }
+    println!("smoke-portal-sib: {} areas show >=1 activatable aperture, max siblings {}", sib_areas, sib_max);
     if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || (portal_tested > 0 && portal_ok == 0) {
         1
     } else {
@@ -1466,6 +1494,13 @@ fn map_castle_yaw(y: f32) -> f32 {
 /// Doorways whose tie-break the JS PoC confirmed wrong by direct evidence
 /// (vr-portals.js TIE_BREAK_FLIPS: a68/o5 and a3/o2).
 const TIE_BREAK_FLIPS: [(u8, u8); 2] = [(68, 5), (3, 2)];
+
+/// P3 activation rule (vr-portals.js): an aperture counts as an active
+/// portal when its screen-space silhouette covers at least this fraction
+/// of the viewport (~58 px at 720p there), and at most MAX_SIBLINGS are
+/// composited per frame.
+const PORTAL_MIN_SCREEN_FRAC: f32 = 0.08;
+const MAX_SIBLINGS: usize = 10;
 
 /// Reciprocal-aperture travel yaw — port of vr-portals.js `destTravelYawDeg`.
 /// "From the destination room's OWN aperture toward the arrival point": find
@@ -1871,6 +1906,262 @@ fn portal_pipeline(
     ))
 }
 
+/// Shoelace polygon area.
+fn poly_area(p: &[[f32; 2]]) -> f32 {
+    let n = p.len();
+    if n < 3 {
+        return 0.0;
+    }
+    let mut a = 0.0;
+    for i in 0..n {
+        let j = (i + 1) % n;
+        a += p[i][0] * p[j][1] - p[j][0] * p[i][1];
+    }
+    a.abs() * 0.5
+}
+
+/// Sutherland–Hodgman clip of a 2D polygon against the screen rect
+/// [0, w] × [0, h]. Activation must measure VISIBLE area: an aperture
+/// entirely off-screen still projects a large hull (area 1.16 screens at
+/// x=-6400 measured on a2/o16) and must not activate.
+fn clip_poly_rect(poly: &[[f32; 2]], w: usize, h: usize) -> Vec<[f32; 2]> {
+    let wf = w as f32;
+    let hf = h as f32;
+    let mut out = poly.to_vec();
+    for edge in 0..4 {
+        if out.is_empty() {
+            break;
+        }
+        let mut inp = std::mem::take(&mut out);
+        let n = inp.len();
+        out.reserve(n + 1);
+        for i in 0..n {
+            let a = inp[i];
+            let b = inp[(i + 1) % n];
+            let da = edge_val(edge, a, wf, hf);
+            let db = edge_val(edge, b, wf, hf);
+            if da >= 0.0 {
+                out.push(a);
+            }
+            if (da >= 0.0) != (db >= 0.0) {
+                let t = da / (da - db);
+                out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
+            }
+        }
+    }
+    out
+}
+
+fn edge_val(edge: usize, p: [f32; 2], w: f32, h: f32) -> f32 {
+    match edge {
+        0 => p[0],      // x >= 0
+        1 => w - p[0],  // x <= w
+        2 => p[1],      // y >= 0
+        _ => h - p[1],  // y <= h
+    }
+}
+
+/// Portals active from `cam`/`yaw`: every cross-area connection whose
+/// aperture silhouette covers >= PORTAL_MIN_SCREEN_FRAC of the screen
+/// (vr-portals.js findActivePortalsIn activation), sorted small→large and
+/// capped at MAX_SIBLINGS. Projection-only — no destination rendering.
+fn scan_active_portals(
+    src: &AreaGeo,
+    cam: [f32; 3],
+    yaw: f32,
+    w: usize,
+    h: usize,
+) -> Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> {
+    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+    let mut out: Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> = Vec::new();
+    for c in freescape_data::object_connections(&src.objects) {
+        if c.target_area == src.area_id {
+            continue;
+        }
+        let Some(apo) = src.objects.iter().find(|o| o.id == c.object_id) else {
+            continue;
+        };
+        let dmin = [
+            wcs(apo.pos_units[0]),
+            wcs(apo.pos_units[1]),
+            wcs(apo.pos_units[2]),
+        ];
+        let dmax = [
+            dmin[0] + wcs(apo.size_units[0]),
+            dmin[1] + wcs(apo.size_units[1]),
+            dmin[2] + wcs(apo.size_units[2]),
+        ];
+        let mut pts: Vec<[f32; 2]> = Vec::with_capacity(8);
+        for i in 0..8u8 {
+            let p = [
+                if i & 1 != 0 { dmax[0] } else { dmin[0] },
+                if i & 2 != 0 { dmax[1] } else { dmin[1] },
+                if i & 4 != 0 { dmax[2] } else { dmin[2] },
+            ];
+            if let Some(s) = raster::project(&mvp, p, w, h) {
+                pts.push(s);
+            }
+        }
+        let hull = convex_hull(&pts);
+        if hull.len() < 3 {
+            continue;
+        }
+        // Activation measures the VISIBLE part of the silhouette.
+        let clipped = clip_poly_rect(&hull, w, h);
+        let frac = poly_area(&clipped) / (w * h) as f32;
+        if frac < PORTAL_MIN_SCREEN_FRAC {
+            continue;
+        }
+        out.push((frac, c, hull));
+    }
+    out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    out.truncate(MAX_SIBLINGS);
+    out
+}
+
+/// Candidate viewpoints for the sibling scan: room centre at 8 yaws, plus
+/// one door-approach viewpoint per connection (stand between the area
+/// centre and the aperture, facing it — the gameplay moment where a
+/// doorway actually reaches the activation fraction).
+fn portal_viewpoints(src: &AreaGeo) -> Vec<([f32; 3], f32)> {
+    let mut vps = Vec::new();
+    let cam0 = [src.centre[0], src.floor_y + EYE_HEIGHT, src.centre[1]];
+    for &yy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+        vps.push((cam0, yy));
+    }
+    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
+    for c in freescape_data::object_connections(&src.objects) {
+        if c.target_area == src.area_id {
+            continue;
+        }
+        let Some(apo) = src.objects.iter().find(|o| o.id == c.object_id) else {
+            continue;
+        };
+        let amin = [
+            wcs(apo.pos_units[0]),
+            wcs(apo.pos_units[1]),
+            wcs(apo.pos_units[2]),
+        ];
+        let amax = [
+            amin[0] + wcs(apo.size_units[0]),
+            amin[1] + wcs(apo.size_units[1]),
+            amin[2] + wcs(apo.size_units[2]),
+        ];
+        let ctr = [
+            (amin[0] + amax[0]) * 0.5,
+            (amin[1] + amax[1]) * 0.5,
+            (amin[2] + amax[2]) * 0.5,
+        ];
+        let dx = ctr[0] - src.centre[0];
+        let dz = ctr[2] - src.centre[1];
+        let len = (dx * dx + dz * dz).sqrt();
+        if len < 0.5 {
+            continue;
+        }
+        let dist = 6.0f32.min(len * 0.7);
+        let cam = [
+            ctr[0] + dx / len * dist,
+            src.floor_y + EYE_HEIGHT,
+            ctr[2] + dz / len * dist,
+        ];
+        let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
+        vps.push((cam, yaw));
+    }
+    vps
+}
+
+/// `--render-portal <src> --siblings [--sweep]`: every activatable aperture
+/// blitted with its posed destination (small→large so bigger/nearer windows
+/// end up on top). Viewpoints: room centre + door approaches, best one wins.
+/// `--sweep` reports the off-axis stability curve.
+fn render_portal_siblings(src_area_id: u8, w: usize, h: usize, out_path: &str, sweep: bool) -> i32 {
+    let gd = load_game_data();
+    let src = match area_geo(&gd, src_area_id) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("render-portal: {}", e);
+            return 1;
+        }
+    };
+    // Pick the viewpoint showing the most active portals.
+    let mut best_vp: Option<([f32; 3], f32)> = None;
+    let mut active: Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> = Vec::new();
+    let mut best_score = (0usize, 0.0f32);
+    for vp in portal_viewpoints(&src) {
+        let act = scan_active_portals(&src, vp.0, vp.1, w, h);
+        let score = (act.len(), act.iter().map(|a| a.0).sum::<f32>());
+        if best_vp.is_none() || score > best_score {
+            best_vp = Some(vp);
+            best_score = score;
+            active = act;
+        }
+    }
+    let (cam, yaw) = best_vp.unwrap_or(([src.centre[0], src.floor_y + EYE_HEIGHT, src.centre[1]], 0.0));
+    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
+    for (frac, c, hull) in &active {
+        let dest = match area_geo(&gd, c.target_area) {
+            Ok(d) => d,
+            Err(_) => continue,
+        };
+        let (dpos, dyaw) = match portal_pose(&src, &dest, c, cam, yaw) {
+            Some(p) => (p.cam, p.yaw),
+            None => {
+                let dp = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
+                let mut b2 = (0usize, 0usize, 0.0f32);
+                for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+                    let dmv = raster::camera_mvp(dp, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+                    let dr2 = raster::render(&dest.tris, &dmv, dest.sky, w, h);
+                    let (d2, c2) = score_raster(&dr2, dest.sky);
+                    if (d2, c2) > (b2.0, b2.1) {
+                        b2 = (d2, c2, dy);
+                    }
+                }
+                (dp, b2.2)
+            }
+        };
+        let dmv = raster::camera_mvp(dpos, dyaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+        let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
+        let mut win = 0usize;
+        for y in 0..h {
+            for x in 0..w {
+                if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, hull) {
+                    continue;
+                }
+                win += 1;
+                let i = (y * w + x) * 3;
+                base.rgb[i] = dr.rgb[i];
+                base.rgb[i + 1] = dr.rgb[i + 1];
+                base.rgb[i + 2] = dr.rgb[i + 2];
+            }
+        }
+        println!(
+            "render-portal-sib: dest {} via obj {} frac {:.3} window {} px",
+            c.target_area, c.object_id, frac, win
+        );
+    }
+    if let Err(e) = base.save_bmp(out_path) {
+        eprintln!("render-portal: write {}: {}", out_path, e);
+        return 1;
+    }
+    println!(
+        "render-portal-sib: area {} yaw {} -> {} active portals, {} blitted ({}x{})",
+        src_area_id, yaw, active.len(), active.len(), w, h
+    );
+    if sweep {
+        for dy in [-25.0f32, -20.0, -15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0] {
+            let n = scan_active_portals(&src, cam, yaw + dy, w, h).len();
+            println!("render-portal-sweep: yaw {:+.0} -> {} active", dy, n);
+        }
+    }
+    if active.is_empty() {
+        1
+    } else {
+        0
+    }
+}
+
 /// `--render-portal [src] [--to dest] [--out file.bmp] [--w --h]`: render
 /// one doorway with its destination visible through the aperture.
 fn render_portal() -> i32 {
@@ -1880,6 +2171,8 @@ fn render_portal() -> i32 {
     let mut out = String::from("render_portal.bmp");
     let mut w = 640usize;
     let mut h = 480usize;
+    let mut siblings = false;
+    let mut sweep = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1904,11 +2197,18 @@ fn render_portal() -> i32 {
         } else if a == "--h" && i + 1 < args.len() {
             h = args[i + 1].parse().unwrap_or(h);
             i += 1;
+        } else if a == "--siblings" {
+            siblings = true;
+        } else if a == "--sweep" {
+            sweep = true;
         }
         i += 1;
     }
     let gd = load_game_data();
     let want = src_area.unwrap_or(gd.db.start_area);
+    if siblings {
+        return render_portal_siblings(want, w, h, &out, sweep);
+    }
     match portal_pipeline(&gd, want, want_dest, w, h) {
         Ok((o, img)) => {
             if let Err(e) = img.save_bmp(&out) {
