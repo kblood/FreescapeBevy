@@ -25,7 +25,7 @@ use freescape_data::{
     parse_area_objects, parse_dos_db, parse_fcl, parse_global_conditions,
     rolling_xor_decrypt,
 };
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 mod geom;
@@ -368,6 +368,8 @@ struct GameState {
     /// HUD message line (JS showHud equivalent) + seconds left.
     hud_message: String,
     hud_timer: f32,
+    /// Queued HUD messages (JS state.js:302-335 hudQueue parity): max 4, FIFO.
+    hud_queue: VecDeque<(String, f32)>,
     /// Group animation runtime state, keyed by (area_id, group_id). Persists
     /// across area re-entry (ScummVM area-owned Groups; JS initGroupAnimations
     /// C2). Restart replaces GameState wholesale = Group::reset.
@@ -384,6 +386,10 @@ struct GameState {
     /// Crawl stance (ScummVM k8bitVariableCrawling var 30; JS heightIndex 0).
     crawling: bool,
     timer: f32,
+    /// Intro/title-plate state (JS vr-intro.js parity): active from launch
+    /// until any key/click dismisses it after INTRO_READY_SECS.
+    intro_active: bool,
+    intro_elapsed: f32,
     /// Was the player blocked last frame (COLLIDED object-FCL edge detect).
     was_blocked: bool,
     /// Object ids whose volume contains the player last frame (walk-through
@@ -773,23 +779,23 @@ fn setup(
         keys_collected: Vec::new(),
         hud_message: String::new(),
         hud_timer: 0.0,
+        hud_queue: VecDeque::new(),
         group_anims: HashMap::new(),
         anim_acc: 0.0,
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
-        crawling: false,        timer: 0.0,
+        crawling: false,
+        timer: 0.0,
+        intro_active: true,
+        intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
     };
     area_data(&gd, &mut gs, want);
-    // Startup control hint (the original had no HUD; UX aid — the first
-    // session had no visible way to learn the controls).
-    set_hud(
-        &mut gs,
-        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
-        12.0,
-    );
+    // The controls hint moved to intro-dismiss (JS vr-intro.js shows the
+    // welcome message there; folding both into one HUD line keeps the
+    // original's "no visible way to learn the controls" UX aid).
     let ad = gs.areas.get(&want).expect("start area loaded").clone_area();
     println!("area {} ({}): {} objects, {} colliders, {} condition blocks",
         ad.area_id, ad.name, ad.objects.len(), ad.colliders.len(), ad.condition_blocks.len());
@@ -839,6 +845,10 @@ fn setup(
     // it the UI root nodes have no camera to composite through (Bevy 0.20
     // renders UI through the highest-order camera of the primary window,
     // and the 3D pass alone does not pick the text up).
+    // TEMP experiment: FREESCAPE_NO_UI=1 skips the overlay camera + HUD text
+    // to isolate the dark-capture ((28,28,29) lift) into 3D-pass vs UI-pass;
+    // FREESCAPE_NO_TEXT=1 keeps the camera but skips the Text2d entities.
+    if std::env::var("FREESCAPE_NO_UI").is_err() {
     commands.spawn((
         Camera2d,
         Camera {
@@ -857,6 +867,7 @@ fn setup(
     // overlay Camera2d (order 1, no clear) over the 3D view — the official
     // Bevy 0.20 text2d pattern. (bevy_ui text measured but never drew; the
     // 2D-text extractor is the only consumer of TextLayoutInfo.)
+    if std::env::var("FREESCAPE_NO_TEXT").is_err() {
     commands.spawn((
         Text2d::new(""),
         TextFont { font_size: FontSize::Px(26.0), ..default() },
@@ -874,6 +885,56 @@ fn setup(
         Transform::from_translation(Vec3::new(0.0, 320.0, 0.0)),
         StatusText,
     ));
+
+    // Intro/title plate (JS vr-intro.js parity): overlay text on a dark
+    // backdrop; the world stays visible behind (the JS plate shows area 1
+    // the same way). Flat EGA-ish colours; the prompt blinks via
+    // intro_update. XR note: the JS plate is a head-locked 3D quad — under
+    // OpenXR this overlay must become world/eye-locked (milestone-4 work).
+    commands.spawn((
+        Sprite {
+            custom_size: Some(Vec2::new(1600.0, 1000.0)),
+            color: Color::srgba(0.05, 0.03, 0.01, 0.9),
+            ..default()
+        },
+        Mesh2d(meshes.add(Plane3d::default().mesh().size(1600.0, 1000.0))),
+        Transform::from_translation(Vec3::new(0.0, 0.0, -1.0)),
+        IntroBackdrop,
+    ));
+    commands.spawn((
+        Text2d::new("CASTLE  MASTER"),
+        TextFont { font_size: FontSize::Px(72.0), ..default() },
+        TextColor(Color::srgb(1.0, 1.0, 0.333)),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(0.0, 80.0, 0.0)),
+        IntroTitle,
+    ));
+    commands.spawn((
+        Text2d::new("Freescape Engine  ·  Bevy Port"),
+        TextFont { font_size: FontSize::Px(24.0), ..default() },
+        TextColor(Color::srgb(0.667, 0.667, 0.667)),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(0.0, 0.0, 0.0)),
+        IntroSub,
+    ));
+    commands.spawn((
+        Text2d::new("Originally by Incentive Software, 1990"),
+        TextFont { font_size: FontSize::Px(20.0), ..default() },
+        TextColor(Color::srgb(0.533, 0.533, 0.533)),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(0.0, -45.0, 0.0)),
+        IntroCredit,
+    ));
+    commands.spawn((
+        Text2d::new(""),
+        TextFont { font_size: FontSize::Px(28.0), ..default() },
+        TextColor(Color::srgb(1.0, 0.933, 0.733)),
+        Text2dShadow::default(),
+        Transform::from_translation(Vec3::new(0.0, -260.0, 0.0)),
+        IntroPrompt,
+    ));
+    }
+    }
 }
 
 impl AreaData {
@@ -1443,12 +1504,16 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         keys_collected: Vec::new(),
         hud_message: String::new(),
         hud_timer: 0.0,
+        hud_queue: VecDeque::new(),
         group_anims: HashMap::new(),
         anim_acc: 0.0,
         under_fire: false,
         sensor_acc: 0.0,
         creature_armed: false,
-        crawling: false,        timer: 0.0,
+        crawling: false,
+        timer: 0.0,
+        intro_active: false, // restart does NOT re-show the intro (JS startIntro is boot-only)
+        intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
     };
@@ -1854,17 +1919,52 @@ fn sensor_tick(gs: &mut GameState, dt: f32) {
 
 /// Per-frame sensor tick wrapper.
 fn tick_sensors(mut gs: ResMut<GameState>, time: Res<Time>) {
-    if gs.game_over || gs.game_won {
+    if gs.game_over || gs.game_won || gs.intro_active {
         return;
     }
     sensor_tick(&mut gs, time.delta_secs());
 }
 
 /// Show a HUD message for `secs` seconds (JS showHud(text, ms) equivalent).
+/// JS state.js:302-317 showHud parity: if the current message is still live
+/// and the new text differs, queue it (max 4, dedup on tail); otherwise show
+/// immediately.
 fn set_hud(gs: &mut GameState, text: &str, secs: f32) {
-    gs.hud_message = text.to_string();
-    gs.hud_timer = secs;
+    if !gs.hud_message.is_empty() && gs.hud_timer > 0.0 {
+        if gs.hud_message == text {
+            return;
+        }
+        if let Some((tail_text, _)) = gs.hud_queue.back() {
+            if tail_text == text {
+                return;
+            }
+        }
+        if gs.hud_queue.len() >= 4 {
+            gs.hud_queue.pop_front();
+        }
+        gs.hud_queue.push_back((text.to_string(), secs));
+    } else {
+        gs.hud_message = text.to_string();
+        gs.hud_timer = secs;
+    }
 }
+
+/// JS vr-intro.js:106 — dismiss allowed 2.5 s after launch ("lets the intro
+/// settle"); the prompt then blinks at 1 Hz (vr-intro.js:65).
+const INTRO_READY_SECS: f32 = 2.5;
+
+/// Intro/title-plate markers (JS vr-intro.js parity) — the overlay set shown
+/// from launch until dismissed.
+#[derive(Component)]
+struct IntroTitle;
+#[derive(Component)]
+struct IntroSub;
+#[derive(Component)]
+struct IntroCredit;
+#[derive(Component)]
+struct IntroPrompt;
+#[derive(Component)]
+struct IntroBackdrop;
 
 /// HUD message entity marker (Text2d line at the bottom centre).
 #[derive(Component)]
@@ -1875,6 +1975,53 @@ struct HudText;
 struct StatusText;
 
 /// Decay the HUD timer and sync the Text2d entity.
+/// Intro title-plate tick (JS vr-intro.js updateIntro): elapsed clock +
+/// 1 Hz blinking dismiss prompt ("loading..." before the 2.5 s gate).
+fn intro_update(
+    mut gs: ResMut<GameState>,
+    mut prompt_q: Query<&mut Text2d, With<IntroPrompt>>,
+    time: Res<Time>,
+) {
+    if !gs.intro_active {
+        return;
+    }
+    gs.intro_elapsed += time.delta_secs();
+    if let Ok(mut p) = prompt_q.single_mut() {
+        p.0 = if gs.intro_elapsed < INTRO_READY_SECS {
+            "loading...".to_string()
+        } else if (gs.intro_elapsed * 2.0).floor() as i32 % 2 == 0 {
+            "CLICK OR PRESS ANY KEY TO BEGIN".to_string()
+        } else {
+            String::new()
+        };
+    }
+}
+
+/// Hide the whole title plate once dismissed (JS dismissIntro() removes the
+/// intro group from the scene).
+fn intro_visibility(
+    mut q: Query<
+        &mut Visibility,
+        Or<(
+            With<IntroTitle>,
+            With<IntroSub>,
+            With<IntroCredit>,
+            With<IntroPrompt>,
+            With<IntroBackdrop>,
+        )>,
+    >,
+    gs: Res<GameState>,
+) {
+    let vis = if gs.intro_active {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    };
+    for mut v in q.iter_mut() {
+        *v = vis;
+    }
+}
+
 fn hud_message_update(
     mut text_q: Query<(&mut Text2d, &mut Visibility, &mut Transform), With<HudText>>,
     mut gs: ResMut<GameState>,
@@ -1882,6 +2029,14 @@ fn hud_message_update(
 ) {
     if gs.hud_timer > 0.0 {
         gs.hud_timer -= time.delta_secs();
+    }
+    // JS advanceHudQueue (state.js:322-335): when the current message expires
+    // and the queue is non-empty, advance to the next one.
+    if gs.hud_timer <= 0.0 && !gs.hud_queue.is_empty() {
+        if let Some((text, secs)) = gs.hud_queue.pop_front() {
+            gs.hud_message = text;
+            gs.hud_timer = secs;
+        }
     }
     for (mut t, mut vis, mut xf) in text_q.iter_mut() {
         if gs.hud_timer > 0.0 && !gs.hud_message.is_empty() {
@@ -2105,6 +2260,27 @@ fn player_control(
                 println!("DIAG no main camera! mesh_entities={}", n_mesh);
             }
         }
+    }
+    // Intro/title gate (JS vr-intro.js parity): the title plate owns the
+    // screen until any key or click after INTRO_READY_SECS (attachDesktop-
+    // Dismiss: keydown OR mousedown); movement, look, shoot and activate
+    // stay frozen meanwhile (the JS main loop early-returns on isIntroActive).
+    if gs.intro_active {
+        if gs.intro_elapsed >= INTRO_READY_SECS
+            && (keys.get_just_pressed().next().is_some()
+                || mouse_btn.just_pressed(MouseButton::Left))
+        {
+            gs.intro_active = false;
+            // JS dismissIntro(): showHud('Welcome to Castle Master', 3000);
+            // folded with the controls hint (the original had no visible way
+            // to learn the controls).
+            set_hud(
+                &mut gs,
+                "Welcome to Castle Master · WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
+                12.0,
+            );
+        }
+        return;
     }
     if gs.game_over || gs.game_won {
         // ScummVM shows a fullscreen end/game-over screen and waits for a
@@ -2737,6 +2913,7 @@ fn smoke_spawn_audit() -> i32 {
         keys_collected: Vec::new(),
         hud_message: String::new(),
         hud_timer: 0.0,
+        hud_queue: VecDeque::new(),
         group_anims: HashMap::new(),
         anim_acc: 0.0,
         under_fire: false,
@@ -2744,6 +2921,8 @@ fn smoke_spawn_audit() -> i32 {
         creature_armed: false,
         crawling: false,
         timer: 0.0,
+        intro_active: false,
+        intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
     };
@@ -3428,12 +3607,16 @@ fn smoke() -> i32 {
                     keys_collected: Vec::new(),
                     hud_message: String::new(),
                     hud_timer: 0.0,
+                    hud_queue: VecDeque::new(),
                     group_anims: HashMap::new(),
                     anim_acc: 0.0,
                     under_fire: false,
                     sensor_acc: 0.0,
                     creature_armed: false,
-                    crawling: false,                    timer: 0.0,
+                    crawling: false,
+                    timer: 0.0,
+                    intro_active: false,
+                    intro_elapsed: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
                 };
@@ -3762,6 +3945,7 @@ fn render_view() -> i32 {
     let mut w = 640usize;
     let mut h = 480usize;
     let mut auto = false;
+    let mut spawn = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -3789,6 +3973,8 @@ fn render_view() -> i32 {
             i += 1;
         } else if a == "--auto" {
             auto = true;
+        } else if a == "--spawn" {
+            spawn = true;
         }
         i += 1;
     }
@@ -3849,12 +4035,20 @@ fn render_view() -> i32 {
     }
     let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
 
-    // Camera at the bounding-box centre, eye height.
-    let pos = [
-        (min_p[0] + max_ps[0]) * 0.5,
-        floor_y + EYE_HEIGHT,
-        (min_p[2] + max_ps[2]) * 0.5,
-    ];
+    // Camera at the bounding-box centre, eye height — or, with --spawn, at
+    // the authentic first-session pose: entrance_spawn(start_area,
+    // start_entrance) XZ (same semantics as game setup, b649ed9), so window
+    // captures and this rasterizer can be compared at the SAME view.
+    let mut cx = (min_p[0] + max_ps[0]) * 0.5;
+    let mut cz = (min_p[2] + max_ps[2]) * 0.5;
+    if spawn && want == gd.db.start_area {
+        if let Some(e) = objects.iter().find(|o| o.obj_type == 0 && o.id == gd.db.start_entrance) {
+            cx = wc(e.pos_units[0]);
+            cz = wc(e.pos_units[2]);
+            println!("render-view: --spawn pose: entrance {} at ({:.1}, {:.1})", gd.db.start_entrance, cx, cz);
+        }
+    }
+    let pos = [cx, floor_y + EYE_HEIGHT, cz];
     let sky_f = palette::sky_colour(&gd.db.color_map, area.flags);
     let sky = [
         (sky_f[0] * 255.0) as u8,
@@ -5039,7 +5233,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update))
+        .add_systems(Update, (intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update))
         .run();
 }
 #[cfg(test)]
@@ -5067,12 +5261,16 @@ mod tests {
             keys_collected: Vec::new(),
             hud_message: String::new(),
             hud_timer: 0.0,
+            hud_queue: VecDeque::new(),
             group_anims: HashMap::new(),
             anim_acc: 0.0,
             under_fire: false,
             sensor_acc: 0.0,
             creature_armed: false,
-            crawling: false,            timer: 0.0,
+            crawling: false,
+            timer: 0.0,
+            intro_active: false,
+            intro_elapsed: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
         }
@@ -5570,5 +5768,47 @@ mod tests {
             "bounding-box centre must overlap water plate 3 (got {:?})",
             at_centre
         );
+    }
+
+    /// Intro timing constants pinned to the JS reference (vr-intro.js:106
+    /// 2.5 s dismiss gate; :65 1 Hz blink via floor(elapsed * 2) % 2).
+    #[test]
+    fn intro_timing_matches_js_reference() {
+        assert!(2.4 < INTRO_READY_SECS && INTRO_READY_SECS == 2.5);
+        let blink_on = |t: f32| (t * 2.0).floor() as i32 % 2 == 0;
+        assert!(blink_on(0.0) && blink_on(0.4));
+        assert!(!blink_on(0.6) && !blink_on(1.6));
+    }
+
+    /// HUD queue behaviour pinned to JS state.js:302-335 (showHud +
+    /// advanceHudQueue): max 4 queued, dedup on identical text, FIFO advance.
+    #[test]
+    fn hud_queue_matches_js_reference() {
+        let mut gs = rules_gs();
+        // First message shows immediately.
+        set_hud(&mut gs, "AAA", 2.0);
+        assert_eq!(gs.hud_message, "AAA");
+        assert!(gs.hud_timer > 0.0);
+        assert!(gs.hud_queue.is_empty());
+        // Second message while first is live → queued, not shown.
+        set_hud(&mut gs, "BBB", 3.0);
+        assert_eq!(gs.hud_message, "AAA"); // still showing first
+        assert_eq!(gs.hud_queue.len(), 1);
+        // Duplicate of current message → ignored.
+        set_hud(&mut gs, "AAA", 1.0);
+        assert_eq!(gs.hud_queue.len(), 1); // not queued
+        // Duplicate of tail → ignored.
+        set_hud(&mut gs, "BBB", 1.0);
+        assert_eq!(gs.hud_queue.len(), 1); // not queued again
+        // Fill to max (4), then a 5th evicts the front.
+        set_hud(&mut gs, "CCC", 1.0);
+        set_hud(&mut gs, "DDD", 1.0);
+        set_hud(&mut gs, "EEE", 1.0);
+        assert_eq!(gs.hud_queue.len(), 4);
+        assert_eq!(gs.hud_queue.front().unwrap().0, "BBB");
+        set_hud(&mut gs, "FFF", 1.0);
+        assert_eq!(gs.hud_queue.len(), 4);
+        assert_eq!(gs.hud_queue.front().unwrap().0, "CCC"); // BBB evicted
+        assert_eq!(gs.hud_queue.back().unwrap().0, "FFF");
     }
 }
