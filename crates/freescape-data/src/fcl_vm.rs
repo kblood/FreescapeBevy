@@ -415,6 +415,14 @@ fn execute_effect(
             }
             sync_mirrors(state);
         }
+        20 => {
+            // SETVAR: vars[idx] = value. The score/energy/shield mirrors are
+            // re-clamped by sync_mirrors (JS vr-fcl.js SETVAR case does the
+            // same; 43 SETVAR instructions in the CM data).
+            let idx = instr.source as usize % MAX_VARS;
+            state.vars[idx] = instr.destination as i32;
+            sync_mirrors(state);
+        }
         10 => {
             // SUBVAR by index (never clamped — instruction.cpp:546-554)
             let idx = instr.source as usize % MAX_VARS;
@@ -655,6 +663,20 @@ mod tests {
             self.objects.insert((area, id), state);
         }
         fn has_area(&self, area: u8) -> bool { self.areas.contains(&area) }
+    }
+
+    #[test]
+    fn test_setvar_writes_and_mirrors() {
+        // SETVAR v20=7 · SETVAR v61 (score)=500 · SETVAR v29 (shield)=99.
+        let ins = parse_fcl(&[0x14, 20, 7, 0x14, 61, 200, 0x14, 29, 99]);
+        assert_eq!(ins.len(), 3);
+        let mut view = TestView::new();
+        let mut state = FclState::default();
+        execute_stream(&ins, Condition::Collided, &mut view, &mut state);
+        assert_eq!(state.vars[20], 7);
+        assert_eq!(state.score, 200, "score mirror synced from var 61");
+        assert_eq!(state.shield, state.max_shield.min(99), "shield clamped");
+        assert_eq!(state.vars[29], 99, "raw var keeps the written value");
     }
 
     #[test]

@@ -2454,6 +2454,94 @@ fn player_control(
 /// hits render AABBs of LOCAL types 1..=14 only — entrances (0), groups
 /// (15) and global-area objects are NOT hittable, so any ACTIVATED object
 /// outside that set is a parity hole worth listing.
+/// FCL opcode coverage audit: every opcode byte present in the game data
+/// (object programs, area condition blocks, global blocks) must be either
+/// handled by the VM dispatch (fcl_vm.rs) or an explicitly documented
+/// inert/handled-elsewhere opcode. Hard-fails on unknown opcodes.
+fn smoke_fcl_coverage() -> i32 {
+    // Explicit arms in fcl_vm.rs (single + grouped match arms).
+    const VM_HANDLED: &[u8] = &[
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31,
+        32, 33, 34, 37, 44, 45, 46, 47,
+    ];
+    // Documented non-VM handling, each verified against ScummVM's
+    // 8bitDetokeniser.cpp and the JS reference (fcl_parser.js / vr-fcl.js):
+    //   0  NOP · 21 SWAPJET (jet mode, not in CM) · 22 UNUSED (ScummVM marks
+    //      22-24 unused; CM data still carries 14 — both references ignore)
+    //   25 SPFX (side channel) · 26 REDRAW (engine rebuild) · 27 DELAY (jiffy
+    //      block in the original; state applies instantly here, VR port only
+    //      refreshes) · 35 SCREEN (TODO/no-op in ScummVM 8-bit interpreter)
+    //   41 LOOP / 42 AGAIN (inert) · 48 EXECUTE (delegated)
+    //   39, 40, 43 — present in no reference decoder; data noise, ignored
+    //      by both ScummVM and the JS port.
+    // Anything else landing in a `_ => {}` wildcard is a parity gap.
+    const ELSEWHERE: &[u8] = &[0, 21, 22, 25, 26, 27, 35, 39, 40, 41, 42, 43, 48];
+
+    let gd = load_game_data();
+    let mut hist: Vec<u32> = vec![0; 64];
+    let mut programs = 0usize;
+    let mut instrs = 0usize;
+
+    let mut tally = |bytes: &Vec<u8>| {
+        if bytes.is_empty() {
+            return;
+        }
+        for i in parse_fcl(bytes) {
+            instrs += 1;
+            hist[i.opcode as usize % 64] += 1;
+        }
+    };
+
+    for area in &gd.db.areas {
+        if let Ok(objs) =
+            parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)
+        {
+            for o in objs.iter() {
+                if !o.fcl_bytes.is_empty() {
+                    programs += 1;
+                }
+                tally(&o.fcl_bytes);
+            }
+        }
+        for blk in parse_area_conditions(&gd.dec, area.offset, area.c_ptr) {
+            tally(&blk);
+        }
+    }
+    for blk in gd.global_conditions.iter() {
+        tally(blk);
+    }
+
+    let mut unknown: Vec<String> = Vec::new();
+    for (op, n) in hist.iter().enumerate() {
+        if *n == 0 {
+            continue;
+        }
+        let op = op as u8;
+        let kind = if VM_HANDLED.contains(&op) {
+            "vm"
+        } else if ELSEWHERE.contains(&op) {
+            "elsewhere"
+        } else {
+            unknown.push(format!("op{} x{}", op, n));
+            "UNHANDLED"
+        };
+        println!("  op {:2} x{:5}  {}", op, n, kind);
+    }
+    println!(
+        "fcl-coverage: {} programs, {} instructions, {} unknown opcodes",
+        programs,
+        instrs,
+        unknown.len()
+    );
+    if unknown.is_empty() {
+        println!("fcl coverage: OK");
+        0
+    } else {
+        println!("UNHANDLED: {}", unknown.join(", "));
+        1
+    }
+}
+
 fn smoke_activate() -> i32 {
     let gd = load_game_data();
     let mut total = 0usize;
@@ -4178,6 +4266,9 @@ fn main() {
     // binary from an agent shell — it opens a window and blocks.
     if std::env::args().any(|a| a == "--smoke-activate") {
         std::process::exit(smoke_activate());
+    }
+    if std::env::args().any(|a| a == "--smoke-fcl-coverage") {
+        std::process::exit(smoke_fcl_coverage());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
