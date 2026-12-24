@@ -95,6 +95,20 @@
    Keep `objects`/bounds/colliders LOCAL (a huge global floor cube, gid 129
    ~4000 units, would dominate area_start); only geometry uses the merged
    `render_objects`. 99/104 areas have globalStructureIds.
+13. **Riddles**: PRINT msgIdx >= 129 → fullscreen riddle (riddle = msg - 129),
+   parsed from CMLE @ 0xa80 (22 riddles, 128 lines; golden-verified vs JS
+   `parseCastleRiddles`). ALL 22 distinct PRINT ids in the CM campaign are
+   < 129 (max 127 "RECUPERATION") — campaign FCL never triggers a riddle;
+   the mechanism is implemented and ready if data uses it (matches
+   ScummVM/JS behaviour exactly).
+14. **SOUND/SPFX**: opcodes 15 (SOUND) / 28 (SYNCSND) recorded as
+   `FclEffects.sounds: Vec<(id, sync)>` — 50 requests across all object-FCL
+   runs. The original sample bank lives in a separate data file we don't
+   have; the JS port synthesises (vr-sound.js SOUND_TABLE, 10 ids) and so
+   does `sfx.rs` (rodio 0.23: MixerDeviceSink + Player/sound, NonZero
+   channel/rate types, custom mono SampleSource). ScummVM
+   stopAllSounds semantics: first sound of a stream cuts everything
+   ringing. Headless-safe: device probe → None = silent.
 
 ### Next steps
 1. **Bevy render path**: P0–P4 DONE headless — the proven pipeline (aperture
@@ -123,6 +137,18 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Bevy portal-sti + parity-start: (a) `portal_activation`
+  system deler aktiveringsmatematik med headless-scanen (`scan_active_from`;
+  unit test reproducerer headless frac 0.325). (b) `portal_render`: per
+  aktiv åbning offscreen `Camera3d` + `RenderTarget::Image` (RenderLayers-
+  isoleret), destinations-geometri på portalens lag, P2-pose, emissiv quad
+  i åbningen; `Tonemapping::None` + `tonemapping_luts`/`zstd_rust` features
+  (præcis EGA-palette). Boot-test ren. (c) Riddles: `riddles.rs` + golden
+  (22/128, 0 mismatches) + PRINT >= 129 wiring — campaign bruger aldrig
+  riddles (alle ids < 129). (d) SOUND: VM recorder (50 requests) + rodio-
+  syntetiseret SoundBank spejler vr-sound.js. Commits: `e31c313`, `1a452fa`,
+  `f7cd66f`, `440bccb`, `d766bcd`. Næste: kinematisk multi-step GOTO /
+  solidBox-kollision / win-lose-kæder; portal-tuning venter på game-run.
 - **2026-12-24** — Sort-rendering roget til bunds: to rod-sager, ikke
   camera. (1) Key-colour (raw index 0)-flader blev tegnet som sort i
   stedet for skippet (field notes §4: index 0 = key, aldrig tegnet) —

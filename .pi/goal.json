@@ -4,9 +4,10 @@
   "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: færdiggør P2-pose (build + --portal-stats histogram vs B148 {-90:79, 0:59, 90:59, 180:60} + smoke + commit), derefter P3 siblings/aktivering, så Bevy-render-stien. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
     "P0-P4 portal-milepæl DONE headless (3e0546e..477bad4)",
-    "Bevy portal-stil DONE compile+boot: step A aktivering (e31c313), step B+C destination-kamerae + teksturerede quads + Tonemapping::None (1a452fa)",
-    "NÆSTE: riddle-tekst-resolution (msgIdx >= 129 → parseCastleRiddles mod CMLE) + SOUND/SPFX opslagsstabeller — headless verificerbare parity-trin",
-    "Derefter: kinematisk multi-step GOTO, solidBox-kollision, win/lose-goto-kæder; portal-tuning venter på visuel game-run",
+    "Bevy portal-stil DONE compile+boot: aktivering (e31c313), destination-kamerae + quads + Tonemapping::None (1a452fa)",
+    "Parity trin 1+2 DONE: riddle-resolution golden 22/128 (f7cd66f), SOUND/SPFX VM-record (440bccb) + rodio-SoundBank (d766bcd)",
+    "NÆSTE: kinematisk multi-step GOTO (startCinematicTeleport-reference i vr-fcl.js:475) — GOTO-kæder med REDRAW-filter + cinematic-eierskab af streamen",
+    "Derefter: solidBox-kollision, win/lose-goto-kæder; portal-tuning venter på visuel game-run",
     "Senere: WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ]
 }
