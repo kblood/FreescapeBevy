@@ -10,11 +10,11 @@
     "Afvent: brugernes playtest-feedback → portal see-through/Y-flip + HUD/rikke-læsbarhed tuning",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 34,
+  "turns": 35,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T15:31:21.313Z",
-  "nextAction": "Naar screenshot-subagenten er færdig: re-capture ref-ours.png med fixet binær + sammenlign. Derefter brugernes N09-playtest.",
+  "updatedAt": "2026-12-24T15:45:00.000Z",
+  "nextAction": "Afvent: N09-deploy delegate (intro + HUD queue) + screenshot-subagent konvergens + brugernes playtest",
   "reason": null,
   "next": "Subagent + playtest-feedback afventes."
 }
