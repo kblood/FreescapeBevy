@@ -1,20 +1,20 @@
 {
   "status": "active",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy: (1) FÅ DET TIL AT VIRKE på N09 — brugerens første rigtigt playtest-klik gav en KDE-dialog i stedet for spillet; find og ret årsagen. (2) Visuel verifikation mod referencer (ScummVM + JS-port; optagelses-loop via Qwen4-subagent med thinking off). (3) Parity-tuning på fundne fejl (portal see-through/Y-flip, HUD/rikke-læsbarhed). Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24: Brugerens desktop-klik på N09 gav en grå KDE/Breeze-dialog (95,6% #AAAAAA, ingen spil-rendering) = start-fejl eller crash. VIGTIGT: SSH-ruten 192.168.50.17 peger NU på raspberrypi400 (DHCP-omtilkning) — N09 nås kun via T3-miljøet caldor-systemproductname (0ff366c7). Headless-smoke bestod på N09 ved install (cm-src-45/19919eb), så fejlen er specifik for windowed-kørsel (X11/Vulkan/wgpu?) eller også er install/genvej ødelagt. XR-integration (bevy_mod_openxr PR#212, Vulkan-only) bygger i baggrunden på Windows.",
+  "note": "2026-12-24: ROOT-CAUSE FUNDET + FAST (b649ed9): N09-døden var ikke et crash — spillet startede fint (Vulkan RTX 5090), men spawn-punktet var forkert: setup/restart brugte bounding-box-centrum i area 1, som ligger på vand-pladen (obj 3: drowning-program ADDVAR v29 -128 → øjeblikkelig GAME OVER). Originalen/spilleren starter ved entrance 26 (harmløs aktivérbar plade, obj 59). Fix: entrance_spawn + arrival-seed i setup og restart; regressionstest; 19/19 grønne; 25s vindues-run uden død. Grå KDE-dialog = sandsynligvis Plasma 'untrusted application launcher'-prompt (brugeren skal klikke 'Tillad opstart'ét gange). Gammelt SSH-IP 192.168.50.17 peger på raspberrypi400 (DHCP) — N09 nås via T3; delegate indsamler N09's aktuelle IP ved redeploy.",
   "steps": [
-    "N09-diagnose: delegate (haiku) på caldor-systemproductname undersøger install, .desktop, windowed-run stderr, Vulkan-ICD → rodårsage",
-    "Ret rodårsagen + genudrul til N09 (deploy-mønster via T3, IKKE den gamle SSH-IP)",
-    "Visuel verifikation: ScummVM-reference (C:\\Modding\\CastleMaster\\CastMa) + egen motor, capture-loop via Qwen4-subagent (thinking off)",
-    "Parity-tuning: portal-Y-flip (one-liner hvis bekræftet), HUD/rikke-læsbarhed",
-    "XR-build færdigt → commit bevy_mod_openxr PR#212-integration (xr-feature)",
-    "Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6)"
+    "Spawn-fix DONE lokalt (b649ed9): entrance_spawn(26) + arrival-seed i setup/restart + regressionstest — 19/19 grøn, 25s-run uden GAME OVER",
+    "N09-redeploy kører (delegate: patch → cargo test 19 → release-build x11 → install → windowed-verifikation; rapporterer also N09's nye IP)",
+    "Bruger: klik 'Tillad opstart' i KDE-dialogen ved fremtidige starter (engangs prompt for .desktop-filen)",
+    "Visuel verifikation: screenshot-loop-subagent (ScummVM-reference + egen motor) kører",
+    "XR-build (--features xr, bevy_mod_openxr PR#212) genstartet efter OxrSessionConfig::default()-fix",
+    "Derefter: portal/HUD-tuning fra playtest, startmenu, WebXR-milepæl 4, 3DCK (5), Amiga/C64 (6)"
   ],
   "turns": 1,
   "maxTurns": 60,
   "startedAt": "2026-12-24T14:53:43Z",
-  "updatedAt": "2026-12-24T14:53:53.695Z",
-  "nextAction": "Afvent N09-diagnose-delegate → ret rodårsage → genudrul → bed bruger om nyt playtest-klik. parallelt: færdiggør XR-build + commit.",
+  "updatedAt": "2026-12-24T15:10:09.395Z",
+  "nextAction": "Afvent N09-redeploy + screenshot-subagent + XR-build; derefter brugernes playtest-rapport → tuning.",
   "reason": null,
-  "next": "N09-diagnose returnerer rodårsage; derefter fix + redeploy."
+  "next": "Redeploy-resultat + XR-build + screenshots ind; derefter playtest-feedback."
 }
