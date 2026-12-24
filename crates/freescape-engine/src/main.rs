@@ -1852,30 +1852,39 @@ fn status_update(
     gs: Res<GameState>,
     gd: Res<GameData>,
 ) {
-    // Status line: strings 141 ("X KEYS COLLECTED"), 135+shield/6 (strength
-    // tier), 133 ("X DESTROYED") with the X-substitution castle.cpp does.
-    let shield = gs.fcl.vars[29].max(0).min(24) as usize;
-    let tier = (shield / 6).min(4);
-    let keys_n = gs.keys_collected.len();
-    let spirits = gs.fcl.vars[28].max(0);
-    let line = format!(
-        "{} · {:07} · {} · {}",
-        gd.strings
-            .get(141)
-            .map(|s| s.replace('X', &keys_n.to_string()))
-            .unwrap_or_else(|| format!("{} KEYS COLLECTED", keys_n)),
+    let line = status_line(
+        &gd.strings,
+        gs.keys_collected.len(),
         gs.fcl.vars[61],
-        gd.strings.get(135 + tier).map(|s| s.trim()).unwrap_or("?"),
-        gd.strings
-            .get(133)
-            .map(|s| s.replace('X', &spirits.to_string()))
-            .unwrap_or_else(|| format!("{} DESTROYED", spirits)),
+        gs.fcl.vars[29],
+        gs.fcl.vars[28],
     );
     for mut t in status_q.iter_mut() {
         if t.0 != line {
             t.0 = line.clone();
         }
     }
+}
+
+/// Pure status-line builder: "<keys> · <score %07d> · <strength tier> · <spirits>".
+/// Strings 141 ("X KEYS COLLECTED"), 135+shield/6 (strength tier word), 133
+/// ("X DESTROYED") with the X-substitution castle.cpp:523-544 does. Shield is
+/// clamped to 0..=24 so the tier index stays inside the word list.
+fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits: i32) -> String {
+    let tier = ((shield.max(0).min(24) as usize) / 6).min(4);
+    format!(
+        "{} · {:07} · {} · {}",
+        strings
+            .get(141)
+            .map(|s| s.replace('X', &keys.to_string()).trim().to_string())
+            .unwrap_or_else(|| format!("{} KEYS COLLECTED", keys)),
+        score,
+        strings.get(135 + tier).map(|s| s.trim()).unwrap_or("?"),
+        strings
+            .get(133)
+            .map(|s| s.replace('X', &spirits.to_string()).trim().to_string())
+            .unwrap_or_else(|| format!("{} DESTROYED", spirits)),
+    )
 }
 
 /// Castle Master per-tick rules, ScummVM-authentic: tryToCollectKey +
@@ -4359,6 +4368,33 @@ mod tests {
         assert_eq!(blocked_by(&colliders, 0.0, 0.0, 0.0, CRAWL_HEIGHT), None);
         assert!(blocked(&colliders, 0.0, 0.0, 0.0, 5.0));
         assert!(!blocked(&colliders, 0.0, 0.0, 0.0, CRAWL_HEIGHT));
+    }
+
+    #[test]
+    fn status_line_formats_cm_strings() {
+        // Real CM strings (probed from the language bank).
+        let strings: Vec<String> = (0..150)
+            .map(|i| match i {
+                133 => "X DESTROYED ".to_string(),
+                135 => "   WEAK   ".to_string(),
+                136 => " HEALTHY  ".to_string(),
+                137 => "  STRONG  ".to_string(),
+                138 => "  MIGHTY  ".to_string(),
+                139 => "HERCULEAN ".to_string(),
+                141 => "X KEYS COLLECTED ".to_string(),
+                _ => format!("str{i}"),
+            })
+            .collect();
+        // Start state: 0 keys, score 0, shield 16 (tier 2 = STRONG), 0 spirits.
+        assert_eq!(
+            status_line(&strings, 0, 0, 16, 0),
+            "0 KEYS COLLECTED · 0000000 · STRONG · 0 DESTROYED"
+        );
+        // Shield clamping: -5 and +99 both stay inside the word list.
+        assert!(status_line(&strings, 3, 12345, -5, 7).starts_with("3 KEYS COLLECTED · 0012345 ·"));
+        assert!(status_line(&strings, 3, 12345, 99, 7).contains("HERCULEAN"));
+        // Missing strings degrade to English fallbacks, never panic.
+        assert_eq!(status_line(&[], 2, 500, 16, 1), "2 KEYS COLLECTED · 0000500 · ? · 1 DESTROYED");
     }
 
     #[test]
