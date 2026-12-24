@@ -78,6 +78,11 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — VM hærdet: 2 fuzz-tests (3000 streame: tilfældige bytes +
+  structurerede flag/opcode-sekvenser, alle 4 triggers) verificerer
+  invarianter: bits ∈ {0,1}, energy/shield clamped, score↔vars[61]-mirror.
+  Fuzz'en fandt 2 test-prækriterie-bug (VM'n clamped/synkroniserer kun på
+  WRITE — korrekt per ScummVM). 40/40 tests.
 - **2026-12-24** — PRINT-resolution: FCL-beskeder slås op i CMLE-tavlen
   (direkte index; 8="NO EFFECT", 17="KEY COLLECTED"). Smoke: 22 distinkte
   beskeder verificeret over hele datasettet. Riddles (≥129) udskriver

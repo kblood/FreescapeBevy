@@ -424,6 +424,130 @@ fn toggle_vis(instr: &FclInstruction, view: &mut dyn AreaView, fx: &mut FclEffec
 }
 
 #[cfg(test)]
+mod fuzz_tests {
+    use super::*;
+    use crate::fcl::parse_fcl;
+
+    /// Deterministic xorshift64* — no rand dependency, reproducible seeds.
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            let mut x = self.0;
+            x ^= x >> 12;
+            x ^= x << 25;
+            x ^= x >> 27;
+            self.0 = x;
+            x.wrapping_mul(0x2545_F491_4F6C_DD1D)
+        }
+        fn byte(&mut self) -> u8 {
+            (self.next() >> 33) as u8
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n
+        }
+    }
+
+    struct FuzzView;
+    impl AreaView for FuzzView {
+        fn current_area(&self) -> u8 { 1 }
+        fn object(&self, _: u8, _: u8) -> Option<ObjState> { None }
+        fn set_object(&mut self, _: u8, _: u8, _: ObjState) {}
+        fn has_area(&self, _: u8) -> bool { true }
+    }
+
+    /// Invariants that must hold for ANY input stream under ANY trigger:
+    /// - no panic (the test failing IS the panic signal)
+    /// - bits stay in {0, 1}
+    /// - energy/shield stay clamped to [0, max]
+    /// - score mirrors vars[61]
+    #[test]
+    fn test_fuzz_random_streams() {
+        let mut rng = Rng(0x1234_5678_9ABC_DEF0);
+        let triggers = [
+            Condition::Collided,
+            Condition::Shot,
+            Condition::Timeout,
+            Condition::Activated,
+        ];
+        for iter in 0..2000 {
+            let len = rng.below(41) as usize; // 0..=40 bytes
+            let bytes: Vec<u8> = (0..len).map(|_| rng.byte()).collect();
+            let trigger = triggers[(iter % 4) as usize];
+            let instrs = parse_fcl(&bytes);
+
+            let mut state = FclState::default();
+            // Randomise starting state to explore skip paths and clamps.
+            // NOTE: energy/shield are seeded IN RANGE — the VM clamps on
+            // WRITE (opcodes 9/10/19 → sync_mirrors), per ScummVM; an
+            // out-of-range initial value is the caller's bug to prevent
+            // (the engine always starts valid). Score has no invariant.
+            for b in state.bits.iter_mut() {
+                *b = (rng.below(2)) as u8;
+            }
+            state.energy = rng.below(101) as i32; // 0..=max
+            state.shield = rng.below(101) as i32; // 0..=max
+            state.score = rng.below(1000) as i32 - 500;
+            // Mirror consistency: the VM syncs score↔vars[61] on WRITE
+            // (opcodes 1/9/10); seed both sides equal so the invariant
+            // "score == vars[61]" holds when no score opcode runs.
+            state.vars[VAR_SCORE] = state.score;
+
+            let mut view = FuzzView;
+            let _fx = execute_stream(&instrs, trigger, &mut view, &mut state);
+
+            // ── Invariants ────────────────────────────────────────────
+            for (i, b) in state.bits.iter().enumerate() {
+                assert!(*b <= 1, "iter {}: bit {} = {}", iter, i, b);
+            }
+            assert!(
+                (0..=state.max_energy).contains(&state.energy),
+                "iter {}: energy {} out of [0, {}]",
+                iter, state.energy, state.max_energy
+            );
+            assert!(
+                (0..=state.max_shield).contains(&state.shield),
+                "iter {}: shield {} out of [0, {}]",
+                iter, state.shield, state.max_shield
+            );
+            assert_eq!(state.score, state.vars[VAR_SCORE], "iter {}: score mirror", iter);
+        }
+    }
+
+    /// Longer streams with structured-ish bytes (flag bytes from real
+    /// conditions, opcodes 0..49) exercise skip regions harder.
+    #[test]
+    fn test_fuzz_structured_streams() {
+        let mut rng = Rng(0xDEAD_BEEF_CAFE_1234);
+        for iter in 0..1000 {
+            let mut bytes = Vec::new();
+            let n = 1 + rng.below(30);
+            for _ in 0..n {
+                // flag byte: random condition bits + opcode 0..=49
+                let cond = rng.below(4) << 6;
+                let op = rng.below(50);
+                bytes.push((cond | op) as u8);
+                // random argument bytes
+                let args = rng.below(3);
+                for _ in 0..args {
+                    bytes.push(rng.byte());
+                }
+            }
+            let instrs = parse_fcl(&bytes);
+            let trigger = if iter % 2 == 0 { Condition::Collided } else { Condition::Shot };
+            let mut state = FclState::default();
+            let mut view = FuzzView;
+            let _fx = execute_stream(&instrs, trigger, &mut view, &mut state);
+
+            for (i, b) in state.bits.iter().enumerate() {
+                assert!(*b <= 1, "iter {}: bit {} = {}", iter, i, b);
+            }
+            assert!((0..=state.max_energy).contains(&state.energy), "iter {} energy", iter);
+            assert!((0..=state.max_shield).contains(&state.shield), "iter {} shield", iter);
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::fcl::parse_fcl;
