@@ -31,7 +31,21 @@ use std::path::PathBuf;
 mod geom;
 mod palette;
 mod raster;
+#[cfg(feature = "audio")]
 mod sfx;
+#[cfg(not(feature = "audio"))]
+/// Audio-disabled build (deploy without libasound2-dev): the bank is always
+/// None — the engine already treats that as the silent headless path.
+mod sfx {
+    pub struct SoundBank;
+    impl SoundBank {
+        pub fn new() -> Option<SoundBank> {
+            None
+        }
+        pub fn stop_all(&mut self) {}
+        pub fn play(&mut self, _id: u8) {}
+    }
+}
 
 /// Eye height above the area floor, in metres (Freescape units / 32).
 const EYE_HEIGHT: f32 = 3.5;
