@@ -15,6 +15,6 @@
   "startedAt": "2026-12-24T14:53:43Z",
   "updatedAt": "2026-12-24T16:55:00.000Z",
   "nextAction": "N09 koerer nyeste kode (549a005: intro + HUD-koer + bevy_ui wash-fix + DIAG-fix, 19/19 tests, smoke EXIT=0). Afvent: brugernes playtest-feedback (portal see-through/Y-flip, HUD/rikke-laesbarhed) + screenshot-subagentens rapport.",
-  "reason": "Alle kodeaendringer landet (intro, HUD-koer, spawn-fix, spawn-audit). Afventer: (1) N09-deploy ffaerdig soe brugeren kan playteste, (2) brugernes playtest-feedback paa portal see-through/Y-flip + HUD/rikke-laesbarhed, (3) screenshot-subagent konvergens. Ingen flere autonome kodeaendringer moelige uden brugerinput.",
+  "reason": "Kode fuldt lande og deployet paa N09 (549a005: intro, HUD-koer, bevy_ui wash-fix, DIAG-fix; 19/19 tests, smoke EXIT=0). Alt autonome arbejde er goert — naeste skridt kraever brugeren: (1) playtest paa N09 (klik \"Tillad opstart\" ved Plasma-dialogen) og rapporter portal see-through/Y-flip + HUD/rikke-laesbarhed, (2) evt. WebXR-headset-test (milepael 4, kraever native OpenXR-runtime + WGPU_BACKEND=vulkan).",
   "next": "Subagent + playtest-feedback afventes."
 }
