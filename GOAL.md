@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity — world-Z-flip landet (26d54f6, spejlvendt verden rettet) — næst: N09-redeploy færdigt + bruger-retest på N09, derefter startmenu + WebXR (4)
+## Current milestone: parity-tuning — bruger-playtest N09: cull-fix bekræftet ("Det hjalp"); græs grønt (432cc1b) — næst: shot-tracer + hit-feedback, derefter fælles N09-deploy
 
-**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green — turn 55-56: flipZAxisCM-paritet landet (26d54f6), 21/21 engine-tests + smoke grønt; N09-redeploy kører via delegate (catbox-rute, hash-verificeret) — afvent rapport + bruger-retest på N09**
+**Status: ny goal-cyklus (turn 61) efter bruger-retest — ground fill landet (432cc1b: udendørs plan + ScummVM _colorPair-farvesemantik, grøn (0,170,0) verificeret i GPU-readback); himmel: sort er korrekt parity for zone 1; resterende: shot-tracer + crosshair/hit-feedback, derefter fælles deploy til N09**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -136,6 +136,56 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 61: græs grønt — udendørs ground fill med _colorPair-farve (432cc1b) (2026-12-24)
+
+- Bruger-retest af N09 (cull-fix-build): **"Det hjalp"** — geometri er
+  primært på plads. Ny feedback: (1) skyder ser ødelagt ud — ingen
+  synligt skud, kan ikke se hvor man rammer; (2) "Græs er også sort men
+  burde være grønt"; (3) usikker på himlen.
+- **Græs/grund-rodsag**: motoren havde intet ground fill. JS-porten
+  tegner en kæmpe plan `minY − 0.5` når zonen er udendørs
+  (vr-render.js:1809-1825); ScummVM-ækvivalenten er id-0 floor-objekt +
+  `isOutside()` (area.cpp:248/681) — zone 1 har ikke noget id-0-
+  objekt, så
+  grund-udtrykket kom kun fra dataplader (id 3: farver [0,1] =
+  key + sort) + sort sky-clearfarve.
+- **Farve-arkæologi (ScummVM autoritativ)**: `getRGBAtEGA`
+  (gfx.cpp:499-521) = `mapEGAColor(index)` (vores `map_ega_color` —
+  verificeret identisk inkl. 0/0xFF-assert) + kørselstids-`
+  _colorRemaps` (null i nyt spil) + **`_colorPair`-dither**: sættes for
+  de fire specielle zonefarver (castle.cpp:354-357: usualBg→extra[0],
+  underFireBg→extra[1], paper→extra[2], ink→extra[3]; low nibble =
+  primær, high nibble = dither-partner). Zone 1: flags=0x71 →
+  sky=1, ground=7=**paper** → pair 0x18 → low 8 → `mapEGAColor(8)=2`
+  → **grøn (0,170,0)** — grøn sort-dither er det autentiske EGA-
+  "græs"-look.
+- **Implementering** (build_area_meshes): plan 2048 m på
+  `minY − 0.5`, pair-bevidst farve (last-write-wins-rækkefølge
+  ink > paper > usual > underFire jf. ScummVM-tilordningsrækkefølge),
+  unlit + `cull_mode: None`, `AreaMesh`-marker → automatisk oprydning
+  ved rebuild. `ground_colour` (palette.rs:39) var allerede død kode;
+  den pair-bevidste logik ligger nu i mesh-builderen.
+- **Verifikation**: GPU-readback `shots/diag.bmp` (FREESCAPE_NO_INTRO +
+  FREESCAPE_DIAG): **(0,170,0) = 40.3% af billedet** — største farve;
+  øvrige farver eksakte EGA (sort himmel 19.4%, grå, cyan, mørkegrå,
+  blå, gul, brun). 21/21 tests, smoke 0 failures. Bemærk:
+  `--render-view` bruger raster.rs CPU-rasterizer (ikke Bevy-scenen) →
+  planet ses ikke der; diag.bmp er verifikationsvejen.
+- **Himmel**: zones 1 himmel = **sort er korrekt parity** (sky-nibble
+  1 → `mapEGAColor(1)=0` → EGA[0]; JS-default-temaet 'amiga'
+  kvantisering giver også sort). Vi kan trygt sige til brugeren:
+  himlen er korrekt.
+- **Datapladen id 3** (kæmpe 76×76 m plade på y=0, farver [0,1] =
+  key + sort) forbliver sort — data-tro i alle referencer
+  (ScummVM/JS); det grønne plan ses uden for pladens kant/ved
+  horisonten. Vil brugeren have pladen grøn også, er det en
+  data-afvigelse — kræver eksplicit beslutning.
+- **Næste**: shot-tracer (brugerens punkt (1)): JS `spawnShotTracer`
+  (vr-controllers.js:558-588) varmhvid linje 0xffeecc, fade 220 ms,
+  `depthTest: false`; `flashShotFeedback` (vr-game.js:913-930)
+  crosshair-flash 140 ms + centreret beskedbanner 1500 ms. Derefter
+  fælles N09-deploy (ground fill + tracer).
 
 ### Turn 60: global-room-merge-audit ren — cyklus udtømt, afventer retest-dom (2026-12-24)
 
