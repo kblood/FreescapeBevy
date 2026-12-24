@@ -16,6 +16,17 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_sprite", "bevy_sprite_render", "bevy_text", "default_font",
 ] }
 rodio = { version = "0.23.0", optional = true }
+# OpenXR via bevy_mod_openxr (community crate, awtterpip/bevy_oxr). Pinned to
+# the open PR #212 branch commit "Update to bevy 0.20 + openxrs 0.22"
+# (MaximilianHausen/bevy_oxr@bevy_0.20, e33b5252, CI-green, mergeable clean
+# as of 2026-12) — the only Bevy 0.20-capable OpenXR binding. NOTE: that PR
+# has the d3d12 graphics path commented out (graphics.rs:1-2), so XR sessions
+# are Vulkan-only; on Windows force the wgpu Vulkan backend when running XR.
+bevy_mod_openxr = {
+    git = "https://github.com/MaximilianHausen/bevy_oxr",
+    rev = "e33b525269a7bdb7016c7607d99839f94bac8ba7",
+    optional = true,
+}
 
 [features]
 default = ["audio"]
@@ -29,3 +40,7 @@ audio = ["dep:rodio"]
 # N09 (X11) deploys with: cargo build --release -p freescape-engine
 #   --no-default-features --features x11
 x11 = ["bevy/x11"]
+# OpenXR (milestone 4): native VR sessions via bevy_mod_openxr PR #212.
+# Default builds stay XR-free; enable with --features xr. Session graphics
+# are Vulkan-only on this PR (d3d12 path commented out upstream).
+xr = ["dep:bevy_mod_openxr"]

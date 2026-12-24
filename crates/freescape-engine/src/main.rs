@@ -795,7 +795,21 @@ fn setup(
         ad.area_id, ad.name, ad.objects.len(), ad.colliders.len(), ad.condition_blocks.len());
     println!("global conditions: {} blocks", gd.global_conditions.len());
 
-    let start = area_start(&ad, &gd);
+    // ScummVM start semantics: traverseEntrance(start_area, start_entrance).
+    // NOT the bounding-box centre (area_start): in area 1 the centre sits on
+    // the water plate (obj 3, Collided ADDVAR v29 -128 = instant drowning
+    // death), while entrance 26 lands on a benign activatable plate (obj 59).
+    let start = entrance_spawn(&ad, &gd, gd.db.start_entrance, (0.0, 0.0));
+    // Arrival seed: volumes under the spawn must not fire on the first frame
+    // (same rationale as the GOTO handler — the JS port suppresses the
+    // arrival frame; bounce-through bug).
+    let cid: HashSet<u8> = ad.colliders.iter().map(|(id, _, _)| *id).collect();
+    gs.inside_ids = inside_volumes(
+        &ad.shot_targets,
+        &cid,
+        (start.x, start.z),
+        start.y - EYE_HEIGHT,
+    );
 
     // Build meshes BEFORE moving resources into the world.
     build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
@@ -1255,7 +1269,18 @@ fn run_stream(
         area_ids,
         needs_rebuild,
     };
+    let shield_before = fcl.shield;
     let mut fx = freescape_data::execute_stream(instrs, trigger, &mut view, fcl);
+    #[cfg(debug_assertions)]
+    if std::env::var("FREESCAPE_TRACE").is_ok() {
+        for i in instrs.iter().filter(|i| i.condition == trigger) {
+            println!("    TRACE {} op={} src={} dst={}",
+                label, i.opcode, i.source, i.destination);
+        }
+        if fcl.shield != shield_before {
+            println!("    TRACE {} SHIELD {} -> {}", label, shield_before, fcl.shield);
+        }
+    }
     if !fx.executed {
         return false;
     }
@@ -1429,7 +1454,15 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     };
     area_data(gd, gs, gd.db.start_area);
     if let Some(ad) = gs.areas.get(&gd.db.start_area) {
-        player.pos = area_start(ad, gd);
+        // Same start semantics as setup: entrance placement + arrival seed.
+        player.pos = entrance_spawn(ad, gd, gd.db.start_entrance, (player.pos.x, player.pos.z));
+        let cid: HashSet<u8> = ad.colliders.iter().map(|(id, _, _)| *id).collect();
+        gs.inside_ids = inside_volumes(
+            &ad.shot_targets,
+            &cid,
+            (player.pos.x, player.pos.z),
+            player.pos.y - EYE_HEIGHT,
+        );
     }
     // Startup control hint (the original had no HUD; UX aid — the first
     // session had no visible way to learn the controls).
@@ -2004,6 +2037,15 @@ fn player_control(
     mesh_entities: Query<Entity, With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
 ) {
+    // TEMP DIAG probe (top of player_control)
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static D2: AtomicBool = AtomicBool::new(false);
+        if std::env::var("FREESCAPE_DIAG").is_ok() && !D2.swap(true, Ordering::Relaxed) {
+            println!("DIAG-TOP enter player_control elapsed={}", time.elapsed_secs());
+        }
+    }
     // Launch cinematic: pace the hops (150 ms each, vr-fcl.js), reusing the
     // proven pending_goto area-switch path; the tail runs after the last hop.
     let cine_due = gs
@@ -2044,6 +2086,26 @@ fn player_control(
 
     // Castle Master rules: key sweep, countdown, spirits meter, win/lose.
     castle_rules_tick(&mut gs, &gd, time.delta_secs());
+
+    // TEMP DIAG (FREESCAPE_DIAG=1): one-shot window-state dump for the
+    // grey-screen investigation (N09 "KDE dialog" repro).
+    #[cfg(debug_assertions)]
+    if std::env::var("FREESCAPE_DIAG").is_ok() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static DONE: AtomicBool = AtomicBool::new(false);
+        if time.elapsed_secs() > 3.0 && !DONE.swap(true, Ordering::Relaxed) {
+            let n_mesh = mesh_entities.iter().count();
+            if let Ok((t, c)) = cam_q.single() {
+                println!(
+                    "DIAG area={} pos={:?} cam_t={:?} clear={:?} mesh_entities={} game_over={}",
+                    gs.current_area, player.pos, t.translation, c.clear_color, n_mesh,
+                    gs.game_over
+                );
+            } else {
+                println!("DIAG no main camera! mesh_entities={}", n_mesh);
+            }
+        }
+    }
     if gs.game_over || gs.game_won {
         // ScummVM shows a fullscreen end/game-over screen and waits for a
         // key, then initGameState() + gotoArea(_startArea, _startEntrance)
@@ -4809,16 +4871,38 @@ fn main() {
         std::process::exit(portal_stats());
     }
 
-    App::new()
-        .add_plugins(DefaultPlugins.set(WindowPlugin {
-            primary_window: Some(Window {
-                title: "FreescapeBevy — milestone 2b/3".into(),
-                resolution: WindowResolution::new(1280, 720),
-                ..default()
-            }),
+    // XR (milestone 4, feature-gated): bevy_mod_openxr (PR #212) wraps the
+    // plugin group and pipelined rendering is disabled — XR view poses must
+    // be fresh at render time (upstream example rationale). Session graphics
+    // are Vulkan-only on this PR (d3d12 path commented out upstream).
+    let window_plugin = WindowPlugin {
+        primary_window: Some(Window {
+            title: "FreescapeBevy — milestone 2b/3".into(),
+            resolution: WindowResolution::new(1280, 720),
             ..default()
-        }))
-        .add_systems(Startup, setup)
+        }),
+        ..default()
+    };
+    #[cfg(feature = "xr")]
+    let plugins = bevy_mod_openxr::add_xr_plugins(
+        DefaultPlugins
+            .build()
+            .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
+            .set(window_plugin),
+    );
+    #[cfg(not(feature = "xr"))]
+    let plugins = DefaultPlugins.set(window_plugin);
+
+    let mut app = App::new();
+    app.add_plugins(plugins);
+    #[cfg(feature = "xr")]
+    // Default session config: OPAQUE blend + Rgba8UnormSrgb — right for an
+    // opaque 3D game (the upstream example's ALPHA_BLEND/ADDITIVE list is
+    // for AR passthrough). EnvironmentBlendMode is NOT re-exported by the
+    // crate (its `pub use openxr::*` re-exports the internal module), so
+    // staying on the default avoids importing the openxr crate directly.
+    app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
+    app.add_systems(Startup, setup)
         .add_systems(Update, (player_control, tick_group_anims, tick_sensors, portal_activation, portal_render, hud_message_update, status_update))
         .run();
 }
@@ -5291,6 +5375,64 @@ mod tests {
             (frac - 0.325).abs() < 0.05,
             "frac {} should be ≈ 0.325 (headless reference)",
             frac
+        );
+    }
+    /// Regression (2026-12-24, N09 playtest): the first session used to
+    /// spawn at the bounding-box centre of area 1 — on top of the water
+    /// plate (obj 3), whose Collided program drowns the player instantly
+    /// (ADDVAR v29 -128 → shield 0 → GAME OVER seconds after launch).
+    /// Start placement must use traverseEntrance semantics (entrance 26),
+    /// which lands on a benign activatable plate (obj 59, ACTIVATED-only
+    /// FCL — no Collided trigger at all).
+    #[test]
+    fn start_spawn_not_in_lethal_volume() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.current_area = 1;
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        let ad = gs.areas[&1].clone_area();
+
+        /// Collided programs that can kill on contact: shield (v29) decrements.
+        let lethal = |o: &freescape_data::FObject| {
+            parse_fcl(&o.fcl_bytes).iter().any(|i| {
+                i.condition == Condition::Collided
+                    && ((i.token == "ADDVAR" && i.source == 29 && i.destination < 0)
+                        || (i.token == "SUBVAR" && i.source == 29 && i.destination > 0))
+            })
+        };
+
+        // Sanity: the classifier must flag the water plate itself.
+        let water = ad.objects.iter().find(|o| o.id == 3).expect("obj 3");
+        assert!(lethal(water), "obj 3 (water) must classify as lethal");
+
+        let cid: HashSet<u8> = ad.colliders.iter().map(|(id, _, _)| *id).collect();
+        let start = entrance_spawn(&ad, &gd, gd.db.start_entrance, (0.0, 0.0));
+        let at_spawn = inside_volumes(&ad.shot_targets, &cid, (start.x, start.z), ad.floor_y);
+        let hazards: Vec<u8> = at_spawn
+            .iter()
+            .filter(|id| {
+                ad.objects
+                    .iter()
+                    .find(|o| &o.id == *id)
+                    .is_some_and(|o| lethal(o))
+            })
+            .copied()
+            .collect();
+        assert!(
+            hazards.is_empty(),
+            "start entrance {} spawn {:?} sits in lethal volume(s) {:?}",
+            gd.db.start_entrance,
+            start,
+            hazards
+        );
+
+        // Regression anchor: the old bounding-box centre overlaps the water.
+        let centre = area_start(&ad, &gd);
+        let at_centre = inside_volumes(&ad.shot_targets, &cid, (centre.x, centre.z), ad.floor_y);
+        assert!(
+            at_centre.contains(&3),
+            "bounding-box centre must overlap water plate 3 (got {:?})",
+            at_centre
         );
     }
 }
