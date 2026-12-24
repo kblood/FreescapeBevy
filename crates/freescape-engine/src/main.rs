@@ -5267,15 +5267,10 @@ fn main() {
     #[cfg(debug_assertions)]
     if std::env::var("FREESCAPE_DIAG").is_ok() {
         // ScreenshotPlugin is already added by WindowRenderPlugin.
-        app.add_systems(
-            Update,
-            (
-                diag_screenshot_trigger,
-                bevy::render::view::window::screenshot::save_to_disk(
-                    "C:/Devstuff/GameDev/FreescapeBevy/shots",
-                ),
-            ),
-        );
+        app.add_systems(Update, diag_screenshot_trigger);
+        app.add_observer(bevy::render::view::window::screenshot::save_to_disk(
+            "C:/Devstuff/GameDev/FreescapeBevy/shots/diag.png",
+        ));
     }
 
     app.run();
