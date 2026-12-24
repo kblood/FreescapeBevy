@@ -137,6 +137,26 @@
 
 ## Session log (newest first)
 
+### Spirit-død + parity-status 2026-12-24
+- **Spirit-death golden-verified** (f645d37): alle tre sensor→ånd-par har
+  hovedets SHOT-program (DESTROY sensor + v28 + 15000 score + INVIS alle
+  dele + SYNCSND) — motoren kører det allerede end-to-end via
+  hit-object-SHOT-stien; spirits-mæter-consumerer v28. Test
+  `spirit_death_programs_golden` låser formen.
+- Ghost-parters synlighed: fil-bit 0x40 = runtime-bit ryddet ved load
+  (parser.js:438-444) — `default_states` matcher allerede; ingen
+  makeVisible-wiring nødvendig.
+- **Parity-regnskab**: bevægelse ✓ (WASD+kollision+crawl+slide),
+  portaler/see-through ✓ kode + headless (P0-P4, 6/6 døre), FCL ✓
+  (49 data-tests), beskeder ✓ (PRINT/HUD/riddles), win/lose ✓
+  (område 74, timeout, knusning, shield-dræn, spirit-mæter, restart),
+  kampagne ✓ (103/104 + win + alle mekanikker).
+  **Udestængende**: visuel tuning af portal-quads + HUD-læsbarhed +
+  game-feel — kræver én rigtig game-session (bruger kan spille på N09
+  eller lokalt). Fald-død udsat (kræver multi-level). Lyd-sample bank
+  findes ikke i data (syntetiseret, som JS porten).
+
+
 ### Crawl + sensor-polish 2026-12-24
 - **Crawl-stance** (ScummVM pressedKey castle.cpp:453-503): C-tast skifter
   crawl/walk; crawl = halv fart (JS 50/100), 2.5-høj kasse, øje 2.0; rise i

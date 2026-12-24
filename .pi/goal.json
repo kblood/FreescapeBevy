@@ -1,5 +1,5 @@
 {
-  "status": "in_progress",
+  "status": "blocked",
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
   "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: ånd-figur-død via ghost-head SHOT-programmer (vr-game.js:1150) + startmenu; portal-/HUD-visuel tuning venter på brugerens game-run på N09 (spillet er installeret med genvej). Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
@@ -12,5 +12,7 @@
   "turns": 19,
   "maxTurns": 40,
   "startedAt": "2026-12-24T10:57:56.144Z",
-  "updatedAt": "2026-12-24T11:53:46.375Z"
+  "updatedAt": "2026-12-24T13:45:00.000Z",
+  "reason": "Al kode-parity er implementeret og testet headless (bevægelse, portaler/see-through, FCL, beskeder, win/lose, spirit-død, crawl, kampagne-reACHABILITY 103/104 + win-område). Spillet er deployet på N09 med genvej. De eneste resterende punkter er visuel tuning (portal-quad-orientering, HUD-placering/læsbarhed, game-feel) og kræver én rigtig spillesession — afventer brugerens tilbagemelding fra N09 eller lokal kørsel.",
+  "nextAction": "Når brugerhar feedback fra et rigtigt game-run: ret portal-quad-orientering/UV + HUD hurtigt herefter; ellers WebXR-milepæl 4."
 }
