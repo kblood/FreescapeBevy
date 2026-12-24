@@ -124,6 +124,12 @@ Launching".
   informational scan of all 408 entrance placements + 104 centres against
   lethal volumes — the only overlaps are area 1's water plate, incl. entrance
   42, the drowning GOTO's own destination).
+- **Timeout cadence = wall-clock 10 s (JS-port design)** — ScummVM fires
+  on countdown `seconds/10` boundaries (castle.cpp:1352) instead; the two
+  references differ ≤1 s in phase and are functionally equivalent. Do NOT
+  "fix" ours to countdown boundaries. Object-level TIMEOUT blocks must
+  never run (ScummVM hardcodes `timer=false` at object call sites) —
+  Timeout goes to area+global conditions only.
 - **Reference ports use stencil portals, not render targets** — the JS/Three.js
   port (and ScummVM) render see-through views via stencil masks into the same
   framebuffer, so their UV conventions do NOT transfer to our Bevy

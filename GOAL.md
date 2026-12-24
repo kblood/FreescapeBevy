@@ -137,6 +137,26 @@
 
 ## Session log (newest first)
 
+### Timeout-cadence paritet verificeret — ingen ændring nødvendig (2026-12-24)
+- Spørgsmål: vores `TIMEOUT_PERIOD = 10.0` er wall-clock fra start, mens
+  ScummVM fyrer Timeout når `seconds/10` skifter (castle.cpp:1352-1357,
+  sået med `seconds/10` ved init → første fyring ved 9 s elapsed, derefter
+  hver 10. game-sekund).
+- **JS-referencen (designet at porte) bruger derimod wall-clock**:
+  `tickTimerConditions` i vr-fcl.js:977-989 akkumulerer `dt` mod
+  `timerIntervalSec` — præcis hvad motoren allerede gør. ScummVM- og
+  JS-varianterne afviger ≤1 s i fase; funktionelt identiske for
+  regen/warning-blokkerne. Beslutning: behold wall-clock (JS-parity);
+  countdown-boundary-allignering overvejet og AFVIST (dokumenteret, så
+  den ikke genovervejes).
+- Object-level TIMEOUT-blokke køres ALDRIG af nogen af referencerne
+  (ScummVM hardcoder timer=false på alle object-call sites; JS-kommentar
+  vr-fcl.js:983-988) — vores `run_area_and_global` dispatcher Timeout
+  kun til area+global (main.rs:2442) ✓ paritet.
+- Vores `game_over`-guard i player_control (main.rs:2109) er ækvivalent
+  med JS' `!state.gameOver`-gate (vr-game.js:868) og ScummVM's
+  `kFreescapeGameStatePlaying`-gate ✓.
+
 ### N09-redeploy verificeret + spawn-audit over hele kampagnen (2026-12-24)
 - **N09 kører nu fixen**: delegate patchede 19919eb-kilden (CRLFkonverteret
   patch, ingen fuzz), test-gate bestod (16/16 under silent features —
