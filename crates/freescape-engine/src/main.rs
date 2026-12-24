@@ -1129,12 +1129,29 @@ fn smoke() -> i32 {
     }
 }
 
+/// Score a raster for auto-viewpoint selection: (distinct colours, geometry
+/// pixels that differ from the sky). More is better on both; colours first.
+fn score_raster(r: &raster::Raster, sky: [u8; 3]) -> (usize, usize) {
+    use std::collections::HashSet;
+    let mut colors = HashSet::with_capacity(16);
+    let mut coverage = 0usize;
+    for px in r.rgb.chunks(3) {
+        colors.insert([px[0], px[1], px[2]]);
+        if px[0] != sky[0] || px[1] != sky[1] || px[2] != sky[2] {
+            coverage += 1;
+        }
+    }
+    (colors.len(), coverage)
+}
+
 /// Headless first-person render of an area to a BMP for **self visual
 /// verification** — no window, no GPU, no Bevy init (runs like `--smoke`).
 /// Usage:
 ///   freescape-engine --render-view [area_id] [--yaw deg] [--pitch deg]
-///                    [--out path.bmp] [--w px] [--h px]
+///                    [--out path.bmp] [--w px] [--h px] [--auto]
 /// Defaults: the DB's start area, yaw=0 pitch=0, render.bmp, 640x480.
+/// `--auto` sweeps 40 viewpoints (8 yaw x 5 pitch) and keeps the most
+/// informative, so thin/sparse areas are not rendered edge-on into black.
 fn render_view() -> i32 {
     let args: Vec<String> = std::env::args().collect();
     let mut area_id: Option<u8> = None;
@@ -1143,6 +1160,7 @@ fn render_view() -> i32 {
     let mut out = String::from("render.bmp");
     let mut w = 640usize;
     let mut h = 480usize;
+    let mut auto = false;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -1168,6 +1186,8 @@ fn render_view() -> i32 {
         } else if a == "--h" && i + 1 < args.len() {
             h = args[i + 1].parse().unwrap_or(h);
             i += 1;
+        } else if a == "--auto" {
+            auto = true;
         }
         i += 1;
     }
@@ -1226,6 +1246,28 @@ fn render_view() -> i32 {
         (sky_f[1] * 255.0) as u8,
         (sky_f[2] * 255.0) as u8,
     ];
+    // --auto: sweep viewpoints and keep the most informative (most distinct
+    // EGA colours, then most geometry pixels). Fixes the bbox-centre/pitch-0
+    // default that renders thin/sparse areas edge-on into a black frame.
+    if auto {
+        let mut best = (0usize, 0usize, 0.0f32, 0.0f32);
+        for &py in &[-40.0f32, -20.0, 0.0, 20.0, 40.0] {
+            for &yy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
+                let mv = raster::camera_mvp(pos, yy, py, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+                let rr = raster::render(&tris, &mv, sky, w, h);
+                let (d, c) = score_raster(&rr, sky);
+                if (d, c) > (best.0, best.1) {
+                    best = (d, c, yy, py);
+                }
+            }
+        }
+        yaw = best.2;
+        pitch = best.3;
+        println!(
+            "render-view: auto-sweep picked yaw={} pitch={} ({} colours, {} geometry px of {})",
+            yaw, pitch, best.0, best.1, w * h
+        );
+    }
     let mvp = raster::camera_mvp(pos, yaw, pitch, 70.0, w as f32 / h as f32, 0.1, 2000.0);
     let r = raster::render(&tris, &mvp, sky, w, h);
     if let Err(e) = r.save_bmp(&out) {
