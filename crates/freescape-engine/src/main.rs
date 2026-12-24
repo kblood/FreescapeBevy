@@ -29,6 +29,7 @@ use std::path::PathBuf;
 mod geom;
 mod palette;
 mod raster;
+mod sfx;
 
 /// Eye height above the area floor, in metres (Freescape units / 32).
 const EYE_HEIGHT: f32 = 3.5;
@@ -549,6 +550,8 @@ fn setup(
     commands.insert_resource(gs);
     commands.insert_resource(Player { pos: start, yaw: 0.0, pitch: 0.0 });
     commands.insert_resource(ActivePortals::default());
+    // Audio device probe: None (silent) when no device — headless-safe.
+    commands.insert_resource(Sfx(sfx::SoundBank::new()));
 
     let sky = ad.sky;
     commands.spawn((
@@ -601,6 +604,10 @@ struct Player {
 
 /// Active portals for the main camera (P3 activation rule — the same
 /// scan_active_from math the headless smoke tests verify). Step B/C will
+/// Synthesised SFX bank (None = no audio device, silent).
+#[derive(Resource)]
+struct Sfx(pub Option<sfx::SoundBank>);
+
 /// spawn destination cameras + textured aperture quads from this list.
 #[derive(Resource, Default)]
 struct ActivePortals {
@@ -932,6 +939,7 @@ fn run_stream(
     instrs: &[freescape_data::FclInstruction],
     trigger: Condition,
     label: &str,
+    sfx: &mut Sfx,
 ) -> bool {
     if instrs.is_empty() {
         return false;
@@ -956,24 +964,36 @@ fn run_stream(
     for p in &fcl.printed {
         println!("    PRINT [{}]: {}", p, resolve_message(&gd.strings, &gd.riddles, *p));
     }
+    // ScummVM instruction.cpp:357-365 — the FIRST sound of a stream cuts
+    // whatever is still ringing, then every requested sound plays. (SYNCSND
+    // blocking is not emulated yet; synth sounds are <= 0.35 s.)
+    if !fx.sounds.is_empty() {
+        if let Some(bank) = sfx.0.as_mut() {
+            bank.stop_all();
+            for (id, sync) in &fx.sounds {
+                println!("    SOUND [{}]{}", id, if *sync { " (sync)" } else { "" });
+                bank.play(*id);
+            }
+        }
+    }
     !fcl.gotos.is_empty()
 }
 
 /// Run the current area's condition blocks, then the global table.
-fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition) {
+fn run_area_and_global(gs: &mut GameState, gd: &GameData, trigger: Condition, sfx: &mut Sfx) {
     let blocks = match gs.areas.get(&gs.current_area) {
         Some(ad) => ad.condition_blocks.clone(),
         None => Vec::new(),
     };
     for (i, block) in blocks.iter().enumerate() {
         let instrs = parse_fcl(block);
-        if run_stream(gd, gs, &instrs, trigger, &format!("area block {}", i)) {
+        if run_stream(gd, gs, &instrs, trigger, &format!("area block {}", i), sfx) {
             apply_goto(gs);
         }
     }
     for (i, block) in gd.global_conditions.iter().enumerate() {
         let instrs = parse_fcl(block);
-        if run_stream(gd, gs, &instrs, trigger, &format!("global block {}", i)) {
+        if run_stream(gd, gs, &instrs, trigger, &format!("global block {}", i), sfx) {
             apply_goto(gs);
         }
     }
@@ -1002,6 +1022,7 @@ fn player_control(
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     mouse_btn: Res<ButtonInput<MouseButton>>,
     mesh_entities: Query<Entity, With<AreaMesh>>,
+    mut sfx: ResMut<Sfx>,
 ) {
     // Capture the cursor on click; release with Escape.
     let grabbed = cursor.grab_mode != CursorGrabMode::None;
@@ -1074,13 +1095,13 @@ fn player_control(
             if let Some(o) = objects_snapshot.iter().find(|o| o.id == hit_id) {
                 if !o.fcl_bytes.is_empty() {
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&gd, &mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id)) {
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Shot, &format!("obj {}", hit_id), &mut sfx) {
                         apply_goto(&mut gs);
                     }
                 }
             }
             // 2. Area condition blocks (SHOT), then 3. global (SHOT).
-            run_area_and_global(&mut gs, &gd, Condition::Shot);
+            run_area_and_global(&mut gs, &gd, Condition::Shot, &mut sfx);
         }
     }
 
@@ -1121,7 +1142,7 @@ fn player_control(
             if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
                 if !o.fcl_bytes.is_empty() {
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id), &mut sfx) {
                         apply_goto(&mut gs);
                     }
                 }
@@ -1130,7 +1151,7 @@ fn player_control(
     }
     gs.was_blocked = now_blocked;
     if moved {
-        run_area_and_global(&mut gs, &gd, Condition::Collided);
+        run_area_and_global(&mut gs, &gd, Condition::Collided, &mut sfx);
     }
 
     // ── Walk-through COLLIDED: non-collider connection objects ────────
@@ -1162,7 +1183,7 @@ fn player_control(
                     println!("WALK-THROUGH COLLIDED → object {} in area {}",
                         id, gs.current_area);
                     let instrs = parse_fcl(&o.fcl_bytes);
-                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id)) {
+                    if run_stream(&gd, &mut gs, &instrs, Condition::Collided, &format!("obj {}", id), &mut sfx) {
                         apply_goto(&mut gs);
                     }
                 }
@@ -1174,7 +1195,7 @@ fn player_control(
     gs.timer += time.delta_secs();
     if gs.timer >= TIMEOUT_PERIOD {
         gs.timer = 0.0;
-        run_area_and_global(&mut gs, &gd, Condition::Timeout);
+        run_area_and_global(&mut gs, &gd, Condition::Timeout, &mut sfx);
     }
 
     // ── Apply pending GOTO: switch area ───────────────────────────────

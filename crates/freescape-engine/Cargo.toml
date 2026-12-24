@@ -14,3 +14,4 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_mesh", "bevy_shader",
     "bevy_camera", "bevy_color", "keyboard", "mouse", "tonemapping_luts", "zstd_rust",
 ] }
+rodio = "0.23.0"
