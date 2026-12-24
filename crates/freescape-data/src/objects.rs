@@ -225,6 +225,58 @@ pub fn parse_area_objects(
     Ok(objects)
 }
 
+/// IDs CM-DOS force-imports into EVERY area from the global room (255),
+/// regardless of the area's GlobalStructure list (ScummVM castle.cpp:952-959).
+/// In Castle Master these five are global *entrances* (used for GOTO arrival
+/// positioning), not geometry — merging them as objects is a harmless no-op
+/// because none of them appear in area 255's object pool.
+pub const FORCED_GLOBAL_IDS: [u8; 5] = [227, 228, 229, 242, 139];
+
+/// Extract an area's GlobalStructure import list: the object-id bytes carried
+/// by its type-0 id-255 "GlobalStructure blob" (pos + size + remaining bytes,
+/// zeros dropped). Mirrors parser.js:308-313. Empty if the area has no blob.
+pub fn global_structure_ids(objects: &[FObject]) -> Vec<u8> {
+    objects
+        .iter()
+        .find(|o| o.obj_type == 0 && o.id == 255)
+        .map(|o| {
+            o.pos_units
+                .iter()
+                .chain(o.size_units.iter())
+                .chain(o.fcl_bytes.iter())
+                .copied()
+                .filter(|v| *v != 0)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Merge global-room objects into an area: for each id in `struct_ids` (plus
+/// the forced ids), if the area does not already have an object with that id
+/// and the global pool has one, append a clone. Global objects keep their raw
+/// units; since area 255 has scale 1, building geometry with the target area's
+/// scale matches the JS `origin * (1 / max(1, area.scale))` rescale (verified:
+/// area 255 scale == 1). Mirrors vr-game.js:167-207, object half — entrance
+/// merging is separate game-side GOTO-arrival work.
+pub fn merge_global_objects(
+    local: &[FObject],
+    pool: &[FObject],
+    struct_ids: &[u8],
+) -> Vec<FObject> {
+    let mut result = local.to_vec();
+    let mut seen: std::collections::HashSet<u8> = result.iter().map(|o| o.id).collect();
+    for &gid in struct_ids.iter().chain(FORCED_GLOBAL_IDS.iter()) {
+        if seen.contains(&gid) {
+            continue;
+        }
+        if let Some(g) = pool.iter().find(|o| o.id == gid) {
+            result.push(g.clone());
+            seen.insert(gid);
+        }
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,5 +311,37 @@ mod tests {
         assert_eq!(num_colours_for_type(10), 2); // line
         assert_eq!(num_colours_for_type(0), 0); // entrance
         assert_eq!(num_colours_for_type(15), 0); // group
+    }
+
+    fn obj(id: u8, t: u8) -> FObject {
+        FObject {
+            obj_type: t, flags: 0, id,
+            pos_units: [0; 3], size_units: [0; 3],
+            colors: vec![], ordinates: vec![], child_ids: vec![],
+            offset1: [0; 3], offset2: [0; 3], fcl_bytes: vec![],
+        }
+    }
+
+    #[test]
+    fn test_global_structure_ids() {
+        // A type-0 id-255 blob: pos+size+remaining bytes, zeros dropped.
+        let mut blob = obj(255, 0);
+        blob.pos_units = [200, 201, 0];
+        blob.size_units = [202, 0, 203];
+        blob.fcl_bytes = vec![204, 0, 0];
+        let ids = global_structure_ids(&[obj(5, 1), blob]);
+        assert_eq!(ids, vec![200, 201, 202, 203, 204]);
+        // No blob -> empty.
+        assert!(global_structure_ids(&[obj(5, 1)]).is_empty());
+    }
+
+    #[test]
+    fn test_merge_global_objects() {
+        let local = vec![obj(5, 1), obj(200, 3)]; // area already has id 200
+        let pool = vec![obj(200, 1), obj(201, 3), obj(227, 1)]; // 200 dup, 201 new, 227 forced
+        let merged = merge_global_objects(&local, &pool, &[200, 201]);
+        let ids: Vec<u8> = merged.iter().map(|o| o.id).collect();
+        // 5, 200 (local), 201 (merged), 227 (forced). 200 not double-added.
+        assert_eq!(ids, vec![5, 200, 201, 227]);
     }
 }
