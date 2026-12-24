@@ -137,6 +137,47 @@
 
 ## Session log (newest first)
 
+### Turn 65: Skud i hullet ved porten triggede noget + sigtekort — fuld JS-parity raycast (2026-12-24)
+
+- **Bruger-retest (deploy #3)**: skuddet synligt ✓ og græsset grønt ✓ —
+  men "det trigger ikke noget når jeg rammer det hul på muren ved
+  porten", plus anmodning om sigtekort ("svært at se præcis hvor det
+  rammer").
+- **Rodårsag (fire parity-huller)**:
+  1. Punktprøvetagning (0.4 m trin) lander aldrig præcis på
+     zero-thickness AABB-planer — gate-buen (id 2, SHOT:3) og mur-pladen
+     (id 28, SHOT:22) har z-tykkelse 0 → praktisk umulige at ramme.
+  2. Før-fundne-i-liste-valg uden nearest-hit: mure (9-12), lintel (19)
+     og hjørnestolper (21/22) uden FCL vandt før triggerne.
+  3. Ingen isShotTarget-filter: JS udelader type 0/2 og kun
+     polygon-typer 10-15 hvis de har SHOT/ACTIVATED-FCL.
+  4. Ingen doorway-wall-gennemgang: JS lader skud passere gennem
+     key-farvede (0) flader på mure med et aperture-netobjekt —
+     præcis "hullet i muren".
+- **Rettet (JS-parity-port)**: `ShotTarget`-struct + `ray_aabb_face`
+  (slab-test, vr-physics.js:566) + `pick_ray_target` (nærmest + 5%
+  tolerance + mindre-objekt-tie-break + pas-through + spring
+  usynlige/ødelagte over) + `ray_targets` bygget pr. zone med
+  isShotTarget-filter, ±0.0625 m-inflation af zero-akser (JS objAABB
+  ±2 units) og isDoorwayWall (aperture = flattenet forbindelsesobjekt;
+  strikt indholdskrav — verificeret mod JS's eget eksempel: lintel 19
+  ER IKKE en doorway-wall fordi aperturen er højere, mur 12 ER det).
+  Group-delta-shift inkluderet; shoot og activate bruger det nye sæt.
+  `shot_targets`-triplerne urørt til inside_volumes/crushed_by_groups.
+- **Sigtekort**: JS index.html:41-58-parity — centreret '+' af to tynde
+  #ffd066-stænger (20×2 og 2×20 px) ved 95% opacity, spawned før intro
+ _bagdrop. Firing-flash (140 ms) udsat.
+- **Verifikation**: ny test `gate_shot_hits_flat_triggers_area1` (rigtige
+  data, 4 assertioner: buen ramelig udefra, pladen ramelig, doorway-
+  pas-through indefra rammer buen, bar mur rammes men har intet SHOT-
+  program) — **22/22 grønne**. `--smoke` exit 0; spawn-audit CLEAR.
+  DIAG-readback: sigtekort = **præcis 76 rav pixels** centreret
+  (20×2+2×20−2×2 overlap), ground green 40.3% intakt, tracer intakt.
+  `--bot 20`: 5 tracers, 0 panics.
+- **Udestillet (noteret)**: SHOT_RANGE 24 m mod JS 8192 units (~256 m) —
+  range-paritet som egen sag; activate-range
+  SHOT_RANGE*1250/8192 følger samme skalering.
+
 ### Turn 63-64: N09-deploy #3 — SUCCES (ground fill + tracer) — afventer bruger-retest (2026-12-24)
 
 - **Håndovering (turn 63)**: bundle `freescape_turn62` (551027 bytes,

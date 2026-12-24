@@ -220,18 +220,142 @@ fn blocked_by(
     None
 }
 
-/// SHOT target test: is the ray point inside the object's render AABB?
-/// Wider than colliders on purpose — see AreaData::shot_targets.
-fn shot_hit(targets: &[(u8, [f32; 3], [f32; 3])], p: Vec3) -> Option<u8> {
-    for (id, mn, mx) in targets {
-        if p.x >= mn[0] && p.x <= mx[0]
-            && p.y >= mn[1] && p.y <= mx[1]
-            && p.z >= mn[2] && p.z <= mx[2]
-        {
-            return Some(*id);
+/// Ray target with JS-parity metadata (vr-physics.js isShotTarget /
+/// pickRayTarget / shotHit / objAABB). Built per area in `area_data`;
+/// the plain `shot_targets` triples stay for inside_volumes and
+/// crushed_by_groups (their semantics differ from the ray filter).
+#[derive(Clone)]
+struct ShotTarget {
+    id: u8,
+    mn: [f32; 3],
+    mx: [f32; 3],
+    /// Length of the RAW size vector (JS: Math.hypot(o.size)) — the
+    /// smaller-object tie-break metric.
+    size_len: f32,
+    /// Type-1 cube strictly containing an aperture polygon in one of its
+    /// faces (JS vr-render.js:1017-1041 isDoorwayWall).
+    doorway: bool,
+    /// Per-face colour slots for cubes (JS colors[]: west, east, bottom,
+    /// top, north, south); unused otherwise.
+    face_c: [u8; 6],
+}
+
+/// JS CUBE_FACE_TO_CSLOT (vr-physics.js:605): ray-AABB face index →
+/// colour slot. Face = axis*2 + (hi?1:0); the z faces map to slots 5,4
+/// because the world-Z flip swaps north/south.
+const FACE_TO_CSLOT: [usize; 6] = [0, 1, 2, 3, 5, 4];
+
+/// Exact ray-vs-AABB slab test (port of JS rayAABBFace, vr-physics.js:566).
+/// Returns (t, face) of the hit face, or None. Zero-thickness axes work
+/// through the slab maths; the builder inflates them ±2 raw units so flat
+/// polygons (gate arch, wall plaques) are reliably hittable (JS objAABB
+/// inflation, vr-physics.js:135-141).
+fn ray_aabb_face(origin: Vec3, dir: Vec3, mn: [f32; 3], mx: [f32; 3]) -> Option<(f32, usize)> {
+    let o = [origin.x, origin.y, origin.z];
+    let d = [dir.x, dir.y, dir.z];
+    let mut tmin = f32::NEG_INFINITY;
+    let mut tmax = f32::INFINITY;
+    let mut entry_axis = usize::MAX;
+    let mut entry_hi = false;
+    let mut exit_axis = usize::MAX;
+    let mut exit_hi = false;
+    for i in 0..3 {
+        if d[i].abs() < 1e-8 {
+            // Parallel axis: the origin must sit inside the slab.
+            if o[i] < mn[i] || o[i] > mx[i] {
+                return None;
+            }
+            continue;
+        }
+        let t1 = (mn[i] - o[i]) / d[i];
+        let t2 = (mx[i] - o[i]) / d[i];
+        let enter_t = t1.min(t2);
+        let exit_t = t1.max(t2);
+        let enter_hi = t2 < t1; // hi side reached first when d < 0
+        if enter_t > tmin {
+            tmin = enter_t;
+            entry_axis = i;
+            entry_hi = enter_hi;
+        }
+        if exit_t < tmax {
+            tmax = exit_t;
+            exit_axis = i;
+            exit_hi = !enter_hi;
+        }
+        if tmin > tmax {
+            return None;
         }
     }
-    None
+    if tmax < 0.0 {
+        return None;
+    }
+    let (t, axis, hi) = if tmin >= 0.0 {
+        (tmin, entry_axis, entry_hi)
+    } else {
+        (tmax, exit_axis, exit_hi)
+    };
+    if axis == usize::MAX {
+        return None;
+    }
+    Some((t, axis * 2 + usize::from(hi)))
+}
+
+/// JS pickRayTarget (vr-physics.js:369-385): nearest hit wins; within a
+/// 5%-of-range tolerance the SMALLER object wins (ScummVM area.cpp:415
+/// tie-break — "the small lever mounted flush on a big wall beats the
+/// wall"). Doorway walls whose hit face is a key colour (0) let the shot
+/// pass through (JS shotHit, vr-physics.js:620-629). Invisible/destroyed
+/// targets are skipped (JS isShotTarget checks the live flags).
+fn pick_ray_target(
+    targets: &[ShotTarget],
+    states: &HashMap<u8, ObjState>,
+    origin: Vec3,
+    dir: Vec3,
+    range: f32,
+) -> Option<(u8, f32)> {
+    let tol = 0.05 * range;
+    let mut best: Option<(u8, f32)> = None;
+    let mut best_t = range;
+    let mut best_size = f32::MAX; // JS seed 16*8192 raw — never reached here
+    for t in targets {
+        let st = states.get(&t.id).copied().unwrap_or_default();
+        if st.invisible || st.destroyed {
+            continue;
+        }
+        let Some((hit_t, face)) = ray_aabb_face(origin, dir, t.mn, t.mx) else {
+            continue;
+        };
+        if hit_t <= 0.0 || hit_t >= range {
+            continue;
+        }
+        if t.doorway && t.face_c[FACE_TO_CSLOT[face]] == 0 {
+            continue; // key-colour face: shots pass through (JS parity)
+        }
+        if hit_t < best_t || ((hit_t - best_t).abs() <= tol && t.size_len < best_size) {
+            best = Some((t.id, hit_t));
+            best_t = hit_t;
+            best_size = t.size_len;
+        }
+    }
+    best
+}
+
+/// Group-animation delta shift for ray targets (mirrors shift_aabbs —
+/// JS objAABB adds the group delta, vr-physics.js:111).
+fn shift_shot_targets(list: &[ShotTarget], deltas: &HashMap<u8, [f32; 3]>) -> Vec<ShotTarget> {
+    list.iter()
+        .map(|t| match deltas.get(&t.id) {
+            Some(d) => ShotTarget {
+                id: t.id,
+                mn: [t.mn[0] + d[0], t.mn[1] + d[1], t.mn[2] + d[2]],
+                mx: [t.mx[0] + d[0], t.mx[1] + d[1], t.mx[2] + d[2]],
+                size_len: t.size_len,
+                doorway: t.doorway,
+                face_c: t.face_c,
+            },
+            None => t.clone(),
+        })
+        .collect()
 }
 
 /// Shot tracer state — parity with JS `spawnShotTracer`/`updateTracers`
@@ -415,10 +539,16 @@ struct AreaData {
     render_objects: Vec<freescape_data::FObject>,
     /// (object id, min, max) — ids let COLLIDED/SHOT target the object.
     colliders: Vec<(u8, [f32; 3], [f32; 3])>,
-    /// Render AABBs of types 1–14 for the SHOT raycast. Wider than
-    /// `colliders`: 51/275 connection objects (horizontal rectangles,
-    /// pentagons, hexagons) have no movement collider but must be shootable.
+    /// Render AABBs of types 1–14 — feeds inside_volumes (walk-through
+    /// COLLIDED) and crushed_by_groups. Wider than `colliders`: 51/275
+    /// connection objects (horizontal rectangles, pentagons, hexagons)
+    /// have no movement collider but must be reachable. The SHOT/ACTIVATE
+    /// raycasts use `ray_targets` instead (JS-parity filter + inflation).
     shot_targets: Vec<(u8, [f32; 3], [f32; 3])>,
+    /// JS-parity ray targets for SHOT/ACTIVATE: isShotTarget filter, ±2-raw
+    /// zero-axis inflation, doorway-wall key-face pass-through and the
+    /// smaller-object tie-break metadata (vr-physics.js).
+    ray_targets: Vec<ShotTarget>,
     floor_y: f32,
     sky: [f32; 3],
     /// Header usualBg / underFireBg, mapped through the DB colour map.
@@ -650,6 +780,100 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
                 Some((o.id, mn, mx))
             })
             .collect();
+        // Ray targets for SHOT/ACTIVATE — JS parity (vr-physics.js
+        // isShotTarget/pickRayTarget/shotHit + vr-render.js isDoorwayWall):
+        //  - type 0/2 never; solid types {1,3,4..9} always; other types
+        //    only when their FCL carries SHOT or ACTIVATED conditions.
+        //  - zero-thickness axes inflated ±2 JS game units (objAABB). One
+        //    JS world-coordinate unit is 1/32 m (world_coord = raw·32/
+        //    scale, engine metres = raw/scale), so ±0.0625 m — flat gate
+        //    plates (arch id 2, plaque id 28: z-thickness 0) become
+        //    hittable; point-sampling rays never land on the exact plane.
+        //  - doorway walls (a type-1 cube strictly containing a flat
+        //    connection polygon in a face) pass shots through their
+        //    key-colour (0) faces — the “hole in the wall by the gate”
+        //    (user playtest 2026-12-24).
+        let conn_ids: HashSet<u8> = freescape_data::object_connections(&objects)
+            .iter()
+            .map(|c| c.object_id)
+            .collect();
+        // Aperture planes (JS vr-render.js:985-1000): flat objects with an
+        // object connection — (flat axis, plane value, origin, size), raw
+        // units.
+        let apertures: Vec<(usize, u8, [u8; 3], [u8; 3])> = objects
+            .iter()
+            .filter(|p| conn_ids.contains(&p.id))
+            .filter_map(|p| {
+                let flat = (0..3).find(|&i| p.size_units[i] == 0)?;
+                Some((flat, p.pos_units[flat], p.pos_units, p.size_units))
+            })
+            .collect();
+        let ray_targets: Vec<ShotTarget> = objects
+            .iter()
+            .filter(|o| o.obj_type != 0 && o.obj_type != 2)
+            .filter(|o| {
+                matches!(o.obj_type, 1 | 3 | 4..=9)
+                    || (!o.fcl_bytes.is_empty()
+                        && parse_fcl(&o.fcl_bytes).iter().any(|i| {
+                            i.condition == Condition::Shot
+                                || i.condition == Condition::Activated
+                        }))
+            })
+            .filter_map(|o| {
+                let w = |r: u8| freescape_data::world_coord(r, area.scale) as f32 / 32.0;
+                let mn = [w(o.pos_units[0]), w(o.pos_units[1]), w(o.pos_units[2])];
+                let mx = [
+                    mn[0] + w(o.size_units[0]),
+                    mn[1] + w(o.size_units[1]),
+                    mn[2] + w(o.size_units[2]),
+                ];
+                let (mut mn, mut mx) = flip_z(mn, mx);
+                // Inflate zero-thickness axes (JS objAABB: ±2 units ≈ 7 cm).
+                for i in 0..3 {
+                    if (mx[i] - mn[i]) == 0.0 {
+                        mn[i] -= 0.0625;
+                        mx[i] += 0.0625;
+                    }
+                }
+                // Doorway-wall test (JS vr-render.js:1017-1041): an aperture
+                // plane coplanar with a cube face, the aperture a subset of
+                // the face extent on all axes. The JS ±1-unit coplanarity
+                // slack (1/32 raw) is exact equality in raw integer space.
+                let mut doorway = false;
+                let mut face_c = [0u8; 6];
+                if o.obj_type == 1 && o.colors.len() >= 6 {
+                    face_c = [
+                        o.colors[0],
+                        o.colors[1],
+                        o.colors[2],
+                        o.colors[3],
+                        o.colors[4],
+                        o.colors[5],
+                    ];
+                    doorway = apertures.iter().any(|&(fa, pv, ao, asz)| {
+                        let lo = o.pos_units[fa] as u32;
+                        let hi = lo + o.size_units[fa] as u32;
+                        let coplanar = lo == pv as u32 || hi == pv as u32;
+                        coplanar
+                            && (0..3).all(|i| {
+                                ao[i] as u32 >= o.pos_units[i] as u32
+                                    && ao[i] as u32 + asz[i] as u32
+                                        <= o.pos_units[i] as u32 + o.size_units[i] as u32
+                            })
+                    });
+                }
+                let su = o.size_units.map(|v| v as f32);
+                let size_len = (su[0] * su[0] + su[1] * su[1] + su[2] * su[2]).sqrt();
+                Some(ShotTarget {
+                    id: o.id,
+                    mn,
+                    mx,
+                    size_len,
+                    doorway,
+                    face_c,
+                })
+            })
+            .collect();
         let mut min = Vec3::splat(f32::MAX);
         for o in &objects {
             if o.obj_type == 0 || o.obj_type == 15 {
@@ -696,6 +920,7 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             render_objects,
             colliders,
             shot_targets,
+            ray_targets,
             floor_y,
             sky,
             usual_bg: palette::bg_colour(&gd.db.color_map, area.usual_bg),
@@ -1106,6 +1331,47 @@ fn setup(
             ));
         });
 
+    // Crosshair (JS index.html:41-58 parity): a centred '+' from two thin
+    // #ffd066 bars (20×2 px and 2×20 px) at 95% opacity. Spawned BEFORE
+    // the intro backdrop so the plate covers it during the intro; once the
+    // backdrop hides it reads as the aiming mark in play. The CSS black
+    // outline (box-shadow) has no bevy_ui equivalent — skipped; the amber
+    // reads on both the dark EGA scene and the bright ground. The 140 ms
+    // .firing flash (white bars + yellow glow) is deferred.
+    let crosshair_color = BackgroundColor(Color::srgba(1.0, 208.0 / 255.0, 102.0 / 255.0, 0.95));
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: bevy::ui::Val::Percent(50.0),
+            top: bevy::ui::Val::Percent(50.0),
+            width: bevy::ui::Val::Px(20.0),
+            height: bevy::ui::Val::Px(2.0),
+            margin: UiRect {
+                left: bevy::ui::px(-10.0),
+                top: bevy::ui::px(-1.0),
+                ..default()
+            },
+            ..default()
+        },
+        crosshair_color,
+    ));
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            left: bevy::ui::Val::Percent(50.0),
+            top: bevy::ui::Val::Percent(50.0),
+            width: bevy::ui::Val::Px(2.0),
+            height: bevy::ui::Val::Px(20.0),
+            margin: UiRect {
+                left: bevy::ui::px(-1.0),
+                top: bevy::ui::px(-10.0),
+                ..default()
+            },
+            ..default()
+        },
+        crosshair_color,
+    ));
+
     // Intro/title plate (JS vr-intro.js parity): full-screen dark backdrop
     // with the world visible behind (alpha 0.9), centred content column.
     // Flat EGA-ish colours; the prompt blinks via intro_update. XR note:
@@ -1177,6 +1443,7 @@ impl AreaData {
             render_objects: self.render_objects.clone(),
             colliders: self.colliders.clone(),
             shot_targets: self.shot_targets.clone(),
+            ray_targets: self.ray_targets.clone(),
             floor_y: self.floor_y,
             sky: self.sky,
             usual_bg: self.usual_bg,
@@ -2701,7 +2968,7 @@ fn player_control(
     // Snapshot area data we need (avoids borrowing gs while mutating it).
     // states_snapshot merges default file-flag states with runtime overrides
     // so the shot raycast can pass through invisible/destroyed objects.
-    let (mut colliders, mut shot_targets, floor_y, objects_snapshot, states_snapshot) = {
+    let (mut colliders, mut shot_targets, mut ray_targets, floor_y, objects_snapshot, states_snapshot) = {
         let ad = match gs.areas.get(&gs.current_area) {
             Some(ad) => ad,
             None => return,
@@ -2715,6 +2982,7 @@ fn player_control(
         (
             ad.colliders.clone(),
             ad.shot_targets.clone(),
+            ad.ray_targets.clone(),
             ad.floor_y,
             ad.objects.clone(),
             states,
@@ -2729,6 +2997,7 @@ fn player_control(
         if !dm.is_empty() {
             colliders = shift_aabbs(&colliders, &dm);
             shot_targets = shift_aabbs(&shot_targets, &dm);
+            ray_targets = shift_shot_targets(&ray_targets, &dm);
         }
     }
 
@@ -2796,25 +3065,16 @@ fn player_control(
             player.pitch.sin(),
             -player.yaw.cos() * player.pitch.cos(),
         );
-        // Step along the ray; first visible shot target wins. Shot targets
-        // are render AABBs of types 1–14 (wider than colliders: horizontal
-        // rectangles, pentagons and hexagons are shootable doors). The ray
-        // passes through runtime-invisible/destroyed objects.
-        let mut hit: Option<u8> = None;
-        let mut hit_t = SHOT_RANGE;
-        let mut t = 0.5f32;
-        while t <= SHOT_RANGE {
-            let p = player.pos + forward * t;
-            if let Some(id) = shot_hit(&shot_targets, p) {
-                let st = states_snapshot.get(&id).copied().unwrap_or_default();
-                if !st.invisible && !st.destroyed {
-                    hit = Some(id);
-                    hit_t = t;
-                    break;
-                }
-            }
-            t += 0.4;
-        }
+        // Exact ray-AABB pick (JS pickRayTarget parity): nearest hit wins,
+        // smaller-object tie-break within a 5% tolerance, doorway-wall
+        // key-face pass-through and zero-thickness inflation — the flat
+        // gate arch (id 2) and wall plaque (id 28) are hittable now; the
+        // old point-sampling loop never landed on their exact planes. The
+        // ray passes through runtime-invisible/destroyed objects.
+        let picked =
+            pick_ray_target(&ray_targets, &states_snapshot, player.pos, forward, SHOT_RANGE);
+        let hit = picked.map(|(id, _)| id);
+        let hit_t = picked.map_or(SHOT_RANGE, |(_, t)| t);
         // Tracer — JS parity (vr-game.js:1121-1137): streak from a
         // hand-offset near the eye to the impact point, or full shot range
         // on a miss. JS offsets in raw units /32: forward 6 → 0.1875 m,
@@ -2864,40 +3124,13 @@ fn player_control(
             -player.yaw.cos() * player.pitch.cos(),
         );
         let reach = SHOT_RANGE * 1250.0 / 8192.0;
-        let mut hit: Option<u8> = None;
-        let mut t = 0.3f32;
-        while t <= reach {
-            let p = player.pos + forward * t;
-            // ScummVM's smaller-object tie-break (area.cpp:415): when the
-            // ray point sits inside several live targets, the one with the
-            // shorter size vector wins — the small lever mounted flush on
-            // a big wall beats the wall.
-            let mut best: Option<(u8, f32)> = None;
-            for (id, mn, mx) in shot_targets.iter() {
-                if !(p.x >= mn[0] && p.x <= mx[0]
-                    && p.y >= mn[1] && p.y <= mx[1]
-                    && p.z >= mn[2] && p.z <= mx[2])
-                {
-                    continue;
-                }
-                let st = states_snapshot.get(id).copied().unwrap_or_default();
-                if st.invisible || st.destroyed {
-                    continue;
-                }
-                let len = ((mx[0] - mn[0]).powi(2)
-                    + (mx[1] - mn[1]).powi(2)
-                    + (mx[2] - mn[2]).powi(2))
-                .sqrt();
-                if best.map(|b| len < b.1).unwrap_or(true) {
-                    best = Some((*id, len));
-                }
-            }
-            if let Some((id, _)) = best {
-                hit = Some(id);
-                break;
-            }
-            t += 0.2;
-        }
+        // Same JS pickRayTarget path as shooting, at the activate reach
+        // (1250 raw units): the isShotTarget filter, the 5%-tolerance
+        // smaller-object tie-break (ScummVM area.cpp:415 — “the small lever
+        // mounted flush on a big wall beats the wall”) and the doorway-wall
+        // key-face pass-through all apply here too.
+        let hit = pick_ray_target(&ray_targets, &states_snapshot, player.pos, forward, reach)
+            .map(|(id, _)| id);
         let mut executed = false;
         match hit {
             None => set_hud(
@@ -4067,6 +4300,7 @@ fn smoke() -> i32 {
                     render_objects: objects.clone(),
                     colliders: Vec::new(),
                     shot_targets: Vec::new(),
+                    ray_targets: Vec::new(),
                     floor_y: 0.0,
                     sky: [0.0; 3],
                     usual_bg: [0.0; 3],
@@ -5858,6 +6092,85 @@ mod tests {
         }
     }
 
+    /// User playtest 2026-12-24: shooting the hole in the wall by the gate
+    /// triggered nothing. The flat gate arch (id 2, SHOT:3) and wall plaque
+    /// (id 28, SHOT:22) have zero z-thickness — the old point-sampling ray
+    /// never landed on their exact plane, and FCL-less neighbours won by
+    /// list order. JS parity (pickRayTarget nearest-hit + isShotTarget
+    /// filter + objAABB inflation + doorway-wall key-face pass-through)
+    /// must make the trigger objects hittable. Area 1 raw coords (scale 1,
+    /// 1 raw = 1 m, world-Z flipped):
+    ///  - arch id 2:    x 62..66, y 1..12, z-plane 94 → flipped -94
+    ///  - plaque id 28: x 68..69, y 7..8,  z-plane 94 → flipped -94
+    ///  - lintel id 19: x 62..66, y 1..9,  z 94..95 (no FCL)
+    ///  - wall id 12:   x 48..80, y 0..18, z 90..94 (no FCL; doorway wall)
+    #[test]
+    fn gate_shot_hits_flat_triggers_area1() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        let ad = &gs.areas[&1];
+        let states = ad.default_states.clone();
+        let dir_z = Vec3::Z;
+        // From outside (z < -94), above the lintel top (y 10): the arch's
+        // inflated slab (±0.0625) is the nearest target; the FCL-less wall
+        // sits behind it and loses nearest AND the size tie-break.
+        let hit = pick_ray_target(
+            &ad.ray_targets,
+            &states,
+            Vec3::new(64.0, 10.0, -110.0),
+            dir_z,
+            24.0,
+        );
+        assert_eq!(
+            hit.map(|h| h.0),
+            Some(2),
+            "gate arch id 2 (SHOT:3) is hittable from outside"
+        );
+        // At the plaque's own face: plaque (hypot 1.41) beats the wall (37.3).
+        let hit28 = pick_ray_target(
+            &ad.ray_targets,
+            &states,
+            Vec3::new(68.5, 7.5, -110.0),
+            dir_z,
+            24.0,
+        );
+        assert_eq!(
+            hit28.map(|h| h.0),
+            Some(28),
+            "wall plaque id 28 (SHOT:22) is hittable"
+        );
+        // Doorway pass-through: from INSIDE the courtyard (z > -90)
+        // shooting -z at the arch: wall 12's inner face is a key colour
+        // (slot 4 = 0) → the shot passes through and hits the arch behind.
+        let through = pick_ray_target(
+            &ad.ray_targets,
+            &states,
+            Vec3::new(64.0, 10.0, -80.0),
+            -dir_z,
+            24.0,
+        );
+        assert_eq!(
+            through.map(|h| h.0),
+            Some(2),
+            "doorway-wall key face passes the shot through to the arch"
+        );
+        // A bare wall spot away from the gate still hits the (solid,
+        // FCL-less) wall — data-faithful: no SHOT program, nothing fires.
+        let wall = pick_ray_target(
+            &ad.ray_targets,
+            &states,
+            Vec3::new(55.0, 10.0, -110.0),
+            dir_z,
+            24.0,
+        );
+        assert_eq!(
+            wall.map(|h| h.0),
+            Some(12),
+            "bare wall is hit (solid type) but carries no SHOT program"
+        );
+    }
+
     fn synth_obj(obj_type: u8, id: u8, child_ids: Vec<u8>) -> freescape_data::FObject {
         freescape_data::FObject {
             obj_type,
@@ -5885,6 +6198,7 @@ mod tests {
             render_objects: objects,
             colliders: Vec::new(),
             shot_targets: Vec::new(),
+            ray_targets: Vec::new(),
             floor_y: 0.0,
             sky: [0.0, 0.0, 0.0],
             usual_bg: [0.0, 0.0, 0.0],
