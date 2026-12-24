@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity — world-Z-flip landet (26d54f6, spejlvendt verden rettet) — næst: bruger-retest på 4CE → portal-pose ±90-residual, derefter startmenu + WebXR (4)
+## Current milestone: parity — world-Z-flip landet (26d54f6, spejlvendt verden rettet) — næst: N09-redeploy færdigt + bruger-retest på N09, derefter startmenu + WebXR (4)
 
-**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting — turn 53: flipZAxisCM-paritet landet (26d54f6), 21/21 engine-tests + smoke grønt, afventer bruger-retest på 4CE**
+**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green — turn 55-56: flipZAxisCM-paritet landet (26d54f6), 21/21 engine-tests + smoke grønt; N09-redeploy kører via delegate (catbox-rute, hash-verificeret) — afvent rapport + bruger-retest på N09**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -136,6 +136,33 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Brugerens overtagelse + transfer-rute brudt og helet (2026-12-24, turn 55-56)
+
+- Brugeren kunne ikke naa den paakrævede delegate-tråd ("jeg kan ikke klikke
+  dit link til den tråd eller se den") og instruerede i stedet ordret i
+  forældertråden: **"Overtag den tråd og gør det selv"**. Den gamle delegate er aflyst; en ny er launchet på N09 med brugerens ordrette instruktion,
+  oplysningen om at tråden er utilgængelig for ham, og git-bundle-provenans
+  (commit `26d54f6` + blob-hashs `34c58980…`/`512e78fa…` — verificerbare med
+  gits egne hashs). Manuelt fallback-script committet:
+  `tools/deploy-n09-manual.sh` (`67ed4d6`).
+- **Transfer-ruten brød**: tmpfiles' bart `/dl/`-link serverer nu en HTML-side
+  (~2,8 KB) i stedet for bytes — delegaten aborterede korrekt i skridt 1
+  (sha256-mismatch), intet installeret. Diagnose: værten ændrede
+  adfærd (ikke udløb; AGENTS.md dokumenterede allerede den korrekte
+  extraction med tidsstemplet link fra siden).
+- **Fix**: bundle gen-uploadet på litterbox (24t) + catbox (permanent), begge
+  byte-verificeret sender-side (sha256 `30e46c20…`). Nye links sendt til
+  delegate-tråden (`t3_thread_send` med `environmentId` — kendt fælde) →
+  genkører fra skridt 1: download → verifikation → kopiér → build → test →
+  install → smoke.
+- Lektioner skrevet ind i AGENTS.md (`4dedae1`): tmpfiles kræver det
+  tidsstemplede greppede link; litterbox/catbox som verificerede fallbacks;
+  **altid** sender-side-validering (sha256) før overdragelse af en URL.
+- **Status**: afventer delegate-rapport (build + test + install + smoke på
+  N09). Derefter: bruger-click på desktop-genvejen (KDE "Tillad opstart" kan
+  poppe én gang) → retest: gate-nøgle-objekt til VENSTR? spejlvending væk?
+  A/D-strafe, mus-look, LMB (klik 1 = capture, klik 2 = skyd).
 
 ### N09-deploy venter paa brugerens bekræftelse + portal ±90 undersogt (2026-12-24, turn 54-55)
 
