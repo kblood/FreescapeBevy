@@ -9,3 +9,4 @@ engine_run.log
 ref-*.png
 cmp.py
 live*.png
+shots/

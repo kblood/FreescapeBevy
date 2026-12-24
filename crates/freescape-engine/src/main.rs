@@ -5268,9 +5268,7 @@ fn main() {
     if std::env::var("FREESCAPE_DIAG").is_ok() {
         // ScreenshotPlugin is already added by WindowRenderPlugin.
         app.add_systems(Update, diag_screenshot_trigger);
-        app.add_observer(bevy::render::view::window::screenshot::save_to_disk(
-            "C:/Devstuff/GameDev/FreescapeBevy/shots/diag.png",
-        ));
+        app.add_observer(diag_save_bmp);
     }
 
     app.run();
@@ -5287,6 +5285,49 @@ fn diag_screenshot_trigger(mut commands: Commands, time: Res<Time>) {
         );
         println!("DIAG screenshot requested");
     }
+}
+
+/// Dump a captured screenshot image as a 24-bit BMP (the `image` crate in
+/// this feature diet has no PNG encoder, so save_to_disk cannot work).
+#[cfg(debug_assertions)]
+fn diag_save_bmp(
+    ev: On<'_, '_, bevy::render::view::window::screenshot::ScreenshotCaptured>,
+) {
+    let img = ev.image.clone();
+    let fmt = img.texture_descriptor.format;
+    let (w, h) = (img.width() as usize, img.height() as usize);
+    let Some(mut data) = img.data.clone() else { return };
+    println!("DIAG bmp dump {}x{} fmt={:?} bytes={}", w, h, fmt, data.len());
+    // Source: BGRA (4 bytes/px). BMP24: 3 bytes/px, rows padded to 4, bottom-up.
+    let src_stride = w * 4;
+    let row = w * 3;
+    let pad = (4 - (row % 4)) % 4;
+    let px = |x: usize, y: usize| -> [u8; 3] {
+        let o = y * src_stride + x * 4;
+        [data[o], data[o + 1], data[o + 2]]
+    };
+    let mut out: Vec<u8> = Vec::with_capacity(54 + h * (row + pad));
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&((54 + h * (row + pad)) as u32).to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes()); // biSize
+    out.extend_from_slice(&(w as u32).to_le_bytes()); // width
+    out.extend_from_slice(&(h as u32).to_le_bytes()); // height
+    out.extend_from_slice(&1u16.to_le_bytes()); // planes
+    out.extend_from_slice(&24u16.to_le_bytes()); // bit count
+    out.extend_from_slice(&0u32.to_le_bytes()); // compression = BI_RGB
+    out.extend_from_slice(&((h * (row + pad)) as u32).to_le_bytes()); // size image
+    out.extend_from_slice(&[0u8; 16]); // xppm/yppm/clrused/clrpri
+    for y in (0..h).rev() {
+        for x in 0..w {
+            // px already yields B,G,R order (source Bgra8UnormSrgb).
+            out.extend_from_slice(&px(x, y));
+        }
+        out.extend_from_slice(&vec![0u8; pad]);
+    }
+    let _ = std::fs::write("C:/Devstuff/GameDev/FreescapeBevy/shots/diag.bmp", &out);
+    println!("DIAG bmp written");
 }
 #[cfg(test)]
 mod tests {
