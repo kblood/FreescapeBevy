@@ -2698,6 +2698,139 @@ fn runtime_floor_y(gd: &GameData, area_id: u8) -> Option<f32> {
     Some(if min == f32::MAX { 0.0 } else { min })
 }
 
+/// --smoke-spawn-audit: campaign-wide spawn safety. HARD-FAILS when the
+/// first-session spawn (traverseEntrance(start_area, start_entrance)) sits
+/// in a LETHAL walk-through volume — a non-collider object whose Collided
+/// FCL decrements shield (v29). That is the original N09 bug class
+/// (b649ed9): a bounding-box-centre spawn landed on the water plate and
+/// drowned the player seconds after launch. INFO (exit stays 0): every
+/// other entrance placement and each area's bounding-box centre (the
+/// dead-reference GOTO fallback) that overlaps a lethal volume — the
+/// original data may deliberately place hazards near arrival points, so
+/// those are parity-review items, not automatic failures. Note: entrance
+/// placements are probed with cur_xz=(0,0); 255-byte axes keep that
+/// arbitrary value, so their overlaps are approximate.
+fn smoke_spawn_audit() -> i32 {
+    let gd = load_game_data();
+    let lethal = |o: &freescape_data::FObject| {
+        parse_fcl(&o.fcl_bytes).iter().any(|i| {
+            i.condition == Condition::Collided
+                && ((i.token == "ADDVAR" && i.source == 29 && i.destination < 0)
+                    || (i.token == "SUBVAR" && i.source == 29 && i.destination > 0))
+        })
+    };
+    let mut gs = GameState {
+        fcl: FclState::default(),
+        obj_states: HashMap::new(),
+        current_area: 1,
+        area_ids: gd.db.areas.iter().map(|a| a.area_id).collect(),
+        areas: HashMap::new(),
+        needs_rebuild: false,
+        pending_goto: None,
+        cinematic: None,
+        game_over: false,
+        game_won: false,
+        spirits_meter: 32,
+        last_minute_half: i64::MAX,
+        countdown: CASTLE_COUNTDOWN_INIT,
+        countdown_acc: 0.0,
+        keys_collected: Vec::new(),
+        hud_message: String::new(),
+        hud_timer: 0.0,
+        group_anims: HashMap::new(),
+        anim_acc: 0.0,
+        under_fire: false,
+        sensor_acc: 0.0,
+        creature_armed: false,
+        crawling: false,
+        timer: 0.0,
+        was_blocked: false,
+        inside_ids: HashSet::new(),
+    };
+
+    let mut exit = 0;
+    let mut entrances_checked = 0usize;
+    let mut centres_checked = 0usize;
+    let mut info_overlaps = 0usize;
+
+    for area in &gd.db.areas {
+        let id = area.area_id;
+        if area_data(&gd, &mut gs, id).is_none() {
+            continue;
+        }
+        let ad = gs.areas[&id].clone_area();
+        let cid: HashSet<u8> = ad.colliders.iter().map(|(oid, _, _)| *oid).collect();
+        let hazards_at = |pos: Vec3| -> Vec<u8> {
+            let inside = inside_volumes(
+                &ad.shot_targets,
+                &cid,
+                (pos.x, pos.z),
+                pos.y - EYE_HEIGHT,
+            );
+            inside
+                .iter()
+                .copied()
+                .filter(|oid| {
+                    ad.objects
+                        .iter()
+                        .find(|o| o.id == *oid)
+                        .is_some_and(|o| lethal(o))
+                })
+                .collect()
+        };
+
+        if id == gd.db.start_area {
+            let start = entrance_spawn(&ad, &gd, gd.db.start_entrance, (0.0, 0.0));
+            let hazards = hazards_at(start);
+            if hazards.is_empty() {
+                println!(
+                    "spawn-audit: first-session spawn (entrance {}) at ({:.1}, {:.1}) — clear",
+                    gd.db.start_entrance, start.x, start.z
+                );
+            } else {
+                println!(
+                    "spawn-audit: FAIL first-session spawn ({:.1}, {:.1}) in lethal volume(s) {:?}",
+                    start.x, start.z, hazards
+                );
+                exit = 1;
+            }
+        }
+
+        for eo in ad.objects.iter().filter(|o| o.obj_type == 0) {
+            entrances_checked += 1;
+            let pos = entrance_spawn(&ad, &gd, eo.id, (0.0, 0.0));
+            let hazards = hazards_at(pos);
+            if !hazards.is_empty() {
+                info_overlaps += 1;
+                println!(
+                    "spawn-audit: info: area {} entrance {} overlaps lethal {:?}",
+                    id, eo.id, hazards
+                );
+            }
+        }
+
+        centres_checked += 1;
+        let centre = area_start(&ad, &gd);
+        let hazards = hazards_at(centre);
+        if !hazards.is_empty() {
+            info_overlaps += 1;
+            println!(
+                "spawn-audit: info: area {} centre ({:.1}, {:.1}) overlaps lethal {:?}",
+                id, centre.x, centre.z, hazards
+            );
+        }
+    }
+
+    println!(
+        "spawn-audit: {} entrances + {} centres checked, {} lethal overlap(s); first-session spawn {}",
+        entrances_checked,
+        centres_checked,
+        info_overlaps,
+        if exit == 0 { "CLEAR" } else { "LETHAL" }
+    );
+    exit
+}
+
 fn smoke_floors() -> i32 {
     let gd = load_game_data();
     let step = 1.5f32;
@@ -4849,6 +4982,9 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--smoke-floors") {
         std::process::exit(smoke_floors());
+    }
+    if std::env::args().any(|a| a == "--smoke-spawn-audit") {
+        std::process::exit(smoke_spawn_audit());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());

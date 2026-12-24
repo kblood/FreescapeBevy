@@ -80,6 +80,7 @@ cargo build -p freescape-engine --features xr
 ./target/debug/freescape-engine --smoke-activate      # F-interaction coverage
 ./target/debug/freescape-engine --smoke-exec-all      # all programs, real data
 ./target/debug/freescape-engine --render-view         # headless area render (BMP)
+./target/debug/freescape-engine --smoke-spawn-audit  # spawn safety: first-session hard gate + lethal-overlap info
 ```
 
 ### N09 access (updated 2026-12-24)
@@ -89,7 +90,7 @@ DHCP reassigned that address; do NOT use it for N09 work. N09 (Kubuntu X11,
 RTX 5090) is reachable only via the T3 environment `caldor-systemproductname`
 (environmentId `0ff366c7-b3d5-42f1-9bce-e27083562808`, T3 project
 `mcp:c516c5ac-1e54-40e4-a107-41ad02557fa1`, delegate model claude-haiku-5-5).
-A redeploy delegate reports the machine's current LAN IP; until then, prefer
+Current LAN IP (reported 2026-12-24): **192.168.50.131**. Prefer
 patch-paste deployment: apply the diff to the source tree at
 `/home/caldor/Games/FreescapeBevy/build/`, rebuild with the silent recipe,
 install the binary, verify with `--smoke` plus a timeout-wrapped windowed run

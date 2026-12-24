@@ -137,6 +137,22 @@
 
 ## Session log (newest first)
 
+### N09-redeploy verificeret + spawn-audit over hele kampagnen (2026-12-24)
+- **N09 kører nu fixen**: delegate patchede 19919eb-kilden (CRLFkonverteret
+  patch, ingen fuzz), test-gate bestod (16/16 under silent features —
+  audio-teste kræver ALSA som N09 ikke har; den kritiske
+  `start_spawn_not_in_lethal_volume` består), release-build + install +
+  backup (`freescape-engine.bak-19919eb`). Vindues-run 15 s: **0×
+  GAME OVER / WALK-THROUGH** — druknedøden er væk.
+- **Ny N09-IP: 192.168.50.131** (192.168.50.17 tilhører nu raspberrypi400).
+- **Ny audit `--smoke-spawn-audit`**: HÅRD-gate for første-sessions-spawn
+  (traverseEntrance(1, 26) — CLEAR på (14, 125)); informativ scanning af
+  alle 408 entrances + 104 centre mod letale volumener (Collided
+  ADDVAR/SUBVAR på v29). Resultat: **6 overlaps, alle i area 1, alle
+  vand-pladen (obj 3)** — heriblandt entrance 42 (selve drukne-GOTO'et;
+  arrival-seed'en forhindrer øjeblikkelig refyring). Ingen其他-arealer
+  ramt; exit 0.
+
 ### WebXR-build verificeret — bevy_mod_openxr PR #212 (2026-12-24)
 - `cargo build -p freescape-engine --features xr` **bygger grønt** mod vores
   Bevy `=0.20.1`-pin (PR #212-gren `bevy_0.20`, e33b5252). Eneste fix:
