@@ -14,6 +14,7 @@ pub mod fcl_vm;
 pub mod global_fcl;
 pub mod lang;
 pub mod objects;
+pub mod ghosts;
 pub mod riddles;
 
 pub use dos_db::{rolling_xor_decrypt, parse_dos_db, map_ega_color, CastleDb, AreaHeader};
@@ -22,6 +23,7 @@ pub use objects::{
     FObject, GroupOp, TYPE_NAMES, world_coord, parse_area_objects, global_structure_ids,
     merge_global_objects, FORCED_GLOBAL_IDS,
 };
+pub use ghosts::{has_mapped_sensor, import_ghost_groups, SENSOR_GHOST_MAP};
 pub use fcl::{parse_fcl, parse_fcl_raw, FclInstruction, Condition, OPCODE_NAMES};
 pub use global_fcl::parse_global_conditions;
 pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState, CinematicGoto,
