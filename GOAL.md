@@ -137,6 +137,22 @@
 
 ## Session log (newest first)
 
+### Første rigtige spillesession — fejl fundet og rettet 2026-12-24
+Brugerens første kørsel (N09) rapporterede: vaskefarvet "ikke-Castle-Master"-look,
+kan ikke gå rundt, ingen GUI. Skørmfangst+pixelsanalyse (tools/cap.ps1) bekræftede:
+1. **Lyt PBR vaskede EGA-paletten** (grå 116/170 i stedet for 83/170). Alle
+   materialer nu `unlit: true`, directional-light fjernet, portal-quad uden
+   emissive-blown-out. Gen-capture: EKSAKTE EGA-verdier (170,170,170)/(170,0,0)/
+   (0,170,170)/(84,84,84). e76ecf8.
+2. **Gang krævede mouse-grab** — usynlig mur for spillere. WASD virker nu uden
+   grab; kig/skyd forbliver grab-gated. + start-/restart-HJÆLP-LINE i HUD.
+3. **Antal-verificering (brugerønske)**: golden_objects auditerer NU begge veje
+   pr. rum (raw == golden + type-0 entrances; hvert non-type-0 raw-object findes
+   i golden) + globale pins (104 rum, 2533 raw = 2125 golden + 408 entrances).
+   Ny `--smoke-counts` printer pr.-rum-tabel og hard-failer på pins.
+N09-redeploy (82ed7a0) delegeret til genbuild.
+
+
 ### Spirit-død + parity-status 2026-12-24
 - **Spirit-death golden-verified** (f645d37): alle tre sensor→ånd-par har
   hovedets SHOT-program (DESTROY sensor + v28 + 15000 score + INVIS alle
