@@ -1,17 +1,17 @@
 {
   "status": "active",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 62 (cyklus-turn 2): Shot-tracer landet — Tracer-component + spawn_shot_tracer (orienteret 6 cm-box, JS's 1 px-linje var næsten usynlig — bevidst afvigelse) + tick_tracers (fade mod sort, AlphaMode ikke offentligt re-exporteret i bevy 0.20). Spawn i skudblokken med JS-håndl-offset (fremad 0.1875, ned 0.125, højre 0.125 m). Verifikation: bot 20 s → 5 tracer-linjer, 0 panics; DIAG-readback → (255,238,187) = 1.2% af billedet (præcis 0xffeecc); 21/21 tests; smoke exit 0. Ground fill uændret (grøn 40.3%).",
+  "note": "2026-12-24 turn 63 (cyklus-turn 3): N09-deploy #3 håndoveret til delegate — bundle freescape_turn62 (551027 bytes, sha256 e15e4ffd...ed724, sender-side verificeret på både litterbox https://litter.catbox.moe/p19lu9.zip og catbox https://files.catbox.moe/2d2egc.zip) dækkler ground fill (432cc1b) + shot-tracer (a775791); main.rs-blob 3f94ff1d..., geom.rs uændret 512e78fa.... Target commit a775791. Delegate kører (taskId remote-followup...ab398c71); rapport ventes via wake. Trin 3 (bruger-retest) kræver brugeren efter deploy.",
   "steps": [
-    "Fælles N09-deploy af ground fill (432cc1b) + shot-tracer via delegate (litterbox/catbox .zip-rute, sender-side sha256)",
-    "Bruger-retest på N09: synligt skud? græs grønt? himmel OK?",
+    "Afvent N09-delegate rapport (deploy #3: build/test/install/smoke) — verificér binær-sha256 + ground-fill/tracer-kildekrav",
+    "Bruger-retest på N09 (genvejen klikket): synligt skud (varmhvid streak)? græs grønt? himmel OK?",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 2,
+  "turns": 3,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T21:55:54.968Z",
-  "nextAction": "Byg deploy-bundle (ground fill + tracer), upload til litterbox/catbox, verifikation sender-side sha256, og send til N09-delegate.",
-  "reason": "Aktiv cyklus — trin 1 (shot-tracer) done; trin 2 (fælles N09-deploy) er næste konkrete trin.",
-  "next": "N09-deploy → bruger-retest (synligt skud? grønt græs?) → derefter startmenu/WebXR."
+  "updatedAt": "2026-12-24T21:59:20.072Z",
+  "nextAction": "Vent på delegate-rapport for deploy #3; verificér; derefter bruger-retest.",
+  "reason": "Aktiv cyklus — trin 2 (N09-deploy) håndoveret og kører; trin 3 (bruger-retest) venter på brugeren.",
+  "next": "Delegate-rapport → verificér → bruger-retest → milepæl-afslutning eller ny cyklus."
 }
