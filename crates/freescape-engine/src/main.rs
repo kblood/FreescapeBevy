@@ -1501,6 +1501,13 @@ const TIE_BREAK_FLIPS: [(u8, u8); 2] = [(68, 5), (3, 2)];
 /// composited per frame.
 const PORTAL_MIN_SCREEN_FRAC: f32 = 0.08;
 const MAX_SIBLINGS: usize = 10;
+/// P4: nest portals to this depth (each level is one extra full scene
+/// render — the JS PoC spends one stencil bit per level, WebGL caps at 8).
+const NESTED_MAX_DEPTH: usize = 4;
+/// Render budget per frame: 1 root + this many destination scenes. Quest
+/// bottlenecks around ~150 draw calls/eye; every active portal is a full
+/// extra scene render here, so the headless mirror stays deliberately tight.
+const PORTAL_RENDER_BUDGET: usize = 12;
 
 /// Reciprocal-aperture travel yaw — port of vr-portals.js `destTravelYawDeg`.
 /// "From the destination room's OWN aperture toward the arrival point": find
@@ -2071,6 +2078,64 @@ fn portal_viewpoints(src: &AreaGeo) -> Vec<([f32; 3], f32)> {
     vps
 }
 
+/// Render one area from `cam`/`yaw` INCLUDING nested portals: every active
+/// aperture is blitted with a recursively rendered destination (depth-
+/// limited, cycle-guarded by `visited`, bounded by `budget`). This is the
+/// headless mirror of the JS stencil pipeline's recursion (positionDestGroup
+/// before searching children).
+fn render_scene(
+    gd: &GameData,
+    src: &AreaGeo,
+    cam: [f32; 3],
+    yaw: f32,
+    w: usize,
+    h: usize,
+    depth: usize,
+    visited: &mut Vec<u8>,
+    budget: &mut usize,
+) -> raster::Raster {
+    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
+    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
+    if depth == 0 || *budget == 0 {
+        return base;
+    }
+    visited.push(src.area_id);
+    let active = scan_active_portals(src, cam, yaw, w, h);
+    for (frac, c, hull) in &active {
+        if *budget == 0 {
+            break;
+        }
+        if visited.contains(&c.target_area) {
+            continue; // cycle guard: A→B→A must not recurse forever
+        }
+        let Ok(dest) = area_geo(gd, c.target_area) else {
+            continue;
+        };
+        // P2 pose; dead-entrance fallback stands at the dest centre facing
+        // +… (all 275 entrances resolve via the merged set in practice).
+        let (dpos, dyaw) = match portal_pose(src, &dest, c, cam, yaw) {
+            Some(p) => (p.cam, p.yaw),
+            None => ([dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]], 0.0),
+        };
+        *budget = budget.saturating_sub(1);
+        let dr = render_scene(gd, &dest, dpos, dyaw, w, h, depth - 1, visited, budget);
+        for y in 0..h {
+            for x in 0..w {
+                if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, hull) {
+                    continue;
+                }
+                let i = (y * w + x) * 3;
+                base.rgb[i] = dr.rgb[i];
+                base.rgb[i + 1] = dr.rgb[i + 1];
+                base.rgb[i + 2] = dr.rgb[i + 2];
+            }
+        }
+        let _ = frac;
+    }
+    visited.pop();
+    base
+}
+
 /// `--render-portal <src> --siblings [--sweep]`: every activatable aperture
 /// blitted with its posed destination (small→large so bigger/nearer windows
 /// end up on top). Viewpoints: room centre + door approaches, best one wins.
@@ -2098,56 +2163,23 @@ fn render_portal_siblings(src_area_id: u8, w: usize, h: usize, out_path: &str, s
         }
     }
     let (cam, yaw) = best_vp.unwrap_or(([src.centre[0], src.floor_y + EYE_HEIGHT, src.centre[1]], 0.0));
-    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
-    for (frac, c, hull) in &active {
-        let dest = match area_geo(&gd, c.target_area) {
-            Ok(d) => d,
-            Err(_) => continue,
-        };
-        let (dpos, dyaw) = match portal_pose(&src, &dest, c, cam, yaw) {
-            Some(p) => (p.cam, p.yaw),
-            None => {
-                let dp = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
-                let mut b2 = (0usize, 0usize, 0.0f32);
-                for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
-                    let dmv = raster::camera_mvp(dp, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-                    let dr2 = raster::render(&dest.tris, &dmv, dest.sky, w, h);
-                    let (d2, c2) = score_raster(&dr2, dest.sky);
-                    if (d2, c2) > (b2.0, b2.1) {
-                        b2 = (d2, c2, dy);
-                    }
-                }
-                (dp, b2.2)
-            }
-        };
-        let dmv = raster::camera_mvp(dpos, dyaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-        let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
-        let mut win = 0usize;
-        for y in 0..h {
-            for x in 0..w {
-                if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, hull) {
-                    continue;
-                }
-                win += 1;
-                let i = (y * w + x) * 3;
-                base.rgb[i] = dr.rgb[i];
-                base.rgb[i + 1] = dr.rgb[i + 1];
-                base.rgb[i + 2] = dr.rgb[i + 2];
-            }
-        }
+    for (frac, c, _hull) in &active {
         println!(
-            "render-portal-sib: dest {} via obj {} frac {:.3} window {} px",
-            c.target_area, c.object_id, frac, win
+            "render-portal-sib: dest {} via obj {} frac {:.3}",
+            c.target_area, c.object_id, frac
         );
     }
+    let mut visited = Vec::new();
+    let mut budget = PORTAL_RENDER_BUDGET;
+    let base = render_scene(&gd, &src, cam, yaw, w, h, NESTED_MAX_DEPTH, &mut visited, &mut budget);
     if let Err(e) = base.save_bmp(out_path) {
         eprintln!("render-portal: write {}: {}", out_path, e);
         return 1;
     }
     println!(
-        "render-portal-sib: area {} yaw {} -> {} active portals, {} blitted ({}x{})",
-        src_area_id, yaw, active.len(), active.len(), w, h
+        "render-portal-sib: area {} yaw {} -> {} active portals, depth<={}, scene renders {} of {} ({}x{})",
+        src_area_id, yaw, active.len(), NESTED_MAX_DEPTH,
+        PORTAL_RENDER_BUDGET - budget + 1, PORTAL_RENDER_BUDGET + 1, w, h
     );
     if sweep {
         for dy in [-25.0f32, -20.0, -15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0] {

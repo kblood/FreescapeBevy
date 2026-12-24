@@ -3,12 +3,9 @@
   "goal": "Få Castle Master til at køre færdigt i FreescapeBevy, så det spiller som det originale spil (ScummVM-parity): bevægelse, alle døre/portaler med see-through, FCL-logik, beskedtekster, win/lose-tilstande. Delmål: portals P1-P4 + det der mangler for en komplet gennemspillbar kampagne.",
   "note": "BRUGERENS GOAL (2026-12-24): 'få Castle Master til at køre i FreescapeBevy så det kører som det originale spil'. TURN-KONTRAKT (AGENTS.md regel 6): turn afsluttes KUN ved commit-clean milestone eller hard block — aldrig med spørgsmål/'skal jeg fortsætte'. Ved wake-up: læs这一步 her, byg videre, commit løbende. Næste handling: færdiggør P2-pose (build + --portal-stats histogram vs B148 {-90:79, 0:59, 90:59, 180:60} + smoke + commit), derefter P3 siblings/aktivering, så Bevy-render-stien. Arbejdsregler: tests grønne, headless (--smoke/--render-view/--render-portal/--portal-stats), ingen GUI fra agent-shell, ryd *.bmp før commit.",
   "steps": [
-    "P0 — aperture-detektion: DONE 3e0546e (golden 0 mismatches)",
-    "Selv-visuel kontrol (rasterizer + bmp_stats + --auto sweep + key-skip + global merge): DONE 4251803/fe4f99f/cf347d5/2cef990/b3b7825",
-    "P1 — single-portal PoC texture-baseret (headless pipeline + smoke-portal): IN PROGRESS — kode skrevet, byg/verificer næste",
-    "P2 — pose math (destTravelYawDeg, B148): PENDING",
-    "P3 — siblings + aktivering (PORTAL_MIN_SCREEN_FRAC): PENDING",
-    "P4 — nesting + draw-call budget: PENDING",
-    "Original-parity-rest: SOUND/SPFX, cinematics, riddle-tekster, solidBox-kollision, win/lose-goto-kæder, WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "P0-P4 portal-milepæl DONE headless: aperture (3e0546e), blit (9ec5003), pose (556e8cb), siblings+aktivering (60bb20a), nesting+budget (denne commit)",
+    "NÆSTE: portér den proven portal-pipeline til Bevy-render-stien (offscreen destination-camera pr. aktiv portal + tekstureret quad i åbningen; render_scene-rekursionen er referencen)",
+    "Derefter original-parity: SOUND/SPFX, cinematics, riddle-tekster, solidBox-kollision, win/lose-goto-kæder",
+    "Senere: WebXR (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ]
 }

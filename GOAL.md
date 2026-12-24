@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: portals P0–P2 DONE (aperture + texture blit + pose math) — next: P3 siblings + activation
+## Current milestone: portals P0–P4 DONE headless (aperture → blit → pose → siblings → nesting) — next: port to the Bevy render path
 
-**Status: 2b+3 complete; portal P0–P2 done (2026-12-24), 48/48 tests green, smoke-portal 6/6, portal-stats histogram ≈ B148**
+**Status: portal milestone P0–P4 complete headless (2026-12-24), 48/48 tests green, smoke-portal 6/6 + 12 areas activatable + budget/cycle-guarded nesting**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -97,12 +97,13 @@
    `render_objects`. 99/104 areas have globalStructureIds.
 
 ### Next steps
-1. **Portals P3–P4**: P0–P2 DONE — pose math ports `destTravelYawDeg` /
-   `portalDestTransform` (emulated on the camera); `--portal-stats`
-   histogram ≈ B148 (-90:72/79, 0:62/59, 90:67/59, 180:56/60); merged
-   object set resolves all 38 formerly-dead entrance refs (they were global
-   entrances). Next: P3 siblings + screen-size activation, P4 nesting,
-   then port the proven pose/blit logic into the Bevy render path.
+1. **Bevy render path**: P0–P4 DONE headless — the proven pipeline (aperture
+   silhouette → posed destination render → screen-space blit, activation
+   `PORTAL_MIN_SCREEN_FRAC`, nesting depth 4 + render budget) now ports to
+   Bevy: offscreen destination camera per active portal + textured quad at
+   the aperture, `render_scene` recursion as the reference behaviour.
+   Remaining portal work is fidelity, not mechanism. Then: SOUND/SPFX,
+   cinematics, riddle text, solidBox collision, win/lose goto chains.
 2. ~~Verification camera~~ DONE via `--render-view --auto` (8 yaw x 5 pitch
    sweep, keeps most informative). Remaining: global walls are render-only —
    wiring them into gameplay colliders (solid) is a later, verified step.
