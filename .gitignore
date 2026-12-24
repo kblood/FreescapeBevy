@@ -8,3 +8,4 @@ xr_build.log
 engine_run.log
 ref-*.png
 cmp.py
+live*.png

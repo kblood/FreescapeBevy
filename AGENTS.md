@@ -64,6 +64,12 @@ cargo test --workspace
 # Silent Linux build WITHOUT audio deps (e.g. N09/Kubuntu without libasound2-dev):
 cargo build --release -p freescape-engine --no-default-features --features x11
 
+# XR build (milestone 4): bevy_mod_openxr pinned to PR #212 (bevy_0.20 branch,
+# e33b5252). Native OpenXR sessions only — and Vulkan graphics binding only
+# (the PR's d3d12 path is commented out upstream), so on Windows force the
+# wgpu Vulkan backend when running XR (WGPU_BACKEND=vulkan).
+cargo build -p freescape-engine --features xr
+
 # Headless smoke modes (NEVER launch the windowed binary from an agent shell):
 ./target/debug/freescape-engine --smoke               # full parse + 0 failures
 ./target/debug/freescape-engine --smoke-counts        # area/object count audit
@@ -75,6 +81,22 @@ cargo build --release -p freescape-engine --no-default-features --features x11
 ./target/debug/freescape-engine --smoke-exec-all      # all programs, real data
 ./target/debug/freescape-engine --render-view         # headless area render (BMP)
 ```
+
+### N09 access (updated 2026-12-24)
+
+The old SSH route `caldor@192.168.50.17` now lands on **raspberrypi400** —
+DHCP reassigned that address; do NOT use it for N09 work. N09 (Kubuntu X11,
+RTX 5090) is reachable only via the T3 environment `caldor-systemproductname`
+(environmentId `0ff366c7-b3d5-42f1-9bce-e27083562808`, T3 project
+`mcp:c516c5ac-1e54-40e4-a107-41ad02557fa1`, delegate model claude-haiku-5-5).
+A redeploy delegate reports the machine's current LAN IP; until then, prefer
+patch-paste deployment: apply the diff to the source tree at
+`/home/caldor/Games/FreescapeBevy/build/`, rebuild with the silent recipe,
+install the binary, verify with `--smoke` plus a timeout-wrapped windowed run
+(`DISPLAY=:0 XAUTHORITY=/run/user/<uid>/xauth_*` — a window briefly appearing
+on the user's screen is expected). The desktop shortcut may trigger Plasma's
+"untrusted application launcher" prompt once — the user clicks "Allow
+Launching".
 
 ### Bevy 0.20 feature gotchas (learned the hard way)
 
