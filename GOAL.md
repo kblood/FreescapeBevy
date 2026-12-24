@@ -58,10 +58,18 @@
    back to area centre. Entrance origin Y is unreliable (area 2 ent 37
    has Y=0): use the target area's floor for feet Y — the JS rig has
    floor-snap physics, this engine does not.
+8. **51/275 connection objects have NO movement collider** (13 horizontal
+   rectangles sy=0, 27 pentagons, 11 hexagons). The SHOT raycast therefore
+   uses render AABBs of types 1–14 (`shot_targets`), not the collider set —
+   all 275 are now shootable (smoke-verified). Walk-through COLLIDED
+   detection ("player inside object volume", Y-aware for floor plates) is
+   portal-milestone work: the JS inside-test is a documented trap
+   (bounce-through-arrival bug, vr-game.js comments).
 
 ### Next steps
 1. **Portals (plan milestone 3)**: doorway rendering + stencil portals
-   (port `vr-portals.js` design; read the B147–B178 field notes first).
+   (port `vr-portals.js` design; read the B147–B178 field notes first);
+   walk-through COLLIDED detection (inside-volume, Y-aware edge detection).
 2. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
    handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
 3. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
@@ -78,6 +86,12 @@
 
 ## Session log (newest first)
 
+- **2026-12-24** — Shot-dækning: 51/275 connections-objekter har ingen
+  movement-collider (13 horisontale rektangler, 27 pentagoner, 11
+  hexagoner) — raycast ramte dem ikke. Nu: render-AABBs for typ 1–14 som
+  shot_targets + point-in-box + runtime-invisible gennemskinnelse.
+  Smoke: 275 shootable, 0 NOT shootable. Walk-through COLLIDED udskudt
+  til portal-milepælen (KEY FINDING #8).
 - **2026-12-24** — VM hærdet: 2 fuzz-tests (3000 streame: tilfældige bytes +
   structurerede flag/opcode-sekvenser, alle 4 triggers) verificerer
   invarianter: bits ∈ {0,1}, energy/shield clamped, score↔vars[61]-mirror.

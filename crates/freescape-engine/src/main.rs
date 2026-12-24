@@ -93,6 +93,20 @@ fn blocked_by(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f
     None
 }
 
+/// SHOT target test: is the ray point inside the object's render AABB?
+/// Wider than colliders on purpose — see AreaData::shot_targets.
+fn shot_hit(targets: &[(u8, [f32; 3], [f32; 3])], p: Vec3) -> Option<u8> {
+    for (id, mn, mx) in targets {
+        if p.x >= mn[0] && p.x <= mx[0]
+            && p.y >= mn[1] && p.y <= mx[1]
+            && p.z >= mn[2] && p.z <= mx[2]
+        {
+            return Some(*id);
+        }
+    }
+    None
+}
+
 fn blocked(colliders: &[(u8, [f32; 3], [f32; 3])], floor_y: f32, x: f32, z: f32) -> bool {
     blocked_by(colliders, floor_y, x, z).is_some()
 }
@@ -121,6 +135,10 @@ struct AreaData {
     objects: Vec<freescape_data::FObject>,
     /// (object id, min, max) — ids let COLLIDED/SHOT target the object.
     colliders: Vec<(u8, [f32; 3], [f32; 3])>,
+    /// Render AABBs of types 1–14 for the SHOT raycast. Wider than
+    /// `colliders`: 51/275 connection objects (horizontal rectangles,
+    /// pentagons, hexagons) have no movement collider but must be shootable.
+    shot_targets: Vec<(u8, [f32; 3], [f32; 3])>,
     floor_y: f32,
     sky: [f32; 3],
     /// Area-level condition blocks at offset + c_ptr.
@@ -237,6 +255,20 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
         let colliders: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
             .filter_map(|o| collider_aabb(o, area.scale).map(|ab| (o.id, ab.0, ab.1)))
             .collect();
+        // Shot targets: render AABB of every geometric object (types 1–14).
+        let shot_targets: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
+            .filter(|o| (1..=14).contains(&o.obj_type))
+            .filter_map(|o| {
+                let w = |r: u8| freescape_data::world_coord(r, area.scale) as f32 / 32.0;
+                let mn = [w(o.pos_units[0]), w(o.pos_units[1]), w(o.pos_units[2])];
+                let mx = [
+                    mn[0] + w(o.size_units[0]),
+                    mn[1] + w(o.size_units[1]),
+                    mn[2] + w(o.size_units[2]),
+                ];
+                Some((o.id, mn, mx))
+            })
+            .collect();
         let mut min = Vec3::splat(f32::MAX);
         for o in &objects {
             if o.obj_type == 0 || o.obj_type == 15 {
@@ -268,6 +300,7 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             name,
             objects,
             colliders,
+            shot_targets,
             floor_y,
             sky,
             condition_blocks,
@@ -483,6 +516,7 @@ impl AreaData {
             name: self.name.clone(),
             objects: self.objects.clone(),
             colliders: self.colliders.clone(),
+            shot_targets: self.shot_targets.clone(),
             floor_y: self.floor_y,
             sky: self.sky,
             condition_blocks: self.condition_blocks.clone(),
@@ -608,14 +642,27 @@ fn player_control(
         return;
     }
 
-    let scale = area_scale(&gd, gs.current_area);
     // Snapshot area data we need (avoids borrowing gs while mutating it).
-    let (colliders, floor_y, objects_snapshot) = {
+    // states_snapshot merges default file-flag states with runtime overrides
+    // so the shot raycast can pass through invisible/destroyed objects.
+    let (colliders, shot_targets, floor_y, objects_snapshot, states_snapshot) = {
         let ad = match gs.areas.get(&gs.current_area) {
             Some(ad) => ad,
             None => return,
         };
-        (ad.colliders.clone(), ad.floor_y, ad.objects.clone())
+        let mut states = ad.default_states.clone();
+        for id in ad.default_states.keys() {
+            if let Some(st) = gs.obj_states.get(&(ad.area_id, *id)) {
+                states.insert(*id, *st);
+            }
+        }
+        (
+            ad.colliders.clone(),
+            ad.shot_targets.clone(),
+            ad.floor_y,
+            ad.objects.clone(),
+            states,
+        )
     };
 
     // ── Look ──────────────────────────────────────────────────────────
@@ -629,14 +676,20 @@ fn player_control(
             player.pitch.sin(),
             -player.yaw.cos() * player.pitch.cos(),
         );
-        // Step along the ray; first collider hit is the shot target.
+        // Step along the ray; first visible shot target wins. Shot targets
+        // are render AABBs of types 1–14 (wider than colliders: horizontal
+        // rectangles, pentagons and hexagons are shootable doors). The ray
+        // passes through runtime-invisible/destroyed objects.
         let mut hit: Option<u8> = None;
         let mut t = 0.5f32;
         while t <= SHOT_RANGE {
             let p = player.pos + forward * t;
-            if let Some(id) = blocked_by(&colliders, p.y - 2.5, p.x, p.z) {
-                hit = Some(id);
-                break;
+            if let Some(id) = shot_hit(&shot_targets, p) {
+                let st = states_snapshot.get(&id).copied().unwrap_or_default();
+                if !st.invisible && !st.destroyed {
+                    hit = Some(id);
+                    break;
+                }
             }
             t += 0.4;
         }
@@ -774,6 +827,8 @@ fn smoke() -> i32 {
     let mut bad_conns = 0usize;
     let mut conn_resolvable = 0usize;
     let mut conn_dead_refs = 0usize;
+    let mut conn_shootable = 0usize;
+    let mut conn_unshootable = 0usize;
     let mut printed_msgs: Vec<u8> = Vec::new();
 
     // Type-0 entrance ids per area (GOTO arrival resolvability check).
@@ -803,6 +858,22 @@ fn smoke() -> i32 {
                 // ── Navigation graph verification ─────────────────────
                 let conns = freescape_data::object_connections(&objects);
                 conn_edges += conns.len();
+                // Shot-target coverage: every connection object must be
+                // shootable (types 1–14 get render-AABB shot targets; the
+                // shot raycast is wider than the movement colliders).
+                let shootable: HashSet<u8> = objects.iter()
+                    .filter(|o| (1..=14).contains(&o.obj_type))
+                    .map(|o| o.id)
+                    .collect();
+                for c in &conns {
+                    if shootable.contains(&c.object_id) {
+                        conn_shootable += 1;
+                    } else {
+                        conn_unshootable += 1;
+                        eprintln!("area {}: connection obj {} NOT shootable (type outside 1-14)",
+                            area.area_id, c.object_id);
+                    }
+                }
                 for c in &conns {
                     if !area_ids.contains(&c.target_area) {
                         eprintln!("area {}: connection obj {} → area {} NOT IN DB",
@@ -847,6 +918,7 @@ fn smoke() -> i32 {
                     name: name.clone(),
                     objects: objects.clone(),
                     colliders: Vec::new(),
+                    shot_targets: Vec::new(),
                     floor_y: 0.0,
                     sky: [0.0; 3],
                     condition_blocks: Vec::new(),
@@ -932,8 +1004,8 @@ fn smoke() -> i32 {
         vm_runs, vm_executed, vm_mutations, vm_gotos);
     println!("smoke-objfcl: {} runs, {} executed, {} gotos",
         obj_fcl_runs, obj_fcl_executed, obj_fcl_gotos);
-    println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs",
-        conn_edges, bad_conns, conn_resolvable, conn_dead_refs);
+    println!("smoke-nav: {} connection edges, {} bad targets, {} entrance-resolvable, {} dead refs, {} shootable, {} NOT shootable",
+        conn_edges, bad_conns, conn_resolvable, conn_dead_refs, conn_shootable, conn_unshootable);
     // Distinct PRINT ids seen across all VM runs, resolved against CMLE.
     printed_msgs.sort_unstable();
     printed_msgs.dedup();
@@ -941,7 +1013,7 @@ fn smoke() -> i32 {
     for p in &printed_msgs {
         println!("  [{}]: {}", p, resolve_message(&gd.strings, *p));
     }
-    if failed > 0 || bad_conns > 0 {
+    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 {
         1
     } else {
         0
