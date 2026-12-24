@@ -2570,6 +2570,117 @@ fn smoke_anims() -> i32 {
     0
 }
 
+/// Floor-coverage probe: the original's floor is per-position — the highest
+/// collidable AABB top at/below head height (JS findFloorBelow, D4). With no
+/// support in the column the player falls; indoor areas kill at the y=0
+/// clamp, outdoor areas 1-2 have a real y=0 floor cube (addFloor, only for
+/// those two). This engine uses one analytic floor plane, so pits are
+/// invisible to it. The probe samples an XZ grid per area and reports columns
+/// with no floor-level support — the areas where fall death would matter.
+fn smoke_floors() -> i32 {
+    let gd = load_game_data();
+    let step = 1.5f32;
+    let mut worst: Vec<(f32, u8, usize, usize)> = Vec::new(); // (frac, area, holes, total)
+    let mut hole_areas = 0usize;
+    for area in &gd.db.areas {
+        let Ok(geo) = area_geo(&gd, area.area_id) else { continue };
+        let colliders: Vec<([f32; 3], [f32; 3])> = geo
+            .objects
+            .iter()
+            .filter_map(|o| collider_aabb(o, geo.scale))
+            .collect();
+        if colliders.is_empty() {
+            continue;
+        }
+        // JS parity: a column has support when ANY collider top is at or
+        // below head height (the downward sweep has no floor — it reaches
+        // -8192). Tops above head height are not standable.
+        // floor_y is the MINIMUM object position — a thick floor slab's top
+        // can sit well above it; +12 keeps slab tops inside the band while
+        // still excluding wall tops (which are much taller).
+        let hi = geo.floor_y + 12.0;
+        let supported_at = |x: f32, z: f32| -> bool {
+            colliders.iter().any(|(mn, mx)| {
+                x >= mn[0] && x <= mx[0] && z >= mn[2] && z <= mx[2] && mx[1] <= hi
+            })
+        };
+        // Bbox of FLOOR-level colliders only (wall tops can poke outside the
+        // walkable footprint).
+        let mut xmin = f32::MAX;
+        let mut xmax = f32::MIN;
+        let mut zmin = f32::MAX;
+        let mut zmax = f32::MIN;
+        for (mn, mx) in &colliders {
+            if mx[1] > hi {
+                continue;
+            }
+            xmin = xmin.min(mn[0]);
+            zmin = zmin.min(mn[2]);
+            xmax = xmax.max(mx[0]);
+            zmax = zmax.max(mx[2]);
+        }
+        if xmin > xmax {
+            continue;
+        }
+        // A PIT is an unsupported column ADJACENT to a supported one — a
+        // void the player can actually walk into. Outer fringe beyond the
+        // floor slabs (no supported neighbour) does not count.
+        let mut total = 0usize;
+        let mut holes = 0usize;
+        let mut x = xmin;
+        while x <= xmax {
+            let mut z = zmin;
+            while z <= zmax {
+                if supported_at(x, z) {
+                    total += 1;
+                    z += step;
+                    continue;
+                }
+                let adjacent_supported = supported_at(x + step, z)
+                    || supported_at(x - step, z)
+                    || supported_at(x, z + step)
+                    || supported_at(x, z - step);
+                if adjacent_supported {
+                    total += 1;
+                    holes += 1;
+                }
+                z += step;
+            }
+            x += step;
+        }
+        if total > 0 {
+            let frac = holes as f32 / total as f32;
+            if frac > 0.02 {
+                hole_areas += 1;
+                worst.push((frac, area.area_id, holes, total));
+            }
+        }
+    }
+    // Outdoor areas 1 and 2 get a REAL y=0 floor cube in the original
+    // (ScummVM castle.cpp:961-962 addFloor, the only two call sites) — void
+    // columns there are not fallable. Excluded from the verdict, still shown.
+    let outdoor = [1u8, 2];
+    worst.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    let indoor: Vec<&(f32, u8, usize, usize)> =
+        worst.iter().filter(|(_, aid, ..)| !outdoor.contains(aid)).collect();
+    println!(
+        "floors: {} areas sampled, {} indoor with >2% pit columns (outdoor 1-2 excluded: original synthesises their y=0 floor)",
+        gd.db.areas.len(),
+        indoor.len()
+    );
+    for (frac, aid, holes, total) in worst.iter().take(12) {
+        println!(
+            "  area {:3}: {:.1}% unsupported ({}/{}){}",
+            aid,
+            frac * 100.0,
+            holes,
+            total,
+            if outdoor.contains(aid) { "  (outdoor — not fallable)" } else { "" }
+        );
+    }
+    0
+}
+
 /// Real-data execution smoke: run EVERY FCL program in the game against real
 /// area state under each trigger, catching panics per program. The vars-wrap
 /// bug (indices past the fixed table) showed synthetic fuzzing misses real
@@ -4589,6 +4700,9 @@ fn main() {
     }
     if std::env::args().any(|a| a == "--smoke-anims") {
         std::process::exit(smoke_anims());
+    }
+    if std::env::args().any(|a| a == "--smoke-floors") {
+        std::process::exit(smoke_floors());
     }
     if std::env::args().any(|a| a == "--smoke-counts") {
         std::process::exit(smoke_counts());
