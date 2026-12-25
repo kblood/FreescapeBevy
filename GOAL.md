@@ -1260,6 +1260,18 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   i>1 XORs with seed_start+i.
 - **2026-12-24** — Milestone 0 started: skeleton + AGENTS.md + GOAL.md written.
   Next: Rust parser + goldens.
+### Turn 85 (2026-12-25) — brugerens design-direktiver + portal udskudt
+- Bruger: skyd pladen = **porten åbnes** (obj 22 toggler); står man på broen
+  samtidig = speciel fly-over-mur-sekvens (GOTO 32/33/34). Portal-igennem-
+  seet udskudt: `FREESCAPE_PORTALS=1` for at genaktivere.
+- To-bens route i `--gate-walk` (undgår slab-xz så bit 17 forbliver klar).
+- Nyt deterministisk test `plaque_shot_gate_open_vs_bridge_flyover`: gate-
+  toggle verificeret; flyover-delen åben pga. SETBIT/BITNOTEQ index-spørgsmål
+  i VM'en (harness bits[17]=1 hopper kæden over; walk-run med bit via slab 16
+  eksekverede den) — næste tur.
+- Release geninstalleret på 4CE (smoke 0, gate-test PASS). Alle tests grønne.
+
+
 ## 2026-12-24 (late) — GPU ground truth + spawn yaw fix
 
 - **Capture tooling verdict**: DWM `CopyFromScreen` (tools/cap.ps1) is UNRELIABLE for

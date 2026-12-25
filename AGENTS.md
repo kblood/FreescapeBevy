@@ -223,6 +223,23 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Portal see-through deferred (turn 85)
+
+User directive: the see-through portal feature waits until the core route
+works. `portal_activation` returns early unless `FREESCAPE_PORTALS=1`; the
+aperture/destination-camera code stays for the later milestone.
+
+### Gate design (turn 85, user-stated)
+
+Shooting the plaque opens the gate (obj 22 toggles visible). Standing ON the
+bridge slab (id 16, invisible at start) while shooting is the special
+fly-over-the-wall sequence (GOTO 32/33/34 chain). OPEN QUESTION: a harness
+with `bits[17]=1` set directly skips the chain while the headless walk run
+(bit set via standing on slab 16) executed it — SETBIT/BITNOTEQ index
+alignment in the VM to be investigated. `--gate-walk` navigation proved
+timing-flaky in debug windowed runs; the deterministic unit test
+`plaque_shot_gate_open_vs_bridge_flyover` is the parity gate for now.
+
 ### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
 
 Installed-game layout (user-requested, "AI-spil" folder): the folder where
