@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity-tuning — bruger-playtest N09: cull-fix bekræftet ("Det hjalp"); græs grønt (432cc1b) + shot-tracer landet (turn 62) — næst: fælles N09-deploy + bruger-retest
+## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-genstart (--vision)
 
-**Status: ny goal-cyklus (turn 62) — ground fill landet (432cc1b: grøn (0,170,0) verificeret i GPU-readback) og shot-tracer landet (21/21 tests, bot-log + DIAG-piksler (255,238,187) verificeret); næste: fælles N09-deploy (bundle → litterbox/catbox → delegate) og bruger-retest**
+**Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix afventer brugerens genstart af Basalt-serveren på N09 med --vision (probe: stadig HTTP 400)**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -34,6 +34,20 @@
       Smoke: 1965 VM block runs, 543 executed, 84 mutations, 275 nav edges,
       0 bad targets
 - [x] Scheduled wake-up task: daily 04:15
+- [x] **Parity-cyklus (turn 61-70)**: world-Z-flip (26d54f6), cull-fix
+      (c3501bf — DoubleSide-paritet), ground fill (432cc1b — ScummVM
+      _colorPair græs), shot-tracer (a775791), JS-parity raycast +
+      sigtekort (6e9e1c7 — ShotTarget/ray_aabb_face/pick_ray_target +
+      gate-tests), shot-feedback-paritet (4aed74b — "Miss"/"Hit object N"
+      + unconditional area/global SHOT + crosshair-flash), mirrored
+      strafe-fiks (79bf4f8)
+- [x] **N09-deploys #1-5** (flip, cull-fix, tracer+ground, ray-parity+
+      sigtekort, feedback-paritet) — alle via git-bundle-ruten, alle
+      verificerede; #5 = binær 39e273f6… installeret og afventer retest
+- [x] **Vision-route**: hovedmodel qwen4 har ingen vision (models.json
+      input=["text"] + Basalt-server startet uden --vision — rootcause
+      verificeret 2026-12-25); virkende alternativ: vision-subagent på
+      ollama/qwen3.5:9b (AGENTS.md). Fix afventer brugerens genstart
 
 ### KEY FINDINGS (do not re-derive)
 1. **Castle Master has NO id-254 connection blobs** (0 areas — the mechanism
@@ -136,6 +150,27 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 71: Scheduled-task-turn — testverifikation + GOAL.md-milepælheader opfrisket + N09 data-crate-fund (2026-12-25)
+
+- **cargo test -p freescape-data**: 51 unit + 8 golden (2+1+2+1+1+1) alle
+  grønne — 0 failed.
+- **Fund**: delegerapporterer 49+6 på N09 (deploys #3-5 konsekvent) —
+  lokalt 51+8. Data-craten uændret siden 6f18003 og identisk mellem
+  6e9e1c7..HEAD (git diff tom) → N09's build tree har en ældre
+  freescape-data-snapshot (færre test-funkstioner/filer). Adfærdsmæssigt
+  ækvivalent for CM: smoke-tællinger identiske (104 areas, 2533 objects,
+  11204 triangles, 1896 colliders) og vars-table (INITIAL_VARS=512) dækker
+  CM's maks-index 242 — den gamle lib kan ikke ændre CM-adfærd.
+  Hygiejne-punkt: deploy #6 bør synkronisere hele freescape-crate (lib +
+  tests) til build-træet.
+- **GOAL.md**: "Current milestone"-header + status opfrisket fra turn 62-
+  tilstand (forælden 8 turns) til aktuel: deploy #5 installeret/
+  verificeret, blocked på bruger-retest (plade-instruktion) + Basalt
+  --vision-genstart. Done-liste udvidet med parity-cyklus (turn 61-70) +
+  N09-deploys #1-5 + vision-route.
+- **State**: goal blocked (turn 10); N09 har det fulde JS-parity skud-stack
+  (binær 39e273f6…); ingen kodeændringer denne turn.
 
 ### Turn 70: N09-deploy #5 — SUCCES (shot-feedback-paritet) — afventer bruger-retest (2026-12-25)
 
