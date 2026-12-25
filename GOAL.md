@@ -137,6 +137,36 @@
 
 ## Session log (newest first)
 
+### Turn 70: N09-deploy #5 — SUCCES (shot-feedback-paritet) — afventer bruger-retest (2026-12-25)
+
+- **Delegerapport (run ordinal 6, fuldført 02:48:40Z)**: alle fakta matcher
+  sender-side data:
+  - Download-sha256 `155cf01c…85dd2` match (litterbox direkte, ingen fallback).
+  - Commit-linje `4aed74b` ✓; blobs `0504f18a…`/`512e78fa…` ✓ (geom.rs
+    byte-identisk — uændret siden deploy #2).
+  - Kilde-sanity: 17 feedback-markører, `pick_ray_target` ×7, `ShotTarget` ×13 ✓.
+  - x11-release-build exit 0; tests exit 0 (49 data + 6 golden + 20 engine —
+    de 2 audio-gated sfx-tests køres ikke på N09, som forventet).
+  - Installéret binær sha256 `39e273f6…5ae6` (ny — ander end deploy #4's
+    `bf0e3cf4…`).
+  - `--smoke` exit 0 (104 areas, 2533 objects, 11204 triangles, 1896
+    colliders, 0 failures); `--smoke-spawn-audit` "first-session spawn
+    CLEAR" (6 lethal overlaps som info).
+  - Window-appen ikke startet (constraint overholdt); rollback dokumenteret
+    (`main.rs.bak-turn69` 263,610 bytes + `freescape-engine.bak-turn69`
+    133,838,464 bytes; ingen geom.rs-backup — identisk).
+- **Vision-probe (turn 10)**: Basalt-serveren afviser stadig billeder (HTTP
+  400 "--vision") — brugerens server-genstart afventes; models.json uændret.
+- **Status**: goals trin (1) shot-feedback (tracer + port-fiks + sigtekort +
+  feedback-paritet) og (2) N09-deploy er complete 3. gang — N09 har nu det
+  fulde JS-parity skud-stack. Trin (3) bruger-retest kræver brugeren → goal
+  blocked. Retest-instruktion: skyd den gule plade til højre for portal-
+  åbningen (~7-8 m op — ikke de mørke vinduer); port-rammen (lintel/
+  dørposter) skal forsvinde (TOGVIS), derefter gå gennem åbningen → areal
+  20. Den nye feedback ("Miss"/"Hit object N" + crosshair-flash) gør det
+  muligt at feje muren og finde pladen. Obs: ingen lyd på N09 (audio
+  gated) — den visuelle toggle er feedbacken.
+
 ### Turn 69: Vision-årsag fundet + feedback-paritet verificeret + N09-deploy #5 håndoveret (2026-12-25)
 
 - **Vision-undersøgelse (brugerens prio #1)**: rootcause fundet i to lag:
