@@ -223,6 +223,24 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Version number & build stamp (turn 86)
+
+`VERSION` in main.rs + `build.rs` `BUILD_TIMESTAMP`: printed at startup and
+in the window title ("Castle Master (FreescapeBevy) v0.9.0 (build ...)").
+Bump VERSION on every release the user installs.
+
+### Gate truth decoded (turn 86)
+
+Nothing in area 1's FCL hides or animates the drawbridge panel (id 19) —
+INVISQ (opcode 30) is a GUARD, not an effect (JS vr-fcl.js:262 agrees).
+The bridge never opens on foot. The foot-gate route per data: shoot plate
+id 36 (SETBIT[Shot 30]) then shoot the hole above the panel (id 2's
+BITNOTEQ[Shot 30,1] + GOTO[Shot 20,14]) = teleport through. OPEN QUESTION:
+id 36 loads invisible (flags 0xc0) and no dumped stream makes it visible —
+the arming step must live elsewhere (global blocks / other areas' effects);
+trace every VIS/TOGVIS targeting 36 next turn. The west door (id 51,
+group 38-40/51-54) opens on Collided when shield >= 23 — different door.
+
 ### Portal see-through deferred (turn 85)
 
 User directive: the see-through portal feature waits until the core route

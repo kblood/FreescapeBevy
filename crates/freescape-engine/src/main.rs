@@ -63,6 +63,9 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// JS parity: ScummVM shoot ray is 8192 raw units (movement.cpp:233
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
+/// User-visible version: bump on every release the user installs (turn 86).
+pub const VERSION: &str = "0.9.0";
+
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
 /// height of the feet are step-up walkable support (bridge panels, e.g.
@@ -1038,7 +1041,45 @@ fn build_area_meshes(
             continue;
         }
         let delta = delta_map.get(&o.id).copied().unwrap_or([0.0; 3]);
+        // Coplanar z-fight fix (turn 86): flat quads (a zero-thickness axis)
+        // sitting exactly on a wall face flicker — window quads on castle
+        // walls included. Push their freshly built triangles 2 cm away from
+        // the area centre along the thin axis. Visual only: collision and ray
+        // targets still use the un-offset object.
+        let lens: Vec<usize> = groups.iter().map(|g| g.len()).collect();
+        let thin = (0..3).find(|&a| o.size_units[a] == 0);
         geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta);
+        if let Some(ax) = thin {
+            let centre: [f32; 3] = {
+                let mut mn = [f32::MAX; 3];
+                let mut mx = [f32::MIN; 3];
+                for c in &ad.render_objects {
+                    for a in 0..3 {
+                        let (o_w, s_w) = (
+                            (freescape_data::world_coord(c.pos_units[a], scale) / 32.0) as f32,
+                            (freescape_data::world_coord(c.size_units[a], scale) / 32.0) as f32,
+                        );
+                        let (o_w, s_w) = if a == 2 {
+                            (-(o_w + s_w), s_w)
+                        } else {
+                            (o_w, s_w)
+                        };
+                        mn[a] = mn[a].min(o_w);
+                        mx[a] = mx[a].max(o_w + s_w);
+                    }
+                }
+                [(mn[0] + mx[0]) / 2.0, (mn[1] + mx[1]) / 2.0, (mn[2] + mx[2]) / 2.0]
+            };
+            let o_w = (freescape_data::world_coord(o.pos_units[ax], scale) / 32.0) as f32;
+            let dir = if o_w >= centre[ax] { 1.0 } else { -1.0 };
+            for (gi, g) in groups.iter_mut().enumerate() {
+                for t in g[lens[gi]..].iter_mut() {
+                    for v in t.v.iter_mut() {
+                        v[ax] += 0.02 * dir;
+                    }
+                }
+            }
+        }
     }
     let mut min_y = f32::INFINITY;
     for (ci, tris) in groups.into_iter().enumerate() {
@@ -1620,6 +1661,20 @@ const PORTAL_SLOTS_MAX: usize = 4;
 struct ApertureQuad {
     thin: usize,
     centre: [f32; 3],
+}
+
+/// Puts the version + build stamp in the window title so the user can see
+/// which build they are running without a console (turn 86).
+fn version_title(windows: Single<&mut Window, With<PrimaryWindow>>, mut done: Local<bool>) {
+    if *done {
+        return;
+    }
+    *done = true;
+    windows.into_inner().title = format!(
+        "Castle Master (FreescapeBevy) v{} (build {})",
+        VERSION,
+        env!("BUILD_TIMESTAMP", "unknown")
+    );
 }
 
 fn tick_aperture_offset(
@@ -2933,94 +2988,75 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
                 bot.walk_armed = true;
                 gs.intro_active = false;
             }
-            let plaque = Vec3::new(68.5, 7.5, -94.5);
-            // Normal route per user design (turn 85): stand OFF the bridge
-            // slab (x<62) so bit 17 stays clear, shoot the plaque -> the gate
-            // opens (obj 22 toggles). Standing ON the slab while shooting is
-            // the special fly-over-the-wall sequence (GOTO 32/33/34 chain).
-            let stand = Vec3::new(68.5, 0.0, -99.0);
-            let arch = Vec3::new(64.0, 0.0, -94.0);
+            // Human route decoded from the data (turn 86): the bridge NEVER
+            // opens on foot — nothing in area 1's FCL hides/animates panel 19
+            // (INVISQ is a guard opcode, not an effect). The gate is passed
+            // by: shoot plate id 36 near spawn (SETBIT[Shot 30]) -> shoot the
+            // HOLE above the drawbridge panel (arch id 2's
+            // BITNOTEQ[Shot 30,1] + GOTO[Shot 20,14]) -> teleport through.
+            // The bridge-standing fly-over (bit 17 chain 32/33/34) is the
+            // special sequence, not the opener.
+            let plate36 = Vec3::new(25.0, 0.0, -118.0);
+            let hole = Vec3::new(64.0, 10.5, -94.5);
+            let stand = Vec3::new(64.0, 0.0, -99.0);
             match bot.walk_phase {
                 0 => {
-                    // Two-leg approach that NEVER enters the bridge slab xz
-                    // (62..66 × −103..−94): first in front at z −110, then up
-                    // to the stand point — so bit 17 stays clear and the
-                    // plaque shot opens the gate instead of triggering the
-                    // special bridge-standing fly-over (user design, turn 85).
-                    let d = Vec3::new(68.5, 0.0, -110.0) - player.pos;
+                    let d = Vec3::new(plate36.x - player.pos.x, 0.0, plate36.z - player.pos.z);
                     if d.length() > 0.3 {
                         player.yaw = (-d.x).atan2(-d.z);
                     }
                     player.pitch = 0.0;
                     bot.fwd = true;
-                    if d.length() < 1.5 {
-                        bot.walk_phase = 4;
+                    // Fire the plate shot once the bot stands INSIDE volume
+                    // 36 (inside_ids), straight down: deterministic hit on the
+                    // flat trigger instead of a grazing ray that misses.
+                    if gs.inside_ids.contains(&36) && !bot.gate_init[0] {
+                        bot.gate_init[0] = true;
+                        player.pitch = -1.4;
+                        bot.shoot_now = true;
+                        bot.walk_phase = 1;
                     }
                 }
-                4 => {
+                1 => {
+                    // Clear the plate-shot fire flag so it fires exactly once.
+                    if !bot.gate_init[2] {
+                        bot.gate_init[2] = true;
+                    } else {
+                        bot.shoot_now = false;
+                    }
                     let d = Vec3::new(stand.x - player.pos.x, 0.0, stand.z - player.pos.z);
                     if d.length() > 0.3 {
                         player.yaw = (-d.x).atan2(-d.z);
                     }
                     player.pitch = 0.0;
                     bot.fwd = true;
-                    if d.length() < 1.2 {
-                        bot.walk_phase = 1;
-                    }
-                }
-                1 => {
-                    // Stand in front of the gate: shot 1 at the plaque,
-                    // shot 2 at the arch (id 2's SHOT chain hides the
-                    // drawbridge 19 — the gate opens by shooting the arch,
-                    // parser.js ~445). Fire flag cleared on the next tick.
-                    bot.fwd = false;
-                    if !bot.gate_init[2] {
-                        let d = plaque - player.pos;
-                        player.yaw = (-d.x).atan2(-d.z);
-                        player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
-                        bot.gate_init[2] = true;
-                        bot.shoot_now = true;
-                    } else {
+                    if d.length() < 1.5 {
                         bot.shoot_now = false;
-                        let open = gs
-                            .obj_states
-                            .get(&(1, 22))
-                            .map(|s| s.invisible)
-                            .unwrap_or(false);
-                        println!("gate-walk: gate-open check — obj 22 invisible={}", open);
                         bot.walk_sec = 0;
                         bot.walk_phase = 2;
                     }
                 }
                 2 => {
-                    // Walk through the arch opening. The plaque shot may
-                    // teleport us (sequence side-effect); then the foot
-                    // arch route is no longer reachable — report it.
-                    if gs.current_area != 1 {
-                        // The plaque shot IS the gate sequence: with bit 17
-                        // set (stand on the invisible slab id 16 first) its
-                        // GOTO chain flies 1,32→1,33→1,34→2,23 — the area
-                        // beyond the gate. That is the win condition.
-                        println!(
-                            "gate-walk: PASS — gate sequence: plaque shot teleported to area {} entrance (chain 32/33/34→2,23)",
-                            gs.current_area
-                        );
-                        std::process::exit(0);
-                    }
-                    let d = Vec3::new(arch.x - player.pos.x, 0.0, arch.z - player.pos.z);
-                    if d.length() > 0.3 {
+                    // Shoot the hole: bit 30 armed at phase 0, so id 2's
+                    // BITNOTEQ[Shot 30,1] passes -> GOTO[Shot 20,14].
+                    if !bot.gate_init[1] {
+                        let d = hole - player.pos;
                         player.yaw = (-d.x).atan2(-d.z);
-                    }
-                    player.pitch = 0.0;
-                    bot.fwd = true;
-                    if d.length() < 1.2 || gs.current_area != 1 {
+                        player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
+                        bot.gate_init[1] = true;
+                        bot.shoot_now = true;
+                        bot.walk_sec = 0;
                         bot.walk_phase = 3;
                     }
                 }
                 _ => {
                     bot.fwd = false;
-                    if gs.current_area == 20 {
-                        println!("gate-walk: PASS — area 20 reached on foot");
+                    bot.shoot_now = false;
+                    if gs.current_area != 1 {
+                        println!(
+                            "gate-walk: PASS — hole shot (bit 30) teleported to area {}",
+                            gs.current_area
+                        );
                         std::process::exit(0);
                     }
                 }
@@ -6461,6 +6497,11 @@ fn portal_stats() -> i32 {
 }
 
 fn main() {
+    println!(
+        "freescape-engine v{} (build {})",
+        VERSION,
+        env!("BUILD_TIMESTAMP", "unknown")
+    );
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
     // binary from an agent shell — it opens a window and blocks.
@@ -6538,7 +6579,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -6670,6 +6711,34 @@ mod tests {
             inside_ids: HashSet::new(),
             stand_ids: HashSet::new(),
         }
+    }
+
+    /// Turn 86 probe: is the flat y-plate id 36 reachable by a straight-down
+    /// ray from inside its volume (the gate route's bit-30 arming shot)?
+    #[test]
+    fn probe_flat_plate36_ray() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        let ad = gs.areas[&1].clone_area();
+        let states = ad.default_states.clone();
+        let hit = pick_ray_target(
+            &ad.ray_targets,
+            &states,
+            Vec3::new(26.0, 3.5, -117.9),
+            -Vec3::Y,
+            256.0,
+        );
+        println!("probe36: hit={:?}", hit.map(|h| h.0));
+        let t36 = ad.ray_targets.iter().find(|t| t.id == 36);
+        if let Some(t) = t36 {
+            println!("probe36: mn={:?} mx={:?}", t.mn, t.mx);
+            println!(
+                "probe36: ray_aabb_face={:?}",
+                ray_aabb_face(Vec3::new(26.0, 3.5, -117.9), -Vec3::Y, t.mn, t.mx)
+            );
+        }
+        assert!(t36.is_some(), "id 36 must be a shot target");
     }
 
     /// Turn 85 decoded gate sequence (user design, deterministic): bit 17 —

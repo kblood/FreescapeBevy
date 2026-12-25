@@ -19,6 +19,29 @@ fn main() {
     let dec = rolling_xor_decrypt(&raw, 24);
     let db = parse_dos_db(&dec).expect("db parse");
 
+    // Optional: dump one object's full FCL stream (turn 86):
+    //   cargo run --example fcl_dump -- stream <area> <id>
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(|s| s.as_str()) == Some("stream") {
+        let area: u8 = args[1].parse().unwrap();
+        let id: u8 = args[2].parse().unwrap();
+        for a in &db.areas {
+            if a.area_id != area {
+                continue;
+            }
+            let objs = parse_area_objects(&dec, a.offset, a.object_count, a.scale).unwrap();
+            let o = objs.iter().find(|o| o.id == id).expect("object missing");
+            println!(
+                "area {} id {} type {} flags {:#04x} size {:?}:",
+                area, id, o.obj_type, o.flags, o.size_units
+            );
+            for (i, ins) in parse_fcl(&o.fcl_bytes).iter().enumerate() {
+                println!("  {:2} {}", i, fmt(ins));
+            }
+            return;
+        }
+    }
+
     println!("== GLOBAL blocks ==");
     for (bi, blk) in parse_global_conditions(&dec).iter().enumerate() {
         println!("GLOBAL {}: {}", bi, parse_fcl(blk).iter().map(fmt).collect::<Vec<_>>().join(" "));

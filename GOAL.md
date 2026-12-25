@@ -1272,6 +1272,17 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Release geninstalleret på 4CE (smoke 0, gate-test PASS). Alle tests grønne.
 
 
+### Turn 86 (2026-12-25) — versionsnummer + broens sandhed
+- VERSION 0.9.0 + build-tidsstempel (build.rs) i startup-banner og
+  vinduetitel — brugeren kan se hvilken build der kører.
+- Afkodet: broen åbner IKKE af data (INVISQ = guard, ikke effekt); bro-
+  ruten kræver bit 30 (skyd id 36) men 36 er initialt usynlig (0xc0) og
+  intet dumpet stream gør den synlig = åbent spørgsmål næste tur.
+- Vest-døren (id 51, gruppe 38-40/51-54) åbnes ved Collided med shield >= 23.
+- gate-walk: ny human route (36 → hul) men STOPPER på 36-misset (ærligt).
+- Release geninstalleret (v0.9.0, smoke OK). Alle tests grønne.
+
+
 ## 2026-12-24 (late) — GPU ground truth + spawn yaw fix
 
 - **Capture tooling verdict**: DWM `CopyFromScreen` (tools/cap.ps1) is UNRELIABLE for
