@@ -1283,6 +1283,19 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Release geninstalleret (v0.9.0, smoke OK). Alle tests grønne.
 
 
+### Turn 87 (2026-12-26) — VISQ-afkodning + gate-walk PASS + ScummVM-build startet
+- **VISQ (op 31) vs INVISQ (op 30)**: hullet (id 2) er en bevidst no-op så
+  længe panel 19 er synlig. Broens sandhed: passage til fods = bit-17
+  fly-over (stå på bro-plade 16 + skyd plade 28 → cinemaskede 32/33/34/2,23).
+- Spawn-aktivering (id 59 ×12) gør 36/37/55/56 synlige (FCL-kæde verificeret).
+- `--gate-walk` PASSer nu headless (exit 0): aktivering → bro → plade →
+  fly-over → area 2. Unit test dækker begge VISQ-grene.
+- Alle tests grønne (25 engine). Release geninstalleret (gate-walk PASS fra
+  install-kopien).
+- ScummVM-sammenligningsbuild påbegyndt: portable cmake+SDL2+winlibs
+  (ingen elevation); clone klar i C:\Devstuff\GameDev\scummvm-src.
+
+
 ## 2026-12-24 (late) — GPU ground truth + spawn yaw fix
 
 - **Capture tooling verdict**: DWM `CopyFromScreen` (tools/cap.ps1) is UNRELIABLE for

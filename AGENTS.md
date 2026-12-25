@@ -229,6 +229,26 @@ through the closed drawbridge").
 in the window title ("Castle Master (FreescapeBevy) v0.9.0 (build ...)").
 Bump VERSION on every release the user installs.
 
+### VISQ vs INVISQ — the hole-shot trap (turn 87)
+
+Arch id 2's second instruction is opcode **31 = VISQ** ("skip if object is
+VISIBLE"), not INVISQ: while the drawbridge panel 19 is visible the whole
+hole-shot stream skips — shooting the hole is a deliberate no-op until the
+panel is down. The gate passage that works on foot is the bit-17 fly-over:
+stand on the invisible bridge slab (id 16) -> shoot plaque 28 -> cinematic
+GOTO chain 32/33/34/2,23. `--gate-walk` now runs: 12x activate at spawn
+(id 59 stream, var 16 -> VIS 36/37/55/56) -> stand on slab -> plaque shot
+-> PASS. Unit test `hole_shot_teleports_with_bit30` covers both VISQ
+branches deterministically.
+
+### ScummVM comparison build (turn 87, in progress)
+
+MSVC 2022 present but no cmake/SDL2 via package managers (choco needs
+elevation). Portable route: cmake zip + SDL2-devel zip under
+C:\Devstuff\Tools\portable, winlibs mingw-w64 zip (portable gcc+make) for
+ScummVM's classic ./configure + make (ScummVM has no CMake support;
+dists/msvc needs create_project). Data: C:\Modding\CastleMaster\CastMa.
+
 ### Gate truth decoded (turn 86)
 
 Nothing in area 1's FCL hides or animates the drawbridge panel (id 19) —

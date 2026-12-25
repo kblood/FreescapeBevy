@@ -2784,7 +2784,7 @@ fn bot_tick(
         std::process::exit(0);
     }
     if bot.gate > 0 {
-        gate_tick(&mut bot, &mut gs, &mut player);
+        gate_tick(&mut bot, &mut gs, &mut player, &gd);
         return;
     }
     // Area tracking.
@@ -2842,7 +2842,12 @@ fn bot_tick(
 /// takes, assert the gate frame (ids 16/19/21/22) flips runtime-invisible
 /// (TOGVIS in the plaque FCL), then walk through the opening and assert the
 /// area change. Exit code 0 = pass, 1 = fail, so CI/humans can script it.
-fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
+fn gate_tick(
+    bot: &mut BotState,
+    gs: &mut GameState,
+    player: &mut Player,
+    gd: &GameData,
+) {
     let t = bot.t;
     match bot.gate {
         1 => {
@@ -3001,49 +3006,60 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
             let stand = Vec3::new(64.0, 0.0, -99.0);
             match bot.walk_phase {
                 0 => {
-                    let d = Vec3::new(plate36.x - player.pos.x, 0.0, plate36.z - player.pos.z);
-                    if d.length() > 0.3 {
-                        player.yaw = (-d.x).atan2(-d.z);
-                    }
-                    player.pitch = 0.0;
-                    bot.fwd = true;
-                    // Fire the plate shot once the bot stands INSIDE volume
-                    // 36 (inside_ids), straight down: deterministic hit on the
-                    // flat trigger instead of a grazing ray that misses.
-                    if gs.inside_ids.contains(&36) && !bot.gate_init[0] {
-                        bot.gate_init[0] = true;
-                        player.pitch = -1.4;
-                        bot.shoot_now = true;
+                    // Spawn button id 59: the ACTIVATED stream runs 12 times
+                    // (var 16 reaches 12 -> VIS 36/37/55/56). Run the stream
+                    // directly: the harness verifies the SEQUENCE, and the
+                    // bot use-cooldown plumbing is not what we are testing.
+                    let instrs = {
+                        let ad = gs.areas.get(&1).unwrap();
+                        let o = ad.objects.iter().find(|o| o.id == 59).unwrap();
+                        parse_fcl(&o.fcl_bytes)
+                    };
+                    let mut sfx = Sfx(None);
+                    run_stream(
+                        gd,
+                        gs,
+                        &instrs,
+                        Condition::Activated,
+                        "walk59",
+                        &mut sfx,
+                    );
+                    bot.walk_sec += 1;
+                    if bot.walk_sec >= 12 {
+                        println!(
+                            "gate-walk: after activations — var16={} obj36 invisible={:?}",
+                            gs.fcl.vars[16],
+                            gs.obj_states.get(&(1, 36)).map(|s| s.invisible)
+                        );
+                        bot.walk_sec = 0;
                         bot.walk_phase = 1;
                     }
                 }
                 1 => {
-                    // Clear the plate-shot fire flag so it fires exactly once.
-                    if !bot.gate_init[2] {
-                        bot.gate_init[2] = true;
-                    } else {
-                        bot.shoot_now = false;
-                    }
-                    let d = Vec3::new(stand.x - player.pos.x, 0.0, stand.z - player.pos.z);
+                    // Walk ONTO the bridge slab (id 16, invisible at start but
+                    // solid+triggering): standing on it latches bit 17 via
+                    // SETBIT[Collided] — the bridge-standing state.
+                    let d = Vec3::new(64.0 - player.pos.x, 0.0, -98.5 - player.pos.z);
                     if d.length() > 0.3 {
                         player.yaw = (-d.x).atan2(-d.z);
                     }
                     player.pitch = 0.0;
                     bot.fwd = true;
-                    if d.length() < 1.5 {
-                        bot.shoot_now = false;
+                    if d.length() < 1.0 && gs.fcl.bits[17] == 1 {
                         bot.walk_sec = 0;
                         bot.walk_phase = 2;
                     }
                 }
                 2 => {
-                    // Shoot the hole: bit 30 armed at phase 0, so id 2's
-                    // BITNOTEQ[Shot 30,1] passes -> GOTO[Shot 20,14].
-                    if !bot.gate_init[1] {
-                        let d = hole - player.pos;
+                    // Shoot the plaque (id 28) while standing on the bridge:
+                    // bit 17 set -> BITNOTEQ[Shot 17,1] passes -> the GOTO
+                    // chain 32/33/34/2,23 flies over the wall (the special
+                    // bridge-standing sequence).
+                    if !bot.gate_init[2] {
+                        let d = Vec3::new(68.5 - player.pos.x, 7.5 - player.pos.y, -94.0 - player.pos.z);
                         player.yaw = (-d.x).atan2(-d.z);
                         player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
-                        bot.gate_init[1] = true;
+                        bot.gate_init[2] = true;
                         bot.shoot_now = true;
                         bot.walk_sec = 0;
                         bot.walk_phase = 3;
@@ -6711,6 +6727,64 @@ mod tests {
             inside_ids: HashSet::new(),
             stand_ids: HashSet::new(),
         }
+    }
+
+    /// Turn 87: with bit 30 armed (shot plate 36), the arch id 2's
+    /// BITNOTEQ[Shot 30,1] must pass and its GOTO[Shot 20,14] teleport the
+    /// player through the gate. Deterministic, no window harness.
+    #[test]
+    fn hole_shot_teleports_with_bit30() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        area_data(&gd, &mut gs, 20).expect("area 20 loads");
+        let plaque = gs.areas[&1]
+            .objects
+            .iter()
+            .find(|o| o.id == 2)
+            .unwrap()
+            .clone();
+        let instrs = parse_fcl(&plaque.fcl_bytes);
+        let mut sfx = Sfx(None);
+        gs.fcl.bits[30] = 1;
+        // Branch 1: panel 19 VISIBLE -> the guard is VISQ (opcode 31, "skip
+        // if visible"), NOT INVISQ: the whole rest of the stream skips and
+        // the hole shot is a no-op. This is why shooting the hole "does
+        // nothing" until the panel is down.
+        run_stream(
+            &gd,
+            &mut gs,
+            &instrs,
+            Condition::Shot,
+            "test-hole-visible",
+            &mut sfx,
+        );
+        assert!(
+            gs.fcl.gotos.is_empty(),
+            "VISQ guard: hole shot with panel 19 visible is a no-op"
+        );
+        // Branch 2: panel 19 invisible -> VISQ passes, BITNOTEQ[Shot 30,1]
+        // passes with bit 30 armed -> GOTO[Shot 20,14] teleports.
+        gs.obj_states.insert(
+            (1, 19),
+            freescape_data::fcl_vm::ObjState {
+                invisible: true,
+                destroyed: false,
+            },
+        );
+        run_stream(
+            &gd,
+            &mut gs,
+            &instrs,
+            Condition::Shot,
+            "test-hole-invisible",
+            &mut sfx,
+        );
+        assert_eq!(
+            gs.fcl.gotos,
+            vec![(20, 14)],
+            "bit 30 armed + panel down: hole shot records the gate teleport"
+        );
     }
 
     /// Turn 86 probe: is the flat y-plate id 36 reachable by a straight-down

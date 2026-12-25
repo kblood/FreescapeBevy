@@ -42,6 +42,57 @@ fn main() {
         }
     }
 
+    // Trace mode (turn 87): who touches area-1 object 36 (visibility/destroy)
+    // or sets bit 30 anywhere? Objects + per-area condition blocks + global.
+    if args.first().map(|s| s.as_str()) == Some("trace") {
+        let touches36 = |i: &freescape_data::FclInstruction| -> bool {
+            matches!(i.opcode, 3 | 4 | 5 | 16 | 17) && i.source as u8 == 36
+                || matches!(i.opcode, 6 | 7 | 8) && i.source == 1 && i.destination as u8 == 36
+        };
+        let sets30 = |i: &freescape_data::FclInstruction| -> bool {
+            i.opcode == 12 && i.source == 30
+        };
+        for a in &db.areas {
+            let Ok(objs) = parse_area_objects(&dec, a.offset, a.object_count, a.scale) else {
+                continue;
+            };
+            for o in &objs {
+                if o.fcl_bytes.is_empty() {
+                    continue;
+                }
+                for i in parse_fcl(&o.fcl_bytes) {
+                    if touches36(&i) || sets30(&i) {
+                        println!("obj a{} o{}: {}", a.area_id, o.id, fmt(&i));
+                    }
+                }
+            }
+            let blocks = freescape_data::parse_area_conditions(&dec, a.offset, a.c_ptr);
+            for (bi, blk) in blocks.iter().enumerate() {
+                for i in parse_fcl(blk) {
+                    if touches36(&i) || sets30(&i) {
+                        println!("cond a{} block {}: {}", a.area_id, bi, fmt(&i));
+                    }
+                }
+                if a.area_id == 1 {
+                    println!(
+                        "cond a1 block {}: {}",
+                        bi,
+                        parse_fcl(blk).iter().map(fmt).collect::<Vec<_>>().join(" ")
+                    );
+                }
+            }
+        }
+        for (bi, blk) in parse_global_conditions(&dec).iter().enumerate() {
+            for i in parse_fcl(blk) {
+                if touches36(&i) || sets30(&i) {
+                    println!("global {}: {}", bi, fmt(&i));
+                }
+            }
+        }
+        println!("== trace done ==");
+        return;
+    }
+
     println!("== GLOBAL blocks ==");
     for (bi, blk) in parse_global_conditions(&dec).iter().enumerate() {
         println!("GLOBAL {}: {}", bi, parse_fcl(blk).iter().map(fmt).collect::<Vec<_>>().join(" "));
