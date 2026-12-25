@@ -151,6 +151,16 @@
 
 ## Session log (newest first)
 
+### Turn 80: Fund A og C rettet — gate-testen grøn (2026-12-25)
+
+Bruger: "Fix Fund A og C nu, og kør gate-testen igen bagefter."
+
+- **Fund A: årsagen fundet**: ikke ray-logikken (unit-testen var grøn; self-pick matcher nu) — men bot-inputs: (1) engine-snappet sætter player-y til ground+3.5 hver tick, så en flydende sigtehøjde kollapsede; (2) bot-look-blocket decayede pitch ×0.95 hver tick og slettede den opadrettede sigte før skuddet. Fix: stå på jorden (y 3.5 = snap-værdien) 16 m ud og sigte op; pitch-decay springes over i gate-mode (`if bot.gate == 0`). Resultat: hit=Some(28), plate-FCL kørte (22 flipped=true).
+- **Fund C rettet**: shoot_now ryddes i ticken efter skudframen (t≥0.81) — præcis ét skud (verificeret: 1 shot-line).
+- **Gate-test genkørt**: PASS exit 0 — hit=Some(28), plate_ran=true, GOTO area 20 entrance 14. 22/22 engine-tests grønne.
+- **Strukturfix undervejs**: trin 4 = stå ved ublockeret punkt (was_blocked=false, da blocked-edge er én bool som trap-volumer kan maskere bu-edge); trin 5 = inside_ids-seed + bu-teleport.
+- **Åbnt**: Fund B (tilfods-rute til buen vs. id 3/id 35 trap-volumer) — bot omgår med seed; paritetsspørgsmål uløst.
+
 ### Turn 79: Gate-test-bot — brugerens test købt af maskinen (2026-12-25)
 
 Bruger: "Det er den test du skal prøve at lave nu. Du burde kunne lave bots der kan teste."

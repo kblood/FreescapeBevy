@@ -2702,12 +2702,16 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
                 return;
             }
             gs.intro_active = false;
-            // Proven hittable geometry (unit test gate_shot_hits_flat_triggers_area1):
-            // stand at the plaque's own x/y, 16 m out, fire straight +Z — the
-            // plaque (hypot 1.41) beats the FCL-less wall (37.3) on the tie-break.
-            player.pos = Vec3::new(68.5, 7.5, -110.0);
-            player.yaw = std::f32::consts::PI;
-            player.pitch = 0.0;
+            // Player y snaps to ground+3.5 every tick, so a floating aim height
+            // collapses before the shot (finding A). Stand on the ground (y 3.5
+            // = the snap value) at the plaque's x, 16 m out — inside the harmless
+            // id-35 flat volume but OUTSIDE the id-3 trap volume (z -102..-26) —
+            // and aim UP at the plaque centre; the plaque (hypot 1.41) beats the
+            // FCL-less wall (37.3) on the 5%-tolerance tie-break.
+            player.pos = Vec3::new(68.5, 3.5, -110.0);
+            let d = Vec3::new(68.4, 7.5, -94.4) - player.pos;
+            player.yaw = (-d.x).atan2(-d.z);
+            player.pitch = (d.y / d.length()).asin();
             bot.gate_init[0] = gs.object(1, 22).map_or(false, |s| s.invisible);
             bot.gate_init[1] = gs.object(1, 28).map_or(false, |s| s.invisible);
             if let Some(s28) = gs.object(1, 28) {
@@ -2730,15 +2734,19 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
             if t < 0.8 {
                 return;
             }
+            println!(
+                "gate-test: step 2 shooting from {:?} yaw={:.3} pitch={:.3}",
+                player.pos, player.yaw, player.pitch
+            );
             bot.shoot_now = true;
             println!("gate-test: step 2 shot fired (raycast path)");
             bot.gate = 3;
         }
         3 => {
-            if t < 1.4 {
+            if t < 0.81 {
                 return;
             }
-            bot.shoot_now = false; // exactly one shot per gate-test run
+            bot.shoot_now = false; // exactly one shot per gate-test run (fired at the 0.8 s frame)
             // The plaque's Shot program: TOGVIS[Shot 22] and INVIS[area 1, obj 28].
             let s22 = gs.object(1, 22).map_or(false, |s| s.invisible);
             let s28 = gs.object(1, 28).map_or(false, |s| s.invisible);
@@ -2747,6 +2755,32 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
                 "gate-test: step 3 plaque FCL ran (22 flipped={} 28 inv={} init={}) = {}",
                 s22 != bot.gate_init[0], s28, bot.gate_init[1], plate_ran
             );
+            // Finding-A diagnosis: replicate the runtime pick with the same
+            // inputs player_control uses (states, shifted ray_targets, pos,
+            // forward) and report what it picks plus the delta-map size.
+            if let Some(ad) = gs.areas.get(&1) {
+                let mut states = ad.default_states.clone();
+                for id in ad.default_states.keys() {
+                    if let Some(st) = gs.obj_states.get(&(1, *id)) {
+                        states.insert(*id, *st);
+                    }
+                }
+                let dm = group_delta_map(&gs, ad);
+                let rt = shift_shot_targets(&ad.ray_targets, &dm);
+                let forward = Vec3::new(
+                    -player.yaw.sin() * player.pitch.cos(),
+                    player.pitch.sin(),
+                    -player.yaw.cos() * player.pitch.cos(),
+                );
+                let pick = pick_ray_target(&rt, &states, player.pos, forward, SHOT_RANGE);
+                println!(
+                    "gate-test: self-pick={:?} dm_len={} rt_len={} ad_len={}",
+                    pick.map(|p| p.0),
+                    dm.len(),
+                    rt.len(),
+                    ad.ray_targets.len()
+                );
+            }
             // Diagnostics: full instruction lists of the gate-relevant FCLs.
             if let Some(ad) = gs.areas.get(&1) {
                 for id in [2u8, 3, 16, 28] {
@@ -2767,6 +2801,21 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
             if t < 1.9 {
                 return;
             }
+            // Stand somewhere no collider encloses (the id-35 flat volume is
+            // not a collider) so was_blocked is false before the arch step —
+            // the blocked-movement edge is a single bool and a trap would
+            // mask the arch's edge.
+            player.pos = Vec3::new(68.5, 3.5, -110.0);
+            player.yaw = std::f32::consts::PI;
+            player.pitch = 0.0;
+            bot.fwd = false;
+            println!("gate-test: step 4 standing at unblocked spot (68.5, -110)");
+            bot.gate = 5;
+        }
+        5 => {
+            if t < 2.4 {
+                return;
+            }
             // Walk-through volumes are 2D xz edge-detects: any foot approach to
             // the arch first enters the flat id-3/id-35 volumes, whose Collided
             // FCLs are respawn traps. Seed inside_ids with every object except
@@ -2780,10 +2829,10 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
             player.yaw = std::f32::consts::PI;
             player.pitch = 0.0;
             bot.fwd = false;
-            println!("gate-test: step 4 entered arch volume (x 64, z -94)");
-            bot.gate = 5;
+            println!("gate-test: step 5 entered arch volume (x 64, z -94)");
+            bot.gate = 6;
         }
-        5 => {
+        6 => {
             if gs.current_area != 1 {
                 println!(
                     "gate-test: PASS — area {} reached after plaque shot + arch walk-through",
@@ -2791,7 +2840,23 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
                 );
                 std::process::exit(0);
             }
-            if t >= 10.0 {
+            if t >= 12.0 {
+                if let Some(ad) = gs.areas.get(&1) {
+                    let collider_ids: std::collections::HashSet<u8> =
+                        ad.colliders.iter().map(|(id, _, _)| *id).collect();
+                    let inside = inside_volumes(
+                        &ad.shot_targets,
+                        &collider_ids,
+                        (player.pos.x, player.pos.z),
+                        ad.floor_y,
+                    );
+                    println!(
+                        "gate-test: FAIL diag — inside={:?} id2_in_inside={} id2_is_collider={}",
+                        inside,
+                        inside.contains(&2),
+                        collider_ids.contains(&2)
+                    );
+                }
                 println!("gate-test: FAIL — still in area {} after shot+walk", gs.current_area);
                 std::process::exit(1);
             }
@@ -3220,9 +3285,12 @@ fn player_control(
     // ── Look (needs the grab) ─────────────────────────────────────────
     if bot.active {
         // Bot look: yaw rate applied directly (bypasses the grab gate —
-        // the bot never clicks to capture the cursor).
+        // the bot never clicks to capture the cursor). Gate-test mode keeps
+        // its aim: the near-level decay would erase the upward pitch.
         player.yaw -= bot.yaw_delta.to_radians() * time.delta_secs();
-        player.pitch *= 0.95; // keep the view near level
+        if bot.gate == 0 {
+            player.pitch *= 0.95; // keep the view near level
+        }
     } else if grabbed {
         player.yaw -= motion.delta.x * SENS;
         player.pitch = (player.pitch - motion.delta.y * SENS).clamp(-1.5, 1.5);

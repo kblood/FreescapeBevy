@@ -181,9 +181,13 @@ area change; exit 0 = pass, 1 = fail. Walk-through COLLIDED volumes are 2D xz
 edge-detects (`inside_volumes` + `inside_ids` diff, colliders excluded), so
 the flat id-3/id-35 respawn traps catch any foot approach to the gate — the
 bot seeds `gs.inside_ids` with every object except id 2 to isolate the arch
-trigger. Open findings from turn 79: runtime shot picks wall 12 instead of
-plaque 28 from the proven position (ray_targets/state divergence vs the green
-unit test), and `shoot_now` lingers ~0.6 s (shot spam).
+trigger. Findings A (shot picked wall 12 over plaque 28) and C (shot spam) were fixed
+in turn 80: the pick logic was fine — the bot's inputs were not. Player y
+snaps to ground+3.5 every tick and the bot look-block decayed pitch ×0.95
+each tick, so the aim collapsed before the shot; gate mode now stands on the
+ground, aims up, and skips the decay, and clears `shoot_now` on the tick
+after the fire frame (exactly one shot). Finding B (foot approach to the arch
+vs the id-3/id-35 trap volumes) remains open.
 
 ### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
 
