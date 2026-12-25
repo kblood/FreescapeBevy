@@ -151,6 +151,14 @@
 
 ## Session log (newest first)
 
+### Turn 82: Opdatering verificeret på 4CE (bruger er på maskinen) (2026-12-25)
+
+Bruger: "Jeg er på 4CE nu. Kan du opdatere den?"
+
+- Release-build aktuel (5,8 s no-op); sha256 b2ae02f3... ens mellem build og install (Amiga-spil/FreescapeBevy); --smoke exit 0; --gate-test PASS fra install-kopien (turn 81).
+- GPU-readback (debug-binær, samme HEAD-kode): 572 farver, græs 40,3% / sort 19,6% — matcher turn-69-signaturen. **Note: release-binæren skriver ikke DIAG-screenshot** (capturen ser ud til at være debug-gated) — brug debug til readback.
+- Brugeren er ved maskinen: manuel test-instruktion givet (walk ind til 24 m pga. SHOT_RANGE, sigt op på pladen, gå igennem buen; respawn til entrance 42 = Fund B).
+
 ### Turn 81: Verifikation + reinstall af aktuel release på 4CE (2026-12-25)
 
 Bruger: "Så det hele virker? Har du lagt en genvej på 4CE skrivebordet?"
