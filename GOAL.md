@@ -159,6 +159,7 @@ Bruger: "Godt. Så brug det og få opdateret dit mål. Nu kan du teste mere i dy
 - **Åben question**: lille rød prik (~10 px) til venstre for portrammen — golden_objects.json har ingen farve; ingen geometrisk kandidat ved z≈94, x 55-62. Noteret; ikke et regressions-signal (for svind).
 - **Fund**: gate_spawn.bmp (dec 24) er HELT SORT — gammelt bug-tids-artefakt, ikke en baseline; DIAG-screenshot er one-shot ved spawn (ingen view-flags) → multi-view GPU-sweep er en fremtidig engine-feature.
 - **Retest-præcisering**: ved spawn er sigtekornet allerede på pladen — bare skyd lige frem; den gyldne portramme er til venstre for den.
+- **Dybdesk-test (bot+DIAG)**: --bot 15 + FREESCAPE_DIAG: 4 tracers (alle hit=None, dist 24.0 = max range — botten vender yaw ≈129° væk fra slottet, port-retning er ≈240°), 0 panics; ground-fill logget (EGA grøn (0, 0.668, 0)). DIAG-dump: pos=spawn (14, 3.5, −125), mesh_entities=11 af 60 → screenshot ved t>5s ramte delvist-spawnet scene (pladen flyder mod himmel/græs uden mure) — **NOTAT: DIAG-screenshot bør vente med mesh-spawn fuldført** (fremtidig engine-forbedring). Pålidelig scene-reference forbliver almindelig spawn-DIAG (fuldt loadet).
 - Goal-opdatering: vision-trin DONE; goal forbliver blocked på bruger-retest (nu med skarpere instruktion).
 
 ### Turn 76: Sandt models.json fundet — rettet i pi-agent-config + genstart nr. 2 (2026-12-25)
