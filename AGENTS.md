@@ -137,6 +137,20 @@ caches the registration at session start: a **pi-session restart** is
 required before images reach the model; until then the ollama
 subagent route below remains the working workaround.
 
+Restart mechanics (verified 2026-12-25): pi runs on 4CE as
+`node .../pi-coding-agent/dist/cli.js --mode rpc --session <file>.jsonl
+--extension <t3-ext>`, launched by the T3 Code app (cmd.exe parent).
+The model registry (models.json) is read at session start and cached —
+`switch_model` to the same model is a no-op and there is no file watcher
+(retested 10 min after the edit: still "does not support images"), so a
+process restart is the only way to pick up an `input` change. The
+conversation is persisted in the session .jsonl, so killing the process is
+safe: `tools/restart-pi-session.ps1` (or the .bat wrapper) finds the pi
+RPC process, kills it after confirmation, and waits up to 60 s for T3 to
+respawn it (`-DryRun` to inspect, `-TargetPid` to target, `-Yes` to skip
+the prompt). The Basalt server now reports `input_modalities
+[text, image, video]`; pi's `input` array uses the token `"image"`.
+
 Working route: spawn a vision subagent on a local ollama model, e.g.
 `ollama/qwen3.5:9b` (ollama runs on 4CE at localhost:11434; pulled vision
 models include qwen3.5:9b/4b, ministral-3:3b, minicpm-v:8b,

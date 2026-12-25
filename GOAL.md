@@ -151,12 +151,21 @@
 
 ## Session log (newest first)
 
+### Turn 74: Bruger om pi-session-genstart — fund + genstart-script (2026-12-25)
+
+Bruger: "Hvor skal pi sessionen genstartes? Kan du gøre det med et script så den kan genstarte selvom du stopper?"
+
+- **Fund**: pi kører på 4CE som `node cli.js --mode rpc --session <fil>.jsonl --extension <t3-ext>` (PID 24048, forælder cmd.exe ← T3 Code-appen). `"image"` er pi's korrekte token (pi-kilde: `model.input.includes("image")`; docs/models.md) — models.json-redigeringen var altså korrekt. Basalt-serveren rapporterer nu `input_modalities: [text, image, video]`. `switch_model` til samme model = no-op; ingen fil-watcher (retest 10 min efter redigering: stadig "does not support images") → process-genstart er nødvendig. Samtalen er gemt i session-filen (.jsonl) — drab af processen er sikker.
+- **Script**: `tools/restart-pi-session.ps1` + `.bat` wrapper — finder pi RPC-processen (listing med PID + session-fil), dræber efter bekræftelse, venter op til 60 s på T3-respawn (flag: -DryRun, -TargetPid, -Yes). Dry-run verificeret: finder PID 24048 + session 2026-12-24T04-09-09-...jsonl. To regex-fejl fundet og rettet under test (quoting af --mode/--session).
+- **Instruktion til bruger**: kør `tools\restart-pi-session.bat` (dobbeltklik) på 4CE, bekræft, send derefter en besked i tråden — T3 genstarter pi, og models.json genindlæses → vision.
+estart-pi-session.bat` (dobbeltklik) på 4CE, bekræft, send derefter en besked i tråden — T3 genstarter pi, og models.json genindlæses → vision.
+
 ### Turn 73: Basalt-vision live — delegat genstartede serveren med "vision": "dynamic"; models.json opdateret (2026-12-25)
 
 - **Delegeret opgave LYKKEDES** (run ordinal 7): Serveren på N09 startes via systemd **user**-unit `basalt-n09.service` (`ExecStart=%h/basalt/basalt.sh serve --host 192.168.50.131 …`); delegaten tilføjede `"vision": "dynamic"` til qwen4-entryen i `/home/caldor/basalt/basalt_config.json` (backup: `.bak-vision`) og kørte `systemctl --user restart basalt-n09.service` — ingen sudo. Model genindlæst på ~20 s. Afvigelse fra opgaven: serveren binder til 192.168.50.131:8082 (unit overskriver config'ens 127.0.0.1).
 - **Uafhængigt verificeret fra 4CE**: `/health` → `"images": true`; rød 64×64-PNG → HTTP 200, svar `' red'`.
 - **models.json (4CE)**: `input` for basalt-n09/qwen4 ændret fra `["text"]` til `["text", "image"]` (backup: `models.json.bak-vision`). Test: read af diag.bmp giver stadig "Current model does not support images" — harnessen cacher registreringen ved session-start → **pi-session-genstart kræves** (bruger). Efter genstart: native vision, ollama-workarounden kan droppes.
-- Goal forbliver blocked: alene bruger-retest (plade-instruktion)+t session-genstart venter nu på bruger.
+- Goal forbliver blocked: alene bruger-retest (plade-instruktion) og pi-session-genstart venter nu på bruger.
 
 ### Turn 72: Vision-rodårsag løst — Basalt-startes uden image-input; genstart delegeret til N09 (2026-12-25)
 
