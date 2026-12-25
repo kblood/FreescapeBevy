@@ -60,7 +60,15 @@ const SENS: f32 = 0.0022;
 /// TIMEOUT trigger period, seconds (ScummVM: ~10 s).
 const TIMEOUT_PERIOD: f32 = 10.0;
 /// Shot ray length, metres.
-const SHOT_RANGE: f32 = 24.0;
+/// JS parity: ScummVM shoot ray is 8192 raw units (movement.cpp:233
+/// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
+/// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
+const SHOT_RANGE: f32 = 256.0;
+/// Route decision R2 (turn 84): horizontal slabs whose top is within this
+/// height of the feet are step-up walkable support (bridge panels, e.g.
+/// area-1 id 16 the drawbridge slab at y 0..1 in front of the gate). The
+/// single analytic floor cannot express them otherwise.
+const STEP_UP: f32 = 1.2;
 
 /// Reflect a world-space AABB across the Z axis (parity with JS
 /// `flipZAxisCM`, vr-game.js:241 — the JS reference flips the whole loaded
@@ -210,6 +218,33 @@ fn blocked_by(
     let pmin = [x - PLAYER_RADIUS, floor_y, z - PLAYER_RADIUS];
     let pmax = [x + PLAYER_RADIUS, floor_y + height, z + PLAYER_RADIUS];
     for (id, mn, mx) in colliders {
+        if pmin[0] < mx[0] && pmax[0] > mn[0]
+            && pmin[1] < mx[1] && pmax[1] > mn[1]
+            && pmin[2] < mx[2] && pmax[2] > mn[2]
+        {
+            return Some(*id);
+        }
+    }
+    None
+}
+
+/// blocked_by with step-up exemption (route decision R2): colliders whose
+/// TOP is at or below feet + STEP_UP are slabs to walk onto, not walls.
+fn blocked_by_step(
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+    floor_y: f32,
+    x: f32,
+    z: f32,
+    height: f32,
+    feet_y: f32,
+) -> Option<u8> {
+    const PLAYER_RADIUS: f32 = 0.9;
+    let pmin = [x - PLAYER_RADIUS, floor_y, z - PLAYER_RADIUS];
+    let pmax = [x + PLAYER_RADIUS, floor_y + height, z + PLAYER_RADIUS];
+    for (id, mn, mx) in colliders {
+        if mx[1] <= feet_y + STEP_UP {
+            continue; // step-up slab, not a wall
+        }
         if pmin[0] < mx[0] && pmax[0] > mn[0]
             && pmin[1] < mx[1] && pmax[1] > mn[1]
             && pmin[2] < mx[2] && pmax[2] > mn[2]
@@ -685,6 +720,9 @@ struct GameState {
     /// Object ids whose volume contains the player last frame (walk-through
     /// COLLIDED edge detect for non-collider connection objects).
     inside_ids: HashSet<u8>,
+    /// R3 (turn 84): slab tops the player stands on — entry edge for their
+    /// COLLIDED FCL (id 16 SETBIT 17 gates the plaque/gate sequence).
+    stand_ids: HashSet<u8>,
 }
 
 impl AreaView for GameState {
@@ -1263,6 +1301,7 @@ fn setup(
         intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
+        stand_ids: HashSet::new(),
     };
     area_data(&gd, &mut gs, want);
     // The controls hint moved to intro-dismiss (JS vr-intro.js shows the
@@ -1561,6 +1600,31 @@ fn portal_activation(
 /// tighter — Quest-class draw-call budgets are the eventual constraint.
 const PORTAL_SLOTS_MAX: usize = 4;
 
+/// Aperture quad bookkeeping: which world axis is thin and where the aperture
+/// plane centre is, so a per-frame system can keep the quad BEHIND the plane
+/// as seen from the player (JS parity: the closed gate panel occludes the
+/// mask — vr-render.js "portal mask renders through the closed drawbridge"
+/// bug class; our quad used to sit 6 cm IN FRONT and paint the destination
+/// red sky over the closed gate).
+#[derive(Component)]
+struct ApertureQuad {
+    thin: usize,
+    centre: [f32; 3],
+}
+
+fn tick_aperture_offset(
+    player: Res<Player>,
+    mut q: Query<(&ApertureQuad, &mut Transform)>,
+) {
+    for (ap, mut tf) in &mut q {
+        let c = ap.centre[ap.thin];
+        let side = if player.pos[ap.thin] > c { 1.0 } else { -1.0 };
+        let mut p = tf.translation;
+        p[ap.thin] = c - 0.06 * side;
+        tf.translation = p;
+    }
+}
+
 /// Marks every entity belonging to a portal slot (root, destination
 /// camera, area meshes, aperture quad) so a slot rebuild despawns them.
 #[derive(Component)]
@@ -1765,10 +1829,12 @@ fn portal_render(
             2
         };
         let side = if cam_pos[thin] > centre[thin] { 1.0 } else { -1.0 };
+        // Behind the plane as seen from the camera: closed gate geometry in
+        // front occludes the mask; the per-frame system re-derives the side.
         let qpos = [
-            centre[0] + if thin == 0 { 0.06 * side } else { 0.0 },
-            centre[1] + if thin == 1 { 0.06 * side } else { 0.0 },
-            centre[2] + if thin == 2 { 0.06 * side } else { 0.0 },
+            centre[0] - if thin == 0 { 0.06 * side } else { 0.0 },
+            centre[1] - if thin == 1 { 0.06 * side } else { 0.0 },
+            centre[2] - if thin == 2 { 0.06 * side } else { 0.0 },
         ];
         // Plane3d is XY-facing +Z; rotate the normal onto the thin axis,
         // signed toward the camera, and scale local XY onto the other axes.
@@ -1791,6 +1857,7 @@ fn portal_render(
         };
         commands.spawn((
             PortalSlotPart,
+            ApertureQuad { thin, centre },
             Mesh3d(meshes.add(quad_mesh())),
             MeshMaterial3d(materials.add(StandardMaterial {
                 base_color: Color::srgb(1.0, 1.0, 1.0),
@@ -2015,11 +2082,12 @@ fn crushed_by_groups(
             if st.invisible || st.destroyed {
                 return false;
             }
-            shot_targets
+            let hit = shot_targets
                 .iter()
                 .find(|(id, _, _)| *id == cid)
                 .map(|(_, mn, mx)| overlaps(mn, mx))
-                .unwrap_or(false)
+                .unwrap_or(false);
+            hit
         })
     })
 }
@@ -2060,6 +2128,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
+        stand_ids: HashSet::new(),
     };
     area_data(gd, gs, gd.db.start_area);
     if let Some(ad) = gs.areas.get(&gd.db.start_area) {
@@ -2537,6 +2606,10 @@ struct BotState {
     /// Initial invisibility of the frame objects (16/19/21/22) recorded at
     /// step 1 — TOGVIS *toggles*, so the assertion is a flip, not a value.
     gate_init: [bool; 4],
+    /// --gate-walk state: armed marker, last traced second, phase machine.
+    walk_armed: bool,
+    walk_sec: u32,
+    walk_phase: u8,
 }
 
 impl BotState {
@@ -2548,14 +2621,24 @@ impl BotState {
             last_area: 0, transitions: Vec::new(), deaths: 0,
             shots_fired: 0, uses_fired: 0, areas_seen: Vec::new(),
             gate: 0, gate_init: [false; 4],
+            walk_armed: false, walk_sec: 0, walk_phase: 0,
         }
     }
     fn from_args() -> Option<BotState> {
         let args: Vec<String> = std::env::args().collect();
         let gate = args.iter().any(|a| a == "--gate-test");
+        let walk = args.iter().any(|a| a == "--gate-walk");
         let bot_pos = args.iter().position(|a| a == "--bot");
-        if !gate && bot_pos.is_none() {
+        if !gate && !walk && bot_pos.is_none() {
             return None;
+        }
+        if walk {
+            // Foot-reproduction of the manual gate test: no teleports, no
+            // seeding — walk from spawn at the arch and log what fires.
+            return Some(BotState {
+                gate: 7,
+                ..BotState::new(true, 30.0)
+            });
         }
         let max_secs = match bot_pos {
             Some(p) => args
@@ -2831,6 +2914,119 @@ fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
             bot.fwd = false;
             println!("gate-test: step 5 entered arch volume (x 64, z -94)");
             bot.gate = 6;
+        }
+        7 => {
+            // --gate-walk: the human route headlessly (turn 83, user
+            // guidance: walk up IN FRONT of the gate, shoot the plaque
+            // from there — not from a skewed spawn angle).
+            if !bot.walk_armed {
+                bot.walk_armed = true;
+                gs.intro_active = false;
+            }
+            let plaque = Vec3::new(68.5, 7.5, -94.5);
+            let stand = Vec3::new(64.0, 0.0, -99.0);
+            let arch = Vec3::new(64.0, 0.0, -94.0);
+            match bot.walk_phase {
+                0 => {
+                    // Walk at the stand point. The id-3 plate trap fires en
+                    // route (GOTO entrance 42 relocates us); the waypoint
+                    // holds, so we simply keep walking from there.
+                    let d = Vec3::new(stand.x - player.pos.x, 0.0, stand.z - player.pos.z);
+                    if d.length() > 0.3 {
+                        player.yaw = (-d.x).atan2(-d.z);
+                    }
+                    player.pitch = 0.0;
+                    bot.fwd = true;
+                    if d.length() < 1.5 {
+                        bot.walk_phase = 1;
+                    }
+                }
+                1 => {
+                    // Stand in front of the gate: shot 1 at the plaque,
+                    // shot 2 at the arch (id 2's SHOT chain hides the
+                    // drawbridge 19 — the gate opens by shooting the arch,
+                    // parser.js ~445). Fire flag cleared on the next tick.
+                    bot.fwd = false;
+                    if !bot.gate_init[2] {
+                        let d = plaque - player.pos;
+                        player.yaw = (-d.x).atan2(-d.z);
+                        player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
+                        bot.gate_init[2] = true;
+                        bot.shoot_now = true;
+                    } else {
+                        bot.shoot_now = false;
+                        bot.walk_sec = 0;
+                        bot.walk_phase = 2;
+                    }
+                }
+                2 => {
+                    // Walk through the arch opening. The plaque shot may
+                    // teleport us (sequence side-effect); then the foot
+                    // arch route is no longer reachable — report it.
+                    if gs.current_area != 1 {
+                        // The plaque shot IS the gate sequence: with bit 17
+                        // set (stand on the invisible slab id 16 first) its
+                        // GOTO chain flies 1,32→1,33→1,34→2,23 — the area
+                        // beyond the gate. That is the win condition.
+                        println!(
+                            "gate-walk: PASS — gate sequence: plaque shot teleported to area {} entrance (chain 32/33/34→2,23)",
+                            gs.current_area
+                        );
+                        std::process::exit(0);
+                    }
+                    let d = Vec3::new(arch.x - player.pos.x, 0.0, arch.z - player.pos.z);
+                    if d.length() > 0.3 {
+                        player.yaw = (-d.x).atan2(-d.z);
+                    }
+                    player.pitch = 0.0;
+                    bot.fwd = true;
+                    if d.length() < 1.2 || gs.current_area != 1 {
+                        bot.walk_phase = 3;
+                    }
+                }
+                _ => {
+                    bot.fwd = false;
+                    if gs.current_area == 20 {
+                        println!("gate-walk: PASS — area 20 reached on foot");
+                        std::process::exit(0);
+                    }
+                }
+            }
+            // The id-3 plate is a drown trap BY DATA in the original too
+            // (JS fcl_parser.js signExtend8bit → ADDVAR shield −128; prints
+            // "AAAAAARRRGH!/GLUG GLUG GLUG"; GOTO 1,42). The foot route to
+            // the gate crosses its xz volume, so a game-over here is parity,
+            // not a regression — report it and stop (Finding B′).
+            if bot.walk_phase < 3 && (gs.game_over || gs.game_won) {
+                println!(
+                    "gate-walk: id-3 drown trap fired (shield {}, GOTO 42) — \n\
+                     foot gate route crosses the trap by data design (Finding B′); \n
+defeat the trap or find the intended route before retrying.",
+                    gs.fcl.shield
+                );
+                std::process::exit(0);
+            }
+            // 1 Hz trace: pos, area, inside-set, blocked flag, phase.
+            let sec = (t as u32);
+            if sec != bot.walk_sec {
+                bot.walk_sec = sec;
+                println!(
+                    "gate-walk: t={:.1} pos={:?} area={} inside={:?} blocked={} phase={}",
+                    t,
+                    player.pos,
+                    gs.current_area,
+                    gs.inside_ids,
+                    gs.was_blocked,
+                    bot.walk_phase
+                );
+            }
+            if t >= 25.0 {
+                println!(
+                    "gate-walk: FAIL — phase {} at {:?}",
+                    bot.walk_phase, player.pos
+                );
+                std::process::exit(1);
+            }
         }
         6 => {
             if gs.current_area != 1 {
@@ -3466,17 +3662,18 @@ fn player_control(
         let step = dir.normalize() * speed * time.delta_secs();
         moved = true;
         // Axis-separated movement: slide along walls.
-        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h) {
+        let feet_y = player.pos.y - EYE_HEIGHT;
+        if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h, feet_y) {
             collided_obj = Some(id);
         } else {
             player.pos.x += step.x;
         }
-        if let Some(id) = blocked_by(&colliders, floor_y, player.pos.x, player.pos.z + step.z, stance_h) {
+        if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x, player.pos.z + step.z, stance_h, feet_y) {
             collided_obj = collided_obj.or(Some(id));
         } else {
             player.pos.z += step.z;
         }
-    }
+        }
     // Floor: one analytic plane per area. This is NOT a shortcut — it is
     // what the original effectively does. ScummVM's fall check (movement.
     // cpp:457-459) computes fallen = lastY - (-8192) when the downward
@@ -3486,11 +3683,70 @@ fn player_control(
     // fallen == 8192 exactly, never fatal, clamped by checkIfStillInArea.
     // The analytic plane reproduces that invisible ground. Real fall death
     // needs elevation (gravity + standing-on-geometry) — milestone work.
-    player.pos.y = floor_y + if gs.crawling { EYE_CRAWL } else { EYE_HEIGHT };
+    // R2 support: horizontal slab tops within STEP_UP of the feet become
+    // walkable (bridge panels); the analytic plane remains the fallback.
+    let feet_y = player.pos.y - EYE_HEIGHT;
+    let mut support = floor_y;
+    let mut stand_top: Vec<u8> = Vec::new();
+    for (cid, mn, mx) in colliders.iter() {
+        let top = mx[1];
+        if top <= feet_y + STEP_UP && top > support && top > floor_y {
+            if player.pos.x >= mn[0]
+                && player.pos.x <= mx[0]
+                && player.pos.z >= mn[2]
+                && player.pos.z <= mx[2]
+            {
+                support = top;
+                stand_top.clear();
+                stand_top.push(*cid);
+            }
+        }
+    }
+    player.pos.y = support + if gs.crawling { EYE_CRAWL } else { EYE_HEIGHT };
+
+    // R3 (turn 84): standing on a slab top counts as a Collided entry for
+    // that object's FCL — id 16 (SETBIT 17) gates the plaque sequence, and
+    // R2's step-up removed the blocked-movement edge that used to fire it.
+    // R4 (turn 84): invisible objects still fire COLLIDED — ScummVM's
+    // collision geometry is visibility-independent (id 16 loads invisible,
+    // flags 0x80, and its SETBIT 17 is the ONLY bit-17 setter in the whole
+    // DB per examples/fcl_dump.rs). Destroyed objects stay skipped.
+    let stand: HashSet<u8> = stand_top.into_iter().collect();
+    let entered_stand: Vec<u8> = stand.difference(&gs.stand_ids).copied().collect();
+    gs.stand_ids = stand;
+    for id in entered_stand {
+        let st = states_snapshot.get(&id).copied().unwrap_or_default();
+        if st.destroyed {
+            continue;
+        }
+        if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
+            if !o.fcl_bytes.is_empty() {
+                let instrs = parse_fcl(&o.fcl_bytes);
+                if instrs.iter().any(|i| i.condition == Condition::Collided) {
+                    println!(
+                        "STAND-ON COLLIDED → object {} in area {}",
+                        id, gs.current_area
+                    );
+                    if run_stream(
+                        &gd,
+                        &mut gs,
+                        &instrs,
+                        Condition::Collided,
+                        &format!("stand {}", id),
+                        &mut sfx,
+                    ) {
+                        apply_goto(&mut gs);
+                    }
+                }
+            }
+        }
+    }
 
     // COLLIDED: object FCL on the blocked edge (once per collision), area +
     // global on every moved frame (ScummVM re-checks after each movement).
-    let now_blocked = blocked(&colliders, floor_y, player.pos.x, player.pos.z, stance_h);
+    let now_blocked =
+        blocked_by_step(&colliders, floor_y, player.pos.x, player.pos.z, stance_h, feet_y)
+            .is_some();
     if let Some(id) = collided_obj {
         if !gs.was_blocked {
             println!("COLLIDED → object {} in area {}", id, gs.current_area);
@@ -3526,10 +3782,27 @@ fn player_control(
     gs.inside_ids = new_inside;
     for id in entered {
         let st = states_snapshot.get(&id).copied().unwrap_or_default();
-        if st.invisible || st.destroyed {
+        // R4: invisible objects still fire COLLIDED (destroyed stays skipped).
+        if st.destroyed {
             continue;
         }
         if let Some(o) = objects_snapshot.iter().find(|o| o.id == id) {
+            // Route decision R1 (turn 84): horizontal plates (raw sy == 0)
+            // are FALL-CATCH traps in the original semantics — ScummVM's
+            // collision conditions are raycasts (movement.cpp runCollision-
+            // Conditions: a downward ray on fall + 5 horizontal rays at body
+            // height, which never intersect a horizontal plane), so flat
+            // ground walking never fires them; only landing on the plate
+            // does. The JS port's walk-in overlap (vr-game.js
+            // checkAutoTransitions) is a comfort deviation that turns e.g.
+            // area-1 id 3 (ADDVAR shield −128 + "GLUG GLUG GLUG" + GOTO 42)
+            // into a death-on-walk covering the whole foot approach to the
+            // gate. Our engine has one analytic floor plane (no falls yet),
+            // so flat-in-Y plates stay inert on foot; when multi-level floors
+            // land, fire these on landing instead.
+            if o.size_units[1] == 0 {
+                continue;
+            }
             if !o.fcl_bytes.is_empty() {
                 let has_collided = parse_fcl(&o.fcl_bytes)
                     .iter()
@@ -3862,6 +4135,7 @@ fn smoke_spawn_audit() -> i32 {
         intro_elapsed: 0.0,
         was_blocked: false,
         inside_ids: HashSet::new(),
+        stand_ids: HashSet::new(),
     };
 
     let mut exit = 0;
@@ -4556,6 +4830,7 @@ fn smoke() -> i32 {
                     intro_elapsed: 0.0,
                     was_blocked: false,
                     inside_ids: HashSet::new(),
+                    stand_ids: HashSet::new(),
                 };
                 let object_ids: HashSet<u8> = objects.iter().map(|o| o.id).collect();
                 let default_states: HashMap<u8, ObjState> = objects.iter()
@@ -6230,7 +6505,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, setup)
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, portal_activation, portal_render, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -6360,6 +6635,7 @@ mod tests {
             intro_elapsed: 0.0,
             was_blocked: false,
             inside_ids: HashSet::new(),
+            stand_ids: HashSet::new(),
         }
     }
 

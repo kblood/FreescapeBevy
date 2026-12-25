@@ -189,6 +189,40 @@ ground, aims up, and skips the decay, and clears `shoot_now` on the tick
 after the fire frame (exactly one shot). Finding B (foot approach to the arch
 vs the id-3/id-35 trap volumes) remains open.
 
+**Kill hygiene (turn 83, user-reported):** never `taskkill //F //IM
+freescape-engine.exe` while the user may have the game open — `//IM` kills
+EVERY instance including the user's test window, which interrupted a live
+manual test twice. Capture the PID at launch (`engine & PID=$!`) and kill
+that PID only. A cargo `error 5 (Adgang nægtet)` on `target/debug/freescape-
+engine.exe` means an instance is running and holding the file — ask before
+killing; or build aside with `--target-dir target/fixbuild`.
+
+**`--gate-walk` (turn 83, reshaped turn 84):** reproduces the HUMAN gate
+route headlessly — walk to a stand point IN FRONT of the gate, aim up at the
+plaque, ONE shot, walk through the arch (phases 0-3, 1 Hz trace). A game
+over en route is reported as the id-3 trap-parity line, not a failure.
+**Gate sequence (decoded turn 84, route decisions R1-R4):** id 3's plate is
+a drown trap by original data (signExtend8bit ADDVAR −128 + "GLUG GLUG
+GLUG" + GOTO 1,42), but ScummVM's collision conditions are raycasts, so a
+horizontal plate never fires on flat ground — only falls (R1: flat-in-Y
+plates inert on foot). The drawbridge slab id 16 (y 0..1, invisible at start,
+flags 0x80) is step-up walkable (R2) and standing on it fires its COLLIDED
+SETBIT 17 even while invisible (R3/R4: ScummVM collision geometry is
+visibility-independent; the JS invisible-skip is a comfort deviation).
+With bit 17 set, shooting plaque 28 passes BITNOTEQ[Shot 17,1] and its GOTO
+chain flies 1,32→1,33→1,34→2,23 — the area beyond the gate. Without bit 17
+the BITNOTEQ skips the whole region (no ENDIF) — "shoot the plate, nothing
+happens". `--gate-walk` verifies the full sequence headlessly (PASS = area 2).
+examples/fcl_dump.rs dumps the DB-wide bit/visibility evidence.
+
+**Shoot range is JS parity (turn 83):** `SHOT_RANGE = 256.0` m (= ScummVM's
+8192 raw units, movement.cpp:233). The old 24 m placeholder made every shot
+beyond ~24 m a guaranteed "Miss" — user-reported. Aperture quads must sit
+BEHIND the aperture plane (per-frame `tick_aperture_offset`): in front, they
+paint the destination's sky over a closed gate (the "red hole" report; the
+same bug class is documented in vr-render.js ~1008, "portal mask renders
+through the closed drawbridge").
+
 ### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
 
 Installed-game layout (user-requested, "AI-spil" folder): the folder where

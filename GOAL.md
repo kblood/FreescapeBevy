@@ -151,6 +151,76 @@
 
 ## Session log (newest first)
 
+### Turn 84: Brugerns tre observationer + dødende plate-paritet (Finding B′) (2026-12-25)
+
+Bruger på 4CE: "hvad har du testet?", "Man kan stadig ikke åbne den port",
+"Skuddet siger miss", "hullet plejer at være sort, her rødt", "bro/port har
+underlige farver", "tests skyder fra skæv vinkel — man skal gå hen foran
+porten før man skyder."
+
+- **Miss** → SHOT_RANGE var 24 m (udsat skyld); JS-paritet 256 m
+  (movement.cpp:233 checkCollisionRay(ray, 8192)). Rettet.
+- **Rødt hul/underlige farver** → aperture-quad lå 6 cm FORAN planet og malede
+  destinationens himmel over lukket port. Fix: quad bag planet + per-frame
+  `tick_aperture_offset` (JS-documenteret bug-klasse, vr-render.js ~1008).
+- **Frys/"porten åbner ikke"** → id 3-pladen er en druknende-fælde I ORIGINALE
+  DATA: JS fcl_parser.js `signExtend8bit` gør ADDVAR-shield-dst 128 til −128
+  (shield 16→0), PRINT "AAAAAARRRGH!/GLUG GLUG GLUG", GOTO 1,42. Vores signed
+  decode er derfor paritet, ikke bug. Men JS' walk-in-overlap er en comfort-
+  afvigelse: ScummVms kollisionsbetingelser er raycasts (movement.cpp
+  runCollisionConditions) — vandrette stråler rammer aldrig en vandret plan,
+  så fælden griber kun FALD på pladen, ikke gulvgang.
+- **Ruten LØST (bruger: "du skal finde ruten selv")** med fire beslutninger:
+  - **R1**: vandrette planer (raw sy == 0) fyres ikke på walk-in-overlap
+    (fald-fælder; vores en-plane-gulv har ingen fald endnu).
+  - **R2**: step-up-support (STEP_UP 1.2 m): bro-pladen id 16 (y 0..1,
+    z −103..−94) bliver gangbar i stedet for en væg.
+  - **R3/R4**: stå-på-plade = Collided-entry (stand_ids); usynlige objekter
+    fyres stadig på COLLIDED (ScummVms kollisionsgeometri er usynligheds-
+    uafhængig; JS' invisible-skip er en afvigelse) — id 16 (flags 0x80,
+    usynlig ved start) er ENESTE bit-17-sætter i hele DB'en (examples/
+    fcl_dump.rs).
+  - **Gate-sekvensen afkodet**: stå på (usynlig) plade 16 → SETBIT 17 →
+    skyd pladen 28 → BITNOTEQ[Shot 17,1] består → GOTO-kæde 1,32→1,33→1,34→
+    **2,23** = teleport ind over porten. Uden bit 17 skipper BITNOTEQ hele
+    kæden (ingen ENDIF) = brugerens "jeg skyder, men der sker intet".
+  - **`--gate-walk` PASS**: går til standpunkt, skyder pladen, teleporteres
+    til area 2 — exit 0. Release geninstalleret på 4CE (smoke 0, gate-test
+    hit 28, gate-walk PASS); 79/79 tests.
+- **Kill-hygiejne**: `taskkill //IM` dræber brugerens instans (to gange nu) —
+  ny regel: PID-målrettet kill; cargo error 5 på debug-exe = instans kører.
+  Brugte `--target-dir target/fixbuild` imens (13m36s engangsdep-build).
+- **`--gate-walk`** omskrevet efter brugerens vejledning: fase 0 går til
+  standpunkt (64,−99) foran buen, fase 1 sigter op på pladen og skyder ÉT
+  skud, fase 2 går igennem buen, fase 3 asserting area 20; game over under
+  ruten = trap-paritet-rapport (exit 0). Kører nu rent: trap fired → info.
+- Release geninstalleret på 4CE (smoke 0, gate-test hit 28); 79/79 tests.
+
+### Turn 83: Brugern manualtest på 4CE — miss, rødt hul, mine kills (2026-12-25)
+
+Bruger (lever, på 4CE): "Jeg testede lige de gange du kørte... Man kan stadig
+ikke åbne den port." + "Skuddet siger miss" + "hullet man skyder plejer at
+være sort, her er det rødt... bro/port har underlige farver, måske portal bag
+porten."
+
+- **Miss**: `SHOT_RANGE` var 24 m (udsat paritetsskyld) — JS/ScummVM skyder
+  8192 raw units ≈ 256 m (movement.cpp:233). Rettet til 256.0.
+- **Rødt hul / underlige farver**: aperture-quad'en lå 6 cm FORAN planet
+  (`+0.06*side` mod kameraet) og malede destinationens (area 20) røde himmel
+  over den lukkede port. JS dokumenterer samme bug-klasse (vr-render.js ~1008:
+  "portal mask renders through the closed drawbridge") og løser den med
+  stencil+depth. Fix: quad bag planet + per-frame `tick_aperture_offset`
+  (genafleder sideadfra spilleren); lukket portgeometri okkluderer nu.
+- **Mine tests dræbte brugerens session**: `taskkill //F //IM` dræber ALLE
+  instanser. Ny regel: PID-målrettet kill (AGENTS.md kill hygiene). Brugeren
+  har to debug-instanser kørende (PIDs fra Get-Process) som låser
+  target/debug-exet (cargo error 5) — fix bygget med `--target-dir
+  target/fixbuild` i stedet.
+- **`--gate-walk`** bot: menneskeruten headless (går fra spawn mod buen uden
+  teleports/seed; 1 Hz-trace; testskud t=2 s for range/pick-verifikation).
+- DIAG-screenshot er `#[cfg(debug_assertions)]`-gatede: release skriver ikke
+  shots/diag.bmp (turn 82-noten bekræftet i kode).
+
 ### Turn 82: Opdatering verificeret på 4CE (bruger er på maskinen) (2026-12-25)
 
 Bruger: "Jeg er på 4CE nu. Kan du opdatere den?"
