@@ -184,7 +184,17 @@ Windows shortcut: WScript.Shell CreateShortcut with TargetPath, WorkingDirectory
 and `IconLocation = <ico>, 0`. Linux: `.desktop` in
 `~/.local/share/applications` (+ copy to `~/Desktop`, chmod +x) with
 `Icon=<abs png path>`; never launch the windowed binary from an agent shell
-on N09 either — the user is physically there.
+on N09 either — the user is physically there. On N09 the shortcuts live in
+`/home/caldor/Skrivebord/` (plus copies in `~/.local/share/applications`).
+
+4CE→N09 file transfer, verified routes: small files go via
+`https://catbox.moe/user/api.php` (reqtype=fileupload; the litterbox
+fileupload API answers "No file!"); verify sha256 sender-side and hand the
+short URL to the delegate. Do NOT send base64 blobs in chat messages — the
+delegate model cannot transcribe them faithfully (failed both directions).
+Inbound LAN ports on 4CE are blocked by the Windows firewall (a temporary
+`python -m http.server` times out from N09 while ping works), and N09 has no
+sshd; the delegate thread is the only N09 channel.
 
 ### N09 access (updated 2026-12-24)
 
