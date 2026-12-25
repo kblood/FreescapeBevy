@@ -151,6 +151,16 @@
 
 ## Session log (newest first)
 
+### Turn 77: Vision er LIVE (native) — dybdesk test + mål opdateret (2026-12-25)
+
+Bruger: "Godt. Så brug det og få opdateret dit mål. Nu kan du teste mere i dybden."
+
+- **Vision verificeret**: ny pi-proces (respawn efter genstart nr. 2) — read af shots/diag.bmp vedhæfter nu billedet uden "does not support images"-note. Jeg ser selv scenen: HUD ("0 KEYS COLLECTED | 0000000 | STRONG | 0 DESTROYED"), grønt græs, sort himmel, grå/teal-mure, port med gul ramme + sort trekants-ark over, **bleg cremefarvet firkant i skærmcentrum med sigtekornet "+" præcis på den** (= plade-id 28, x 68..69 — ved spawn rammer sigtekornet pladen med det samme!), mørke vindues-spalter (= type-3 panels id 13/14/15/17 ved z≈96), blå sokkelstribe (parity, 2.7% af pixels).
+- **Åben question**: lille rød prik (~10 px) til venstre for portrammen — golden_objects.json har ingen farve; ingen geometrisk kandidat ved z≈94, x 55-62. Noteret; ikke et regressions-signal (for svind).
+- **Fund**: gate_spawn.bmp (dec 24) er HELT SORT — gammelt bug-tids-artefakt, ikke en baseline; DIAG-screenshot er one-shot ved spawn (ingen view-flags) → multi-view GPU-sweep er en fremtidig engine-feature.
+- **Retest-præcisering**: ved spawn er sigtekornet allerede på pladen — bare skyd lige frem; den gyldne portramme er til venstre for den.
+- Goal-opdatering: vision-trin DONE; goal forbliver blocked på bruger-retest (nu med skarpere instruktion).
+
 ### Turn 76: Sandt models.json fundet — rettet i pi-agent-config + genstart nr. 2 (2026-12-25)
 
 Bruger: "Virker det?" — efter vellykket drab/respawn (gammel PID 24048 død; nye pi-processer 14:19 UTC) ville read af billede stadig nægte: "Current model does not support images".

@@ -131,11 +131,17 @@ to `/home/caldor/basalt/basalt_config.json` (backup `.bak-vision`) and
 restarted via `systemctl --user restart basalt-n09.service` (user unit,
 no sudo); the model reloaded in ~20 s. `/health` shows `images: true`
 and a red 64×64 PNG test returns HTTP 200 "red" — verified from 4CE.
-`~/.pi/agent/models.json` input for basalt-n09/qwen4 is now
-`["text", "image"]` (backup `models.json.bak-vision`), but the harness
-caches the registration at session start: a **pi-session restart** is
-required before images reach the model; until then the ollama
-subagent route below remains the working workaround.
+**The effective config file is NOT `~/.pi/agent/models.json`** — T3
+launches pi with the config dir `C:/Devstuff/git/ai-control-center/pi-agent-config/`
+(sessions/, models.json, models.runtime.json and settings.json live
+there; the catalog's ctx 280000 / max 32768 confirms it, vs 131072/8192
+in the `~/.pi/agent` copy). The qwen4 `input` was fixed to
+`["text", "image"]` in BOTH `pi-agent-config/models.json` and
+`pi-agent-config/models.runtime.json` (backups `.bak-vision`; turn 76),
+and pi was restarted (turn 77): **native vision is LIVE** — image reads
+attach and the main model describes the scene itself; the ollama
+subagent route below is retired. Pitfall: model-registration edits must
+go to the pi-agent-config copies, not `~/.pi/agent/`.
 
 Restart mechanics (verified 2026-12-25): pi runs on 4CE as
 `node .../pi-coding-agent/dist/cli.js --mode rpc --session <file>.jsonl
