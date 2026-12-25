@@ -137,6 +137,38 @@
 
 ## Session log (newest first)
 
+### Turn 69: Vision-årsag fundet + feedback-paritet verificeret + N09-deploy #5 håndoveret (2026-12-25)
+
+- **Vision-undersøgelse (brugerens prio #1)**: rootcause fundet i to lag:
+  (1) `~/.pi/agent/models.json` deklarerer `basalt-n09/qwen4` med
+  `"input": ["text"]` — ingen image (begge backups ens: vision er aldrig
+  blevet sat op). (2) Basalt-serveren på N09 (192.168.50.131:8082) afviser
+  billedkald med HTTP 400: "this server was started without image input
+  (--vision), so it cannot read images" — testet sender-side med et
+  64×64 red/green-PNG. **Fix kræver bruger**: genstart Basalt-serveren på
+  N09 med `--vision`, derefter lægges `"image"` til input i models.json +
+  pi-session genstartes. Jeg rører ikke config'en inden (flag uden
+  server-support = hårde 400'er i stedet for blid skip). Ingen model-skift
+  (brugerinstruktion).
+- **Feedback-paritet verificeret (4aed74b)**: DIAG (16 s sleep — 13 s ramte
+  undertiden ikke screenshot-triggeret): sigtekort 76 amber-px i centre
+  (identisk med turn 65), græs (0,170,0) 40.3% — ingen regression.
+  `--bot 20`: exit 0, 5 tracer-linjer, 0 panics/errors — de nye stier
+  (unconditional area/global SHOT, feedback-beskeder, flash) kørt ved 5
+  bot-skud. Kilde-sanity: 17 linjer matcher CrosshairBar/ShotFlash/
+  tick_crosshair_flash/Hit object.
+- **N09-deploy #5 håndoveret**: bundle `freescape_turn69` (537888 bytes,
+  sha256 `155cf01c…85dd2`) uploadet: litter.catbox.moe/ny9rys.zip (24 t) +
+  files.catbox.moe/b6ilh8.zip (permanent), begge re-downloadet
+  sender-side byte-identiske. Target commit `4aed74b` (main.rs-blob
+  `0504f18a…`, geom.rs uændret `512e78fa…`). Delegerun ordinal 6 startet;
+  rapport afventes (tråd 99cfe98e…). Forventede x11-tests: 49+6+20.
+  Ny binær-sha256 skal afvige fra `bf0e3cf4…`.
+- **Næste**: delegerapport → verificér → bruger-retest med plade-
+  instruktion (skyd den gule plade til højre for portalåbningen, ~7-8 m
+  op — derefter gå gennem den åbne port). Vision-fix afventer brugerens
+  server-genstart.
+
 ### Turn 68: Bruger-retest #3 + vision-route + port-FCL dekoded — feedback-paritet implementeret — OPGAVE PAUSET af bruger (2026-12-24)
 
 - **Bruger-retest af deploy #4**: "Stadigt ingen effekt. Sigtekornet er der." —

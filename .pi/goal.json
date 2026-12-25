@@ -1,19 +1,19 @@
 {
-  "status": "blocked",
+  "status": "active",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-24 turn 68 (cyklus-turn 7): Bruger-retest #3: 'Stadigt ingen effekt. Sigtekornet er der.' — sigtekort OK, men port-skud triggede stadig intet. Rodsaag (data + vision): brugeren skød de mørke 'vinduere'-rektangler/lintel (ingen SHOT-FCL — tavshed er korrekt data), ikke den gule plade (id 28 — SYNCSND 3 + TOGVIS x5 åbner porten). JS-parity-gap implementeret: (a) generel feedback 'Miss'/'Hit object N', (b) area+global SHOT fyres på HVERT skud (movement.cpp:244), (c) crosshair .firing-flash 140 ms. Verificeret: build OK, 22/22 tests OK, --smoke exit 0 — DIAG/bot + N09-deploy #5 + retest mangler. Vision: hovedmodel qwen4 har ingen vision (harness + katalog) — bruger siger den bør have det -> undersøg Basalt/Desk 09 capability-registrering; virkende alternativ: vision-subagent ollama/qwen3.5:9b (verificeret to gange). Bruger pausede opgaven.",
+  "note": "2026-12-25 turn 69 (cyklus-turn 8): Vision-rootcause fundet (brugerens prio #1): (1) ~/.pi/agent/models.json deklarerer basalt-n09/qwen4 med input=['text'] — ingen image (backups ens: aldrig sat op); (2) Basalt-serveren på N09 (192.168.50.131:8082) afviser billeder med HTTP 400 'started without image input (--vision)' — testet sender-side. Fix kræver bruger: genstart server med --vision, derefter 'image' i models.json + pi-genstart. Config røres ikke inden. Feedback-paritet (4aed74b) verificeret: DIAG sigtekort 76 amber-px + græs 40.3% uændret; --bot 20 exit 0, 0 panics. N09-deploy #5 håndoveret: bundle freescape_turn69 (537888 bytes, sha256 155cf01c...85dd2), litter.catbox.moe/ny9rys.zip + files.catbox.moe/b6ilh8.zip, sender-side verificeret; target 4aed74b (main.rs 0504f18a..., geom.rs 512e78fa...); delegerun ordinal 6 startet.",
   "steps": [
-    "Undersøg hvorfor basalt-n09/qwen4 mangler vision (bruger: 'Det bør Qwen 4 nemlig have') — capability-registrering for Basalt/Desk 09-endpointen, eller understøtter den ikke billedinput; SKIFT IKKE hovedmodel (brugerinstruktion)",
-    "Før feedback-paritet færdig: DIAG/bot-verifikation af 'Miss'/'Hit object N' + crosshair-flash, derefter N09-deploy #5 (bundle-rute, delegeret)",
-    "Bruger-retest på N09 med plade-instruktion: skyd den gule plade til højre for portalåbningen (~7-8 m op — ikke de mørke vinduer); porten skal åbnes (TOGVIS), derefter gå gennem (COLLIDED GOTO 20,14)",
+    "Vision-fix (kræver bruger): genstart Basalt-serveren på N09 (192.168.50.131:8082) med --vision; derefter lægges 'image' til input for basalt-n09/qwen4 i ~/.pi/agent/models.json + pi-session genstartes — rootcause verificeret 2026-12-25",
+    "Læs og verificér delegerapport for N09-deploy #5 (run ordinal 6, tråd 99cfe98e...): sha256 155cf01c..., commit 4aed74b, blobs 0504f18a/512e78fa, sanity 17, tests 49+6+20, ny binær-sha256 != bf0e3cf4..., smoke 0 failures, spawn-audit CLEAR",
+    "Bruger-retest på N09 med plade-instruktion: skyd den gule plade til højre for portalåbningen (~7-8 m op — ikke de mørke vinduer); porten skal åbnes (TOGVIS), derefter gå gennem (COLLIDED GOTO 20,14); 'Miss'/'Hit object N'-feedback + crosshair-flash skal ses",
     "Deferred parity: polygonOffset(-1,-1) for flade objekter (JS flatMat, B23); SHOT_RANGE 24 m vs JS 8192 (~256 m)",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 7,
+  "turns": 8,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-24T22:28:45.680770+00:00",
-  "nextAction": "Brugeren pausede opgaven (turn 68). Næste session: (1) undersøg qwen4-vision-capability, (2) DIAG/bot-verifikation + N09-deploy #5 af feedback-paritet, (3) retest med plade-instruktion.",
-  "reason": "Brugeren pausede opgaven 2026-12-24: 'Du skal ikke skifte model, vi skal have fundet ud af hvorfor du ikke har Vision. Det bør Qwen 4 nemlig have. Men lad os pause din opgave. Få opdateret dine md filer omkring denne opgave til næste session.' MD-filer opdateret (GOAL.md turn 68, AGENTS.md vision-route, denne fil).",
-  "next": "Vision-undersøgelse -> feedback deploy #5 -> retest-dom -> startmenu/WebXR/3DCK/Amiga-C64."
+  "updatedAt": "2026-12-25T02:48:21.202237+00:00",
+  "nextAction": "Afvent delegerapport for N09-deploy #5 (run ordinal 6); verificér og sæt goal til blocked med retest-instruktion. Vision-fix afventer brugerens Basalt-server-genstart med --vision.",
+  "reason": "",
+  "next": "Deploy #5 verificeret → bruger-retest (plade) → startmenu/WebXR/3DCK/Amiga-C64."
 }
