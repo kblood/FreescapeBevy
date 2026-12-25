@@ -151,6 +151,15 @@
 
 ## Session log (newest first)
 
+### Turn 76: Sandt models.json fundet — rettet i pi-agent-config + genstart nr. 2 (2026-12-25)
+
+Bruger: "Virker det?" — efter vellykket drab/respawn (gammel PID 24048 død; nye pi-processer 14:19 UTC) ville read af billede stadig nægte: "Current model does not support images".
+
+- **Rodårsag**: pi læser IKKE `~/.pi/agent/models.json` (den fil blev redigeret i turn 73) — T3 starter pi med config-mappen `C:\Devstuff\git\ai-control-center\pi-agent-config\` (sessions/, models.json, models.runtime.json, settings.json). Katalog-displayet (ctx 280.000 / max 32.768) matchede pi-agent-config-filen, ikke ~/.pi/agent-filen (131072/8192).
+- **Rettet**: `basalt-n09/qwen4` `input: ["text"]` → `["text", "image"]` i BÅDE `pi-agent-config/models.json` og `pi-agent-config/models.runtime.json` (backups `.bak-vision`; semantisk diff verifieret — kun input-arrayen ændret).
+- **Genstart nr. 2**: detached script (75 s sleep, -Yes) afsendt; processen dræbes, T3 resawner ved næste besked → models.json genindlæses → vision forventes live.
+- **Lektie**: T3's pi config-map = ai-control-center/pi-agent-config — alle modelregistreringer skal redigeres der (ikke ~/.pi/agent).
+
 ### Turn 74: Bruger om pi-session-genstart — fund + genstart-script (2026-12-25)
 
 Bruger: "Hvor skal pi sessionen genstartes? Kan du gøre det med et script så den kan genstarte selvom du stopper?"
