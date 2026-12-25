@@ -223,6 +223,13 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Git remote (turn 87)
+
+`origin` = https://github.com/kblood/FreescapeBevy.git (PRIVATE, branch
+master). Credentials live in the Windows credential manager (PAT for
+github.com), so plain `git push` works. Push at the end of every working
+turn: the local disk is otherwise the only copy.
+
 ### Version number & build stamp (turn 86)
 
 `VERSION` in main.rs + `build.rs` `BUILD_TIMESTAMP`: printed at startup and
