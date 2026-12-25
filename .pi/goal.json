@@ -1,19 +1,19 @@
 {
   "status": "blocked",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-25 turn 71 (scheduled-task-turn): cargo test -p freescape-data grønt (51 unit + 8 golden). Fund: N09-deploys rapporterede 49+6 — data-craten er identisk lokalt/N09 (git diff 6e9e1c7..HEAD tom, ugændret siden 6f18003) → N09 build tree har ældre data-crate-snapshot (færre tests); adfærdsmæssigt ækvivalent (smoke-tællinger identiske; INITIAL_VARS=512 dækker index 242). Hygiejne: deploy #6 bør synkronisere hele freescape-data-crate. GOAL.md-milepælheader opfrisket ( var forælden siden turn 62) + Done-liste udvidet (parity-cyklus, deploys #1-5, vision-route). Goal forbliver blocked: bruger-retest (plade-instruktion) + Basalt --vision-genstart afventes.",
+  "note": "2026-12-25 turn 72: Vision-rodårsag løst via web research + Basalt-dokumentation (github.com/jesdga95/basalt): Serveren på N09:8082 er Basalt; Qwen4-35B-A3B-pakken indeholder et vision tower, men serveren startes uden image-input (/health: images:false; billed-request → HTTP 400). Rettelse: 'vision': 'dynamic' på qwen4-entryen i basalt_config.json (eller --vision dynamic på kommandolinjen) + genstart. N09-delegaten (anden provider — overlever genstarten) har fået den fulde opgave: undersøg opstartsmekanisme → backup config → config-ændring → genstart → /health-verifikation (images:true) → rød 64×64-PNG end-to-end-test → rollback ved fejl (run ordinal 7). Efter succes: 'image' til input for basalt-n09/qwen4 i ~/.pi/agent/models.json (4CE) + pi-session-genstart. Bæres fra turn 71: freescape-data 51+8 grønt lokalt; N09 build-træ har ældre data-crate-snapshot (49+6) — deploy #6 skal synkronisere hele crates.",
   "steps": [
     "Bruger-retest på N09 (klik genvejen): skyd den gule plade til højre for portalåbningen (~7-8 m op — ikke de mørke vinduer); port-rammen (lintel/dørposter) skal forsvinde (TOGVIS), derefter gå gennem åbningen → areal 20; ny feedback ('Miss'/'Hit object N' + crosshair-flash) gør det muligt at feje muren og finde pladen; ingen lyd på N09 (audio gated)",
-    "Vision-fix (kræver bruger): genstart Basalt-serveren på N09 (192.168.50.131:8082) med --vision; derefter lægges 'image' til input for basalt-n09/qwen4 i ~/.pi/agent/models.json + pi-session genstartes",
+    "Vision-fix (delegeret, afventes): N09-delegaten genstarter Basalt med 'vision': 'dynamic' + verifierer images:true og rød-PNG-test (run ordinal 7); ved succes: 'image' til input-array for basalt-n09/qwen4 i ~/.pi/agent/models.json + pi-session-genstart; derefter kan ollama-vision-workarounden droppes",
     "Deploy #6 (neste deploy): synkronisér hele freescape-data-crate (lib + tests) til N09 build-træet — NU 49+6 tests der mod 51+8 lokalt (ældre snapshot; adfærdsmæssigt ækvivalent men test-dækning afviger)",
     "Hvis retest-fejl: symptomer → ny parity-jagt (deferred: polygonOffset(-1,-1) for flade objekter (JS flatMat, B23); SHOT_RANGE 24 m vs JS 8192 (~256 m))",
     "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 10,
+  "turns": 11,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-25T11:59:59.769595+00:00",
-  "nextAction": "Afvent brugerens retest-dom på N09 — deploy #5 (39e273f6...) er installeret og verificeret; brugeren skal selv starte spillet og skyde den gule plade ved porten. Vision-fix afventer brugerens Basalt-genstart med --vision.",
-  "reason": "Trin (1) shot-feedback og (2) N09-deploy #5 er fuldført og verificeret (binær 39e273f6..., smoke 0 failures). Trin (3) er brugerens retest — kræver brugeren, som skal klikke skrivebords-genvejen og skyde den gule plade til højre for portalåbningen.",
+  "updatedAt": "2026-12-25T12:02:25Z",
+  "nextAction": "Afvent to ting: (a) brugerens retest-dom på N09 (deploy #5, binær 39e273f6..., skyd den gule plade ved porten), (b) N09-delegatens rapport om Basalt-vision-genstart (run ordinal 7); ved succes: læg 'image' til input i models.json og få pi-sessionen genstartet.",
+  "reason": "Trin (1) shot-feedback og (2) N09-deploy #5 er fuldført og verificeret (binær 39e273f6..., smoke 0 failures). Trin (3) er brugerens retest — kræver brugeren, som skal klikke skrivebords-genvejen og skyde den gule plade til højre for portalåbningen. Vision-genstarten er delegeret: N09-delegaten kører genstart af Basalt-serveren med vision; dette sessions brain serveres af den pågældende server og vil være midlertidigt utilgængelig under genstarten.",
   "next": "Retest-dom → milepæl lukket eller ny parity-cyklus; derefter startmenu/WebXR/3DCK/Amiga-C64."
 }

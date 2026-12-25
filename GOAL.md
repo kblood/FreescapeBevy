@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-genstart (--vision)
+## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision-genstart (delegeret)
 
-**Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix afventer brugerens genstart af Basalt-serveren på N09 med --vision (probe: stadig HTTP 400)**
+**Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix: rodårsag fundet — Basalt-serveren (jesdga95/basalt) startes uden image input; rettelsen er `"vision": "dynamic"` i basalt_config.json + genstart; N09-delegaten (anden provider) kører genstart + verifikation (turn 72)**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -150,6 +150,15 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 72: Vision-rodårsag løst — Basalt-startes uden image-input; genstart delegeret til N09 (2026-12-25)
+
+Bruger: "Du er Basalt på N09. Men kan du få din server genstartet med Vision? Få undersøgt hvad der skal til med web research og sådan."
+
+- **Prober + web research**: Serveren på 192.168.50.131:8082 er **Basalt** (github.com/jesdga95/basalt — lokal inference engine til NVIDIA Blackwell, OpenAI- og Anthropic-kompatibelt API). `/health` → `"images": false`, `"service": "basalt"`; `/v1/models` → qwen4 med `input_modalities: ["text"]`, preset, n_ctx 280000, kv int8, GPU 0. Server-header: Python/3.14.4.
+- **Dokumentation (repo cloned og læst)**: Qwen4-35B-A3B-pakken **indeholder vision tower** — brugeren havde ret. `basalt serve` starter med vision **off**; aktivering er `"vision": "dynamic"` på model-entryen i `basalt_config.json` (eller `--vision dynamic` på kommandolinjen; tilladte værdier: off/dynamic/cpu/GPU-nummer). Dynamic = encoderen låner expert-cache-slots på main-cardet ( nul VRAM i idle). Video understøttes også.
+- **Udført**: N09-delegaten (claudeAgent — anden provider, overlever genstarten) har fået den fulde opgave: undersøg opstartsmekanisme → backup af config → tilføj `"vision": "dynamic"` → genstart → vent på `/health` `loaded:true` + `images:true` → end-to-end test med rød 64×64-PNG → rollback ved fejl. Afsendt som run ordinal 7.
+- **Efterfølgende (når delegaten lykkes)**: læg `"image"` til `input` for basalt-n09/qwen4 i `~/.pi/agent/models.json` (4CE) + pi-session-genstart — så har hovedmodellen vision nativt og ollama-workarounden kan droppes.
 
 ### Turn 71: Scheduled-task-turn — testverifikation + GOAL.md-milepælheader opfrisket + N09 data-crate-fund (2026-12-25)
 

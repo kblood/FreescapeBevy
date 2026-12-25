@@ -112,10 +112,20 @@ Ground truth from it: area 1 = 40.5% geometry in EXACT EGA colours
 
 The session's main model (`basalt-n09/qwen4`) does NOT support images — the
 read tool omits image attachments for it ("Current model does not support
-images"), and the model catalog tags qwen4 `[reasoning]` only. The user
-states Qwen4 *should* have vision — investigate the Basalt/Desk 09
-capability registration next session; do NOT switch the main model (user
-instruction 2026-12-24).
+images"). Do NOT switch the main model (user instruction 2026-12-24).
+**Resolved 2026-12-25**: the provider is the Basalt inference server
+(github.com/jesdga95/basalt) on N09 port 8082. The Qwen4-35B-A3B pack
+contains a vision tower, but the server was started without image input
+(`/health` reports `"images": false`; image requests return HTTP 400
+"started without image input (--vision)"). Fix per Basalt docs:
+`docs/models/qwen4-35b-a3b.md` + `docs/configuration/index.md` — set
+`"vision": "dynamic"` on the qwen4 model entry in `basalt_config.json`
+(or `--vision dynamic` on the serve command line) and restart the server;
+afterwards add `"image"` to the `input` array for `basalt-n09/qwen4` in
+`~/.pi/agent/models.json` and restart the pi session. An N09 delegate
+(different provider — survives the restart) was tasked 2026-12-25 with
+the config change, restart, `/health` check (`images: true`) and a
+red-image end-to-end test.
 
 Working route: spawn a vision subagent on a local ollama model, e.g.
 `ollama/qwen3.5:9b` (ollama runs on 4CE at localhost:11434; pulled vision
