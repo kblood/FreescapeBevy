@@ -122,10 +122,20 @@ contains a vision tower, but the server was started without image input
 `"vision": "dynamic"` on the qwen4 model entry in `basalt_config.json`
 (or `--vision dynamic` on the serve command line) and restart the server;
 afterwards add `"image"` to the `input` array for `basalt-n09/qwen4` in
-`~/.pi/agent/models.json` and restart the pi session. An N09 delegate
+`~/.pi/agent/models.json` and restart the pi session. an N09 delegate
 (different provider — survives the restart) was tasked 2026-12-25 with
 the config change, restart, `/health` check (`images: true`) and a
 red-image end-to-end test.
+**Done 2026-12-25 (turn 73)**: the delegate added `"vision": "dynamic"`
+to `/home/caldor/basalt/basalt_config.json` (backup `.bak-vision`) and
+restarted via `systemctl --user restart basalt-n09.service` (user unit,
+no sudo); the model reloaded in ~20 s. `/health` shows `images: true`
+and a red 64×64 PNG test returns HTTP 200 "red" — verified from 4CE.
+`~/.pi/agent/models.json` input for basalt-n09/qwen4 is now
+`["text", "image"]` (backup `models.json.bak-vision`), but the harness
+caches the registration at session start: a **pi-session restart** is
+required before images reach the model; until then the ollama
+subagent route below remains the working workaround.
 
 Working route: spawn a vision subagent on a local ollama model, e.g.
 `ollama/qwen3.5:9b` (ollama runs on 4CE at localhost:11434; pulled vision

@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision-genstart (delegeret)
+## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision: server live (images:true) — afventer pi-session-genstart)
 
-**Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix: rodårsag fundet — Basalt-serveren (jesdga95/basalt) startes uden image input; rettelsen er `"vision": "dynamic"` i basalt_config.json + genstart; N09-delegaten (anden provider) kører genstart + verifikation (turn 72)**
+**Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix: Server-delen er løst — N09-delegaten tilføjede `"vision": "dynamic"` og genstartede via systemd-user-unit `basalt-n09.service`; /health viser images:true, rød-PNG-test HTTP 200 'red' (uafhængigt verificeret fra 4CE, turn 73); models.json opdateret med 'image'; tilbage: pi-session-genstart (bruger)**
 
 ### Done
 - [x] Milestone 0: repo + data reader (commits `114bf16`)
@@ -150,6 +150,13 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 73: Basalt-vision live — delegat genstartede serveren med "vision": "dynamic"; models.json opdateret (2026-12-25)
+
+- **Delegeret opgave LYKKEDES** (run ordinal 7): Serveren på N09 startes via systemd **user**-unit `basalt-n09.service` (`ExecStart=%h/basalt/basalt.sh serve --host 192.168.50.131 …`); delegaten tilføjede `"vision": "dynamic"` til qwen4-entryen i `/home/caldor/basalt/basalt_config.json` (backup: `.bak-vision`) og kørte `systemctl --user restart basalt-n09.service` — ingen sudo. Model genindlæst på ~20 s. Afvigelse fra opgaven: serveren binder til 192.168.50.131:8082 (unit overskriver config'ens 127.0.0.1).
+- **Uafhængigt verificeret fra 4CE**: `/health` → `"images": true`; rød 64×64-PNG → HTTP 200, svar `' red'`.
+- **models.json (4CE)**: `input` for basalt-n09/qwen4 ændret fra `["text"]` til `["text", "image"]` (backup: `models.json.bak-vision`). Test: read af diag.bmp giver stadig "Current model does not support images" — harnessen cacher registreringen ved session-start → **pi-session-genstart kræves** (bruger). Efter genstart: native vision, ollama-workarounden kan droppes.
+- Goal forbliver blocked: alene bruger-retest (plade-instruktion)+t session-genstart venter nu på bruger.
 
 ### Turn 72: Vision-rodårsag løst — Basalt-startes uden image-input; genstart delegeret til N09 (2026-12-25)
 
