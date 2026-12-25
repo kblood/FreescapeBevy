@@ -171,6 +171,20 @@ instead of relying on the user's eyes.
 is the Bevy camera one: **yaw 0 = −Z**; the area-1 gate from the spawn
 (14, −125) needs yaw ≈ 240 (the `--auto` sweep picks yaw 225 / pitch 20).
 
+### Bot test modes (added 2026-12-25, turn 79)
+
+`--bot [secs]` = random-walk bot (JS-bot parity, reproducible xorshift seed).
+`--gate-test` = deterministic gate sequence: position (68.5, 7.5, -110) facing
++Z (the unit test's proven plaque line), one shot through the real raycast,
+FCL diagnostics for ids 2/3/16/28, then enter the arch volume and assert the
+area change; exit 0 = pass, 1 = fail. Walk-through COLLIDED volumes are 2D xz
+edge-detects (`inside_volumes` + `inside_ids` diff, colliders excluded), so
+the flat id-3/id-35 respawn traps catch any foot approach to the gate — the
+bot seeds `gs.inside_ids` with every object except id 2 to isolate the arch
+trigger. Open findings from turn 79: runtime shot picks wall 12 instead of
+plaque 28 from the proven position (ray_targets/state divergence vs the green
+unit test), and `shoot_now` lingers ~0.6 s (shot spam).
+
 ### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
 
 Installed-game layout (user-requested, "AI-spil" folder): the folder where

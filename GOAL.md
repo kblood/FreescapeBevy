@@ -151,6 +151,17 @@
 
 ## Session log (newest first)
 
+### Turn 79: Gate-test-bot — brugerens test købt af maskinen (2026-12-25)
+
+Bruger: "Det er den test du skal prøve at lave nu. Du burde kunne lave bots der kan teste."
+
+- **Bot tilføjet**: `--gate-test` (deterministisk sekvens i bot_tick/gate_tick): stilling (68.5, 7.5, -110) mod +Z (unit-testens beviste plaque-geometri), ét skud, FCL-diagnostik for id 2/3/16/28, seed af gs.inside_ids (2D xz edge-detect walk-through-volumer) + ind i buelvolumen → **GOTO area 20 entrance 14 → PASS, exit 0** (FAIL exit 1). Kører headless-venligt på 4CE.
+- **FCL-semantik afkodet**: id 2 (bue) = GOTO[Collided 20,14] (ubetinget gate-trigger) + Shot-kæde; id 3 (baseplate) = respawn-fælde (GOTO 1,42); id 16 = SETBIT 17; id 28 (plade) = TOGVIS[Shot 22] + betingede GOTO-kæder + INVIS[28].
+- **Fund A (parity-bug)**: skud fra unit-testens beviste position vælger væg 12 i stedet for plade 28 — trods 28 = inv=false destroyed=false til runtime → runtime ray_targets/state divergerer fra den grønne unit-test (mistanke: shift_shot_targets eller ray_targets-rebuild). Næste opgave.
+- **Fund B**: walk-through er 2D xz edge-detect; de flade id 3/id 35-volumer fanger enhver tilfods-tilgang til buen (respawn-fælde) — bot-en omgår med inside_ids-seed; spørgsmål til manisk gang-paritet (JS/ScummVM har samme data — sandsynligvis paritet, men uafklaret).
+- **Fund C (kosmetisk)**: shoot_now ryddes først ved t=1.4 → 37 skud i én kørsel; single-line-fix næste turn.
+- Brugerens manuelle retest-præmisie opdateret: areal-20-transitionen virker ved bu-kollision alene (bot-bevist); plaque-skuddet er rådefælde-kæde (bit 17) — og ifølge Fund A vælges væg 12 frem for pladen til runtime uanset sigte.
+
 ### Turn 78: Genveje med ikon + installation på 4CE og N09 (2026-12-25)
 
 Bruger: "Få lavet genveje med ikon på både N09 og 4CE computerne, og spilet skal også være installeret på de computere. Der er andre spil lagt på dem også lavet af AI agenter, det her skal ligges i samme mappe hvis du kan finde den."

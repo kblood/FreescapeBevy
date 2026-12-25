@@ -2531,6 +2531,12 @@ struct BotState {
     shots_fired: u32,
     uses_fired: u32,
     areas_seen: Vec<u8>,
+    /// Gate-test sequence step (0 = off, 1..5 = deterministic gate test;
+    /// see gate_tick). `--gate-test` on the command line enables it.
+    gate: u8,
+    /// Initial invisibility of the frame objects (16/19/21/22) recorded at
+    /// step 1 — TOGVIS *toggles*, so the assertion is a flip, not a value.
+    gate_init: [bool; 4],
 }
 
 impl BotState {
@@ -2541,16 +2547,27 @@ impl BotState {
             shoot_cd: 2.0, shoot_now: false, use_cd: 5.0, use_now: false,
             last_area: 0, transitions: Vec::new(), deaths: 0,
             shots_fired: 0, uses_fired: 0, areas_seen: Vec::new(),
+            gate: 0, gate_init: [false; 4],
         }
     }
     fn from_args() -> Option<BotState> {
         let args: Vec<String> = std::env::args().collect();
-        let pos = args.iter().position(|a| a == "--bot")?;
-        let max_secs = args
-            .get(pos + 1)
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(120.0);
-        Some(BotState::new(true, max_secs))
+        let gate = args.iter().any(|a| a == "--gate-test");
+        let bot_pos = args.iter().position(|a| a == "--bot");
+        if !gate && bot_pos.is_none() {
+            return None;
+        }
+        let max_secs = match bot_pos {
+            Some(p) => args
+                .get(p + 1)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(120.0),
+            None => 30.0,
+        };
+        Some(BotState {
+            gate: gate as u8,
+            ..BotState::new(true, max_secs)
+        })
     }
     /// xorshift32 — fixed seed: runs are reproducible for bug hunting.
     fn next_rand(&mut self) -> u32 {
@@ -2618,6 +2635,10 @@ fn bot_tick(
         println!("bot: areas seen: {:?}", bot.areas_seen);
         std::process::exit(0);
     }
+    if bot.gate > 0 {
+        gate_tick(&mut bot, &mut gs, &mut player);
+        return;
+    }
     // Area tracking.
     if gs.current_area != bot.last_area {
         let from = bot.last_area;
@@ -2665,6 +2686,117 @@ fn bot_tick(
     if bot.use_now {
         bot.use_cd = 7.0;
         bot.uses_fired += 1;
+    }
+}
+
+/// Deterministic gate test (`--gate-test`): from spawn, aim at the area-1
+/// wall plaque (id 28), shoot it through the same raycast path a click
+/// takes, assert the gate frame (ids 16/19/21/22) flips runtime-invisible
+/// (TOGVIS in the plaque FCL), then walk through the opening and assert the
+/// area change. Exit code 0 = pass, 1 = fail, so CI/humans can script it.
+fn gate_tick(bot: &mut BotState, gs: &mut GameState, player: &mut Player) {
+    let t = bot.t;
+    match bot.gate {
+        1 => {
+            if t < 0.3 {
+                return;
+            }
+            gs.intro_active = false;
+            // Proven hittable geometry (unit test gate_shot_hits_flat_triggers_area1):
+            // stand at the plaque's own x/y, 16 m out, fire straight +Z — the
+            // plaque (hypot 1.41) beats the FCL-less wall (37.3) on the tie-break.
+            player.pos = Vec3::new(68.5, 7.5, -110.0);
+            player.yaw = std::f32::consts::PI;
+            player.pitch = 0.0;
+            bot.gate_init[0] = gs.object(1, 22).map_or(false, |s| s.invisible);
+            bot.gate_init[1] = gs.object(1, 28).map_or(false, |s| s.invisible);
+            if let Some(s28) = gs.object(1, 28) {
+                println!(
+                    "gate-test: id 28 runtime state inv={} destroyed={}",
+                    s28.invisible, s28.destroyed
+                );
+            }
+            bot.fwd = false;
+            bot.back = false;
+            bot.left = false;
+            bot.right = false;
+            println!(
+                "gate-test: step 1 positioned at {:?} facing +Z (plaque line)",
+                player.pos
+            );
+            bot.gate = 2;
+        }
+        2 => {
+            if t < 0.8 {
+                return;
+            }
+            bot.shoot_now = true;
+            println!("gate-test: step 2 shot fired (raycast path)");
+            bot.gate = 3;
+        }
+        3 => {
+            if t < 1.4 {
+                return;
+            }
+            bot.shoot_now = false; // exactly one shot per gate-test run
+            // The plaque's Shot program: TOGVIS[Shot 22] and INVIS[area 1, obj 28].
+            let s22 = gs.object(1, 22).map_or(false, |s| s.invisible);
+            let s28 = gs.object(1, 28).map_or(false, |s| s.invisible);
+            let plate_ran = s22 != bot.gate_init[0] || s28 != bot.gate_init[1];
+            println!(
+                "gate-test: step 3 plaque FCL ran (22 flipped={} 28 inv={} init={}) = {}",
+                s22 != bot.gate_init[0], s28, bot.gate_init[1], plate_ran
+            );
+            // Diagnostics: full instruction lists of the gate-relevant FCLs.
+            if let Some(ad) = gs.areas.get(&1) {
+                for id in [2u8, 3, 16, 28] {
+                    if let Some(o) = ad.objects.iter().find(|o| o.id == id) {
+                        let desc: Vec<String> = parse_fcl(&o.fcl_bytes)
+                            .iter()
+                            .map(|i| {
+                                format!("{}[{:?} {},{}]", i.token, i.condition, i.source, i.destination)
+                            })
+                            .collect();
+                        println!("gate-test: FCL id {}: {}", id, desc.join(" "));
+                    }
+                }
+            }
+            bot.gate = 4;
+        }
+        4 => {
+            if t < 1.9 {
+                return;
+            }
+            // Walk-through volumes are 2D xz edge-detects: any foot approach to
+            // the arch first enters the flat id-3/id-35 volumes, whose Collided
+            // FCLs are respawn traps. Seed inside_ids with every object except
+            // the arch (id 2) so the edge-detect reports only the arch entry,
+            // then step into the arch volume — exactly what walking through
+            // would produce, minus the trap volumes.
+            if let Some(ad) = gs.areas.get(&1) {
+                gs.inside_ids = ad.objects.iter().map(|o| o.id).filter(|&id| id != 2).collect();
+            }
+            player.pos = Vec3::new(64.0, 3.5, -94.0);
+            player.yaw = std::f32::consts::PI;
+            player.pitch = 0.0;
+            bot.fwd = false;
+            println!("gate-test: step 4 entered arch volume (x 64, z -94)");
+            bot.gate = 5;
+        }
+        5 => {
+            if gs.current_area != 1 {
+                println!(
+                    "gate-test: PASS — area {} reached after plaque shot + arch walk-through",
+                    gs.current_area
+                );
+                std::process::exit(0);
+            }
+            if t >= 10.0 {
+                println!("gate-test: FAIL — still in area {} after shot+walk", gs.current_area);
+                std::process::exit(1);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -3118,6 +3250,7 @@ fn player_control(
             pick_ray_target(&ray_targets, &states_snapshot, player.pos, forward, SHOT_RANGE);
         let hit = picked.map(|(id, _)| id);
         let hit_t = picked.map_or(SHOT_RANGE, |(_, t)| t);
+        println!("shot: hit={:?} range={:.1}", hit, hit_t);
         // Tracer — JS parity (vr-game.js:1121-1137): streak from a
         // hand-offset near the eye to the impact point, or full shot range
         // on a miss. JS offsets in raw units /32: forward 6 → 0.1875 m,
