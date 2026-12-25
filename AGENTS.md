@@ -171,6 +171,21 @@ instead of relying on the user's eyes.
 is the Bevy camera one: **yaw 0 = −Z**; the area-1 gate from the spawn
 (14, −125) needs yaw ≈ 240 (the `--auto` sweep picks yaw 225 / pitch 20).
 
+### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
+
+Installed-game layout (user-requested, "AI-spil" folder): the folder where
+the other AI-agent games live is `C:/Devstuff/Tools/Amiga-spil` on 4CE
+(Amiga .adf + toml configs; desktop .lnk workdir) and `/home/caldor/Games`
+on N09. FreescapeBevy installs as `<games>/FreescapeBevy/` with
+`freescape-engine.exe` (or the N09 ELF), a `data/` subfolder (CMEDF+CMLE —
+`data_dir()` in main.rs resolves `<exe_dir>/data` first), and the icon
+(`tools/castlemaster-icon.png` 256x256 EGA + generated `.ico`).
+Windows shortcut: WScript.Shell CreateShortcut with TargetPath, WorkingDirectory
+and `IconLocation = <ico>, 0`. Linux: `.desktop` in
+`~/.local/share/applications` (+ copy to `~/Desktop`, chmod +x) with
+`Icon=<abs png path>`; never launch the windowed binary from an agent shell
+on N09 either — the user is physically there.
+
 ### N09 access (updated 2026-12-24)
 
 The old SSH route `caldor@192.168.50.17` now lands on **raspberrypi400** —

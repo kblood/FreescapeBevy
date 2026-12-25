@@ -151,6 +151,16 @@
 
 ## Session log (newest first)
 
+### Turn 78: Genveje med ikon + installation på 4CE og N09 (2026-12-25)
+
+Bruger: "Få lavet genveje med ikon på både N09 og 4CE computerne, og spilet skal også være installeret på de computere. Der er andre spil lagt på dem også lavet af AI agenter, det her skal ligges i samme mappe hvis du kan finde den."
+
+- **Mappe fundet (4CE)**: C:/Devstuff/Tools/Amiga-spil — her ligger de andre AI-lavede spil (gannet-1/2.adf, julespil.adf + toml-filer; skriverbordsgenveene "Gannet Point (Amiga).lnk"/"Julespillet (Amiga).lnk" peger på Copperline med WORKDIR netop her). D:/Games og C:/Games er kommerielle/modding — ikke AI-spil.
+- **4CE installeret**: release-build (30,36 s inkrementel, EXIT=0, exe 67,3 MB) → C:/Devstuff/Tools/Amiga-spil/FreescapeBevy/{freescape-engine.exe, data/{CMEDF,CMLE}, castlemaster-icon.ico+png}; --smoke fra install-mappen exit 0 (data_dir()-resolution virker); skriverbordsgenvej "Castle Master (FreescapeBevy).lnk" oprettet via WScript.Shell med IconLocation=ico,0 + WorkingDirectory=install — verificeret ved re-resolve.
+- **Ikon**: tools/castlemaster-icon.png (256×256 EGA-pixelkunst, fandtes i forveje) + .ico genereret med PIL (6 størrelser, 10434 B).
+- **N09**: delegat-opgave sendt (run ordinal 8): inventar af /home/caldor + /home/caldor/Games, ikon fra base64 (sha256 dce96e8e...), .desktop i ~/.local/share/applications + kopi til Skrivbord; **lærdom**: første delegat-besked indeholdt en afkortet/forkert base64 (genfortalt i stedet for læst fra fil) — rettelse steeret ind; læs altid filen før du sender binære data i beskeder.
+- Dev-repoet ligger fortsat i C:/Devstuff/GameDev/FreescapeBevy; install-kopien er separata (Amiga-spil-mappen).
+
 ### Turn 77: Vision er LIVE (native) — dybdesk test + mål opdateret (2026-12-25)
 
 Bruger: "Godt. Så brug det og få opdateret dit mål. Nu kan du teste mere i dybden."
