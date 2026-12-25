@@ -151,6 +151,15 @@
 
 ## Session log (newest first)
 
+### Turn 81: Verifikation + reinstall af aktuel release på 4CE (2026-12-25)
+
+Bruger: "Så det hele virker? Har du lagt en genvej på 4CE skrivebordet?"
+
+- Genvej verificeret: "Castle Master (FreescapeBevy).lnk" på skrivebordet → target/ikon/exists OK.
+- Installation opdateret til aktuel kode: release-genbuild (26,66 s) + omplacering i Amiga-spil/FreescapeBevy + --smoke exit 0 + **--gate-test fra den installerede release-kopi: PASS exit 0** (hit=Some(28), GOTO area 20 entrance 14).
+- N09: binær = deploy #5 (4aed74b) — gameplay identisk med aktuel kode (dagens commits er test-kode); --gate-test-flag findes ikke i N09-binæren (kan synces ved deploy #6).
+- Åbent: Fund B (tilfods-rute vs. trap-volumer) og brugerens manuelle N09-test.
+
 ### Turn 80: Fund A og C rettet — gate-testen grøn (2026-12-25)
 
 Bruger: "Fix Fund A og C nu, og kør gate-testen igen bagefter."
