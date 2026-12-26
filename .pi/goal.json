@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T22:55:06Z turn 43: P4 palette-eksakthed for areal 2: vor EGA-tabel er en maettet variant; ScummVM blander intensitets-varianter ((82,255,82) er ingen enkelt post). Direkte rgb for areal 2 = praecist match med ScummVM-dominante gulvpixel. Landing/hall recapturet; compare v3 renderet.",
+  "note": "2026-12-26T22:56:06Z turn 45: P4 vandlinje-undersogelse: ScummVM castle.cpp indeholder ingen water-rendering (vandpladen er kollisionsobjekt, usynligt); vor spawn viser en blao kegle ved bygningsfoden = objekt-flade vi tegner men ScummVM ikke. Match-krav: soelglyd t3-pladens flader (bevar kollision). Bjergpalet (82/172 graa) matcher allerede.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -10,11 +10,11 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 44,
+  "turns": 45,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T22:55:11.965Z",
-  "nextAction": "Brugergodkendelse af 6 par (v3); P4 post-process dither; P2 dynamiske taellere.",
+  "updatedAt": "2026-12-26T22:56:06Z",
+  "nextAction": "Soelglyd t3-vandflader; P4 post-process dither; brugergodkendelse af 6 par.",
   "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
