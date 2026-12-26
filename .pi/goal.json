@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T19:55:52Z turn 17: P0: yaw-fix verificeret; yaw-bro (+90) i spotcap.sh; gate-spot flyttet til aaben plads; ScummVM's position-space afkoedet ikke endeligt (origin vs raw/8) - metoden er nu: proev per spot engang og gem ScummVM-rum i spots.txt-kolonner 7-10.",
+  "note": "2026-12-26T19:59:49Z turn 18: P1 skridt 1: Rust-port af 8bitBinImage-decoder (RLE + 4 EGA-bitplaner) med enhedstest goen; border-test pa ignore indtil row-byte-budgetverifikation mod CME.DAT (raekke 0 dekoder, senere rækker mis-syncer). P0 yaw-fix lukket; pose-bro parkeret.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,8 +13,8 @@
   "turns": 18,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T19:55:56.994Z",
-  "nextAction": "P0: udvid spots.txt med valgfrie ScummVM-rum-kolonner (sx sy sz shy); kør en engaged scan per spot (position-kandidater {verden, *32} x yaw 0..315) og vælg den pose hvis view matcher vor engine; derefter spotcap --all + compare-page; siden P1 border.",
+  "updatedAt": "2026-12-26T19:59:49Z",
+  "nextAction": "P1 skridt 2: verificér 8bitBinImage-formatet mod CME.DAT (hvorfor rækker 1+ mis-syncer: sandsynligvis row-struktur/planantal), derefter Bevy screen-space border-rendering af CME.DAT-billedet.",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
