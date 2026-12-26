@@ -4089,6 +4089,11 @@ fn player_control(
         if std::env::var("FREESCAPE_SPOT_DEBUG").is_ok() {
             eprintln!("SPOTDBG area {} scale {}", area, sc);
         }
+        // Turn 52 experiment reverted: k = 1/scale put the camera inside
+        // castle walls at the gate (uniform grey). The empirical bridge
+        // 32/(scale*256) = 1/(scale*8) keeps the user-approved spawn/gate/
+        // landing/hall/tower parities; hay barn framing remains an open
+        // item (indoor room-scale archaeology).
         32.0 / (sc as f32 * 256.0)
     };
     if keys.just_pressed(KeyCode::F9) && !gs.spots.is_empty() {
@@ -8468,6 +8473,9 @@ mod spot_tests {
 
     #[test]
     fn spot_scale_bridge() {
+        // Empirical bridge (turn 25/28): k = 1/(scale*8), verified against
+        // the user-approved spawn/gate references; turn 52 experiment with
+        // k = 1/scale reverted (gate went inside castle walls).
         assert!((spot_k(1) - 0.125).abs() < 1e-6);
         assert!((spot_k(2) - 0.0625).abs() < 1e-6);
         assert!((spot_k(6) - 1.0 / 48.0).abs() < 1e-6);
@@ -8476,7 +8484,6 @@ mod spot_tests {
 
     #[test]
     fn spot_raw_to_metres_spawn() {
-        // Spawn raw (14, 0, -125) in area 1 -> metres (1.75, 0, -15.625).
         let k = spot_k(1);
         assert!((14.0 * k - 1.75).abs() < 1e-6);
         assert!((-125.0 * k + 15.625).abs() < 1e-6);
