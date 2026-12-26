@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T20:28:16Z turn 20: border-overlay renderes in-engine via unlit run-length-meshes parentet til kamera; rodcause til usynlige meshes: RenderAssetUsages::default() + standard culling (verdens-meshes bruger RENDER_WORLD + cull_mode None + normals). Bund-HUD-panel + topbanner synlige; sidestoetter/banner-radd mapping mangler pixel-diff mod ScummVM.",
+  "note": "2026-12-26T20:30:35Z turn 21: border_diff.py (tools) kvantificerer overlay-mapping-fejlen: 89.9% mismatch, lodret kompression ~0.55x + manglende sidekojoner; decode selv pixel-eksakt mod ScummVM (9 probe-punkter). Overlay parkeret bag FREESCAPE_BORDER_OVERLAY.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,8 +13,8 @@
   "turns": 21,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T20:28:25.847Z",
-  "nextAction": "P1 skridt 4: pixel-diff af overlay mod ScummVM border (sidekojoner + banner-raekker); ret mapping; derefter P2 HUD-widgete (data-drevne fra GameState).",
+  "updatedAt": "2026-12-26T20:30:35Z",
+  "nextAction": "P1 skridt 5: kalibrer camera-space quad-matematik (fov/near-clip/aspect/child-of) mod border_diff-curve; genaktiver overlay; derefter P2 HUD-widgete.",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
