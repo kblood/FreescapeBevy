@@ -1349,6 +1349,51 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
 #[derive(Component)]
 struct BorderOverlay;
 
+/// Turn 23 diagnostic: bevy_ui ImageNode overlay with an OPAQUE RED node
+/// background. Red showing through the centre proves the image asset never
+/// loads (or alpha is ignored); grey frame over red proves alpha works.
+#[allow(dead_code)]
+fn border_overlay_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
+    if std::env::var("FREESCAPE_BORDER_UI").is_err() {
+        return;
+    }
+    let dir = data_dir();
+    let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
+        return;
+    };
+    let Some((w, h, rgba)) = freescape_data::bin_img::border_rgba(&raw) else {
+        return;
+    };
+    let mut rgba_img = image::RgbaImage::new(w as u32, h as u32);
+    for y in 0..h {
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            rgba_img.put_pixel(
+                x as u32,
+                y as u32,
+                image::Rgba([rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]]),
+            );
+        }
+    }
+    let tmp = std::env::temp_dir().join("freescape_border_overlay.png");
+    if rgba_img.save(&tmp).is_err() {
+        return;
+    }
+    let handle = asset_server.load(tmp.to_string_lossy().to_string());
+    commands.spawn((
+        bevy::ui::Node {
+            position_type: bevy::ui::PositionType::Absolute,
+            left: bevy::ui::px(0.0),
+            top: bevy::ui::px(0.0),
+            width: bevy::ui::Val::Percent(100.0),
+            height: bevy::ui::Val::Percent(100.0),
+            ..default()
+        },
+        bevy::ui::BackgroundColor(Color::srgba(1.0, 0.0, 0.0, 1.0)),
+        bevy::ui::widget::ImageNode::new(handle),
+    ));
+}
+
 fn spawn_border_meshes(
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
@@ -6967,7 +7012,7 @@ fn main() {
     // crate (its `pub use openxr::*` re-exports the internal module), so
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
-    app.add_systems(Startup, setup)
+    app.add_systems(Startup, (setup, border_overlay_ui))
         .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
