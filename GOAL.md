@@ -1459,3 +1459,9 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Fund: ScummVM culling bagflader, vor cull_mode None => spots inde i
   geometri kan aldrig matche; det gamle gate-spot stod inde i pladen.
 - P0 fortsaetter: yaw-tabel per spot + flyt gate-spot til aaben plads.
+
+## Turn 22/60 (2026-12-26) - P1 overlay: kalibrering + parkering
+- Kalibreret camera-space-matematik: Bevy Camera3d default vertikal FOV er 45 grader (ikke 60); hh = tan(22.5). Med z=-0.25 og syntetisk kalibreringsmonster (FREESCAPE_BORDER_CAL) viste scann 3.6 px/kilde-raekke = korrekt 1:1-mapping.
+- Men: samme binar gav forskelligt resultat paakrae?ende (noengrun viste intet overlay, enrun viste det 4x strakt): headless-rendering af child-of-meshes er ikke-deterministisk her. Overlay forbliver bag FREESCAPE_BORDER_OVERLAY (default off).
+- Vaerktoejer: tools/border_diff.py (per-row mismatch-kurve), FREESCAPE_BORDER_CAL monster, sojlescan via powershell.
+- Naeste tur: overvej separat ortografisk 2D-kamera for overlay (ingen perspective/child-of-afhængighed) eller bevy_ui ImageNode med korrekt alpha-mode.

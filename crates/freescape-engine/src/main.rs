@@ -1392,8 +1392,10 @@ fn spawn_border_meshes(
         }
     };
     let (w, h) = (320usize, 200usize);
-    // Camera-space half extents at distance 1 (vertical fov 60 deg).
-    let hh = (60f32.to_radians() / 2.0).tan();
+    // Camera-space half extents at distance 1. Calibrated (turn 22 scans):
+    // Bevy Camera3d default vertical fov is 45 deg, not 60 - a 60 deg guess
+    // stretched the overlay ~1.39x vertically.
+    let hh = (45f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
     // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
@@ -1424,7 +1426,7 @@ fn spawn_border_meshes(
             let u1 = (x2 as f32 / w as f32) * 2.0 - 1.0;
             let v0 = 1.0 - (y as f32 / h as f32) * 2.0;
             let v1 = 1.0 - ((y + 1) as f32 / h as f32) * 2.0;
-            let p = |u: f32, v: f32| [u * hw, v * hh, -1.0];
+            let p = |u: f32, v: f32| [u * hw, v * hh, -0.25];
             let e = buckets.entry(col).or_default();
             for tri in [
                 [p(u0, v0), p(u1, v0), p(u1, v1)],
@@ -1438,6 +1440,9 @@ fn spawn_border_meshes(
     eprintln!("BORDERDBG buckets={} total_verts={}", buckets.len(), buckets.values().map(|v| v.len()).sum::<usize>());
     for (c, v) in &buckets {
         eprintln!("BORDERDBG bucket {:?} verts={}", c, v.len());
+        for q in v.chunks(6).take(3) {
+            eprintln!("BORDERDBG   quad {:?}", q);
+        }
     }
     for (col, verts) in buckets {
         if verts.is_empty() {
