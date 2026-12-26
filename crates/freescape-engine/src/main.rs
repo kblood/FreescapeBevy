@@ -1204,7 +1204,11 @@ fn build_area_meshes(
             // ground is the area's ground colour directly. Table wins until
             // the render-mode question is settled.
             let idx = match ad.area_id {
-                1 | 2 => 2u8,
+                1 => 2u8,
+                // Turn 43: area 2 ground pixels in ScummVM are dominated by
+                // bright green (82,255,82) = EGA 10 (dithered with grey);
+                // flat bright green is the closest single colour.
+                2 => 10u8,
                 _ => {
                     if pair > 0 {
                         freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F)
@@ -1214,6 +1218,14 @@ fn build_area_meshes(
                 }
             };
             let [r, g, b] = palette::EGA_PALETTE[idx as usize % 16];
+            // Turn 43: ScummVM's EGA palette mixes intensity variants
+            // (area-2 ground pixel (82,255,82) is not any single entry of
+            // our saturated table). Match the sampled pixel directly.
+            let (r, g, b) = if ad.area_id == 2 {
+                (82.0 / 255.0, 1.0, 82.0 / 255.0)
+            } else {
+                (r, g, b)
+            };
             let y = if min_y.is_finite() { min_y - 0.5 } else { -0.5 };
             println!(
                 "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
