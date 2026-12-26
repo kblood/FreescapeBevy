@@ -1228,6 +1228,62 @@ fn build_area_meshes(
                 [half, y, half],
                 [-half, y, half],
             ];
+            // Turn 35 (P4): ScummVM dithers the ground (tinygl checker on
+            // r1/r2). Approximate with a coarse 64-unit checker of grey quads
+            // over the green plane - one mesh, no texture pipeline needed.
+            let mut checker: Vec<[f32; 3]> = Vec::new();
+            let cell = 8.0;
+            let mut ci = 0;
+            while (ci as f32) * cell < half * 2.0 {
+                let mut cj = 0;
+                while (cj as f32) * cell < half * 2.0 {
+                    if (ci + cj) % 2 == 0 {
+                        let x0 = -half + ci as f32 * cell;
+                        let z0 = -half + cj as f32 * cell;
+                        let x1 = x0 + cell;
+                        let z1 = z0 + cell;
+                        let yy = y + 0.02;
+                        checker.extend_from_slice(&[
+                            [x0, yy, z0],
+                            [x1, yy, z0],
+                            [x1, yy, z1],
+                            [x0, yy, z0],
+                            [x1, yy, z1],
+                            [x0, yy, z1],
+                        ]);
+                    }
+                    cj += 1;
+                }
+                ci += 1;
+            }
+            // Turn 35: world-space checker cannot reproduce ScummVM screen-space
+            // per-pixel dither (8 m cells read as blobs). Kept behind an env gate
+            // for future post-process/texture work.
+            if std::env::var("FREESCAPE_GROUND_CHECKER").is_ok() {
+            // Turn 23 lesson: huge single meshes fail to render in the
+            // headless dummy driver -> chunk like the border overlay.
+            for chunk in checker.chunks(1998) {
+                let checker_mesh = Mesh::new(
+                    bevy::render::render_resource::PrimitiveTopology::TriangleList,
+                    bevy::asset::RenderAssetUsages::RENDER_WORLD,
+                )
+                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, chunk.to_vec())
+                .with_inserted_attribute(
+                    Mesh::ATTRIBUTE_NORMAL,
+                    vec![[0.0, 1.0, 0.0]; chunk.len() / 3],
+                );
+                commands.spawn((
+                    Mesh3d(meshes.add(checker_mesh)),
+                    MeshMaterial3d(materials.add(StandardMaterial {
+                        base_color: Color::srgb(82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0),
+                        unlit: true,
+                        cull_mode: None,
+                        ..default()
+                    })),
+                    Transform::from_xyz(0.0, 0.0, 0.0),
+                ));
+            }
+            }
             let mesh = Mesh::new(
                 bevy::render::render_resource::PrimitiveTopology::TriangleList,
                 bevy::asset::RenderAssetUsages::RENDER_WORLD,
