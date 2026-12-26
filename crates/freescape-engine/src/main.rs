@@ -1455,16 +1455,6 @@ fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<
     }
 }
 
-/// Pose the border overlay quads from the camera each frame (world space,
-/// no ChildOf). The quads were built in local space at D=10.
-fn border_follow_overlay(cam_pose: Res<CamPose>, mut q: Query<&mut Transform, With<BorderOverlay>>) {
-    for mut st in q.iter_mut() {
-        st.translation =
-            cam_pose.0.translation + cam_pose.0.rotation * Vec3::new(0.0, 0.0, -10.0);
-        st.rotation = cam_pose.0.rotation;
-    }
-}
-
 /// Keep the skybox walls centred on the camera (ScummVM translates the cube
 /// by the camera position each frame).
 fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
@@ -1532,7 +1522,22 @@ fn spawn_border_meshes(
     let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
         return; // no border data: skip the overlay silently
     };
-    let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL") == Ok("2".to_string()) {
+    let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL") == Ok("3".to_string()) {
+        // Turn 26: narrow vertical stripes (4 src px) to test whether short
+        // horizontal runs render at all.
+        let mut v = vec![0u8; 320 * 200 * 4];
+        for y in 0..200 {
+            for x in 0..320 {
+                let o = (y * 320 + x) * 4;
+                let red = (x / 4) % 2 == 0;
+                v[o] = if red { 255 } else { 0 };
+                v[o + 1] = if red { 0 } else { 0 };
+                v[o + 2] = if red { 0 } else { 255 };
+                v[o + 3] = 255;
+            }
+        }
+        v
+    } else if std::env::var("FREESCAPE_BORDER_CAL") == Ok("2".to_string()) {
         // Turn 24: one synthetic quad in the left band (u -1..-0.75).
         let mut v = vec![0u8; 320 * 200 * 4];
         for y in 0..200 {
@@ -1580,7 +1585,7 @@ fn spawn_border_meshes(
     // Camera-space half extents at distance 1. Calibrated (turn 22 scans):
     // Bevy Camera3d default vertical fov is 45 deg, not 60 - a 60 deg guess
     // stretched the overlay ~1.39x vertically.
-    let hh = (45f32.to_radians() / 2.0).tan() * 10.0; // at D=10
+    let hh = (45f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
     // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
@@ -1668,6 +1673,7 @@ fn spawn_border_meshes(
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(mat)),
+            bevy::prelude::ChildOf(cam),
         ));
         }
     }
@@ -7278,8 +7284,7 @@ fn main() {
             ),
         )
                 .add_systems(Update, player_control)
-        .add_systems(Update, (cam_pose_write, skybox_follow).chain())
-        .add_systems(Update, border_follow_overlay.after(cam_pose_write));
+        .add_systems(Update, (cam_pose_write, skybox_follow).chain());
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
