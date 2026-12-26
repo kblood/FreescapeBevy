@@ -231,6 +231,27 @@ fn blocked_by(
     None
 }
 
+/// Runtime-visibility gate for collision (turn 16 parity): JS
+/// vr-physics.js:290 `if (obj.invisible || obj.destroyed) continue;` and
+/// ScummVM area.cpp:247 skip invisible/destroyed objects in the collision
+/// walk. A hidden gate panel must let the player through — that is what
+/// "the gate is open" means on foot.
+fn visible_colliders(
+    states: &HashMap<u8, ObjState>,
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+) -> Vec<(u8, [f32; 3], [f32; 3])> {
+    colliders
+        .iter()
+        .copied()
+        .filter(|(id, _, _)| {
+            !states
+                .get(id)
+                .map(|s| s.invisible || s.destroyed)
+                .unwrap_or(false)
+        })
+        .collect()
+}
+
 /// blocked_by with step-up exemption (route decision R2): colliders whose
 /// TOP is at or below feet + STEP_UP are slabs to walk onto, not walls.
 fn blocked_by_step(
@@ -3500,7 +3521,7 @@ fn player_control(
             }
         }
         (
-            ad.colliders.clone(),
+            visible_colliders(&states, &ad.colliders),
             ad.shot_targets.clone(),
             ad.ray_targets.clone(),
             ad.floor_y,
@@ -7065,6 +7086,39 @@ mod tests {
         sensor_tick(&mut gs, 5.0);
         assert!(!gs.under_fire, "haunt ends with the sensor");
         assert_eq!(gs.fcl.shield, shield_after_kill, "no drain after death");
+    }
+
+    /// Turn 16 parity (JS vr-physics.js:290 / ScummVM area.cpp:247): the
+    /// collision walk skips invisible/destroyed objects — a hidden gate
+    /// panel must not block the player ("the gate is open" on foot).
+    #[test]
+    fn hidden_gate_panel_lets_player_through() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        let ad = &gs.areas[&1];
+        let mut states = ad.default_states.clone();
+        let vis = visible_colliders(&states, &ad.colliders);
+        assert!(
+            vis.iter().any(|(id, _, _)| *id == 19),
+            "panel 19 is solid while visible"
+        );
+        states.get_mut(&19).unwrap().invisible = true;
+        let hid = visible_colliders(&states, &ad.colliders);
+        assert!(
+            !hid.iter().any(|(id, _, _)| *id == 19),
+            "hidden panel 19 leaves the collision walk"
+        );
+        let y = ad.floor_y;
+        assert!(
+            blocked_by_step(&vis, y, 64.0, -94.0, 5.0, y).is_some(),
+            "visible gate blocks the arch"
+        );
+        assert_ne!(
+            blocked_by_step(&hid, y, 64.0, -94.0, 5.0, y),
+            Some(19),
+            "hidden gate does not block the arch"
+        );
     }
 
     #[test]
