@@ -55,12 +55,16 @@ for name in $names; do
   fi
   read -r _ area x y z yaw <<< "$line"
   data="$x,$y,$z,$yaw"
+  # Yaw convention bridge (turn 17): spots.txt stores OUR yaw (0 = +z_raw in
+  # flipped world); ScummVM heading 0 = +x, 90 = +z, so add 90 degrees.
+  sheader=$(( (yaw + 90) % 360 ))
+  sdata="$x,$y,$z,$sheader"
   if [ "$ENGINE" = "scummvm" ] || [ "$ENGINE" = "both" ]; then
     ( cd "$SCUMMVM_CWD" \
       && SDL_VIDEODRIVER=dummy \
          FREESCAPE_SPOT_LOAD="$name" \
          FREESCAPE_SPOT_AREA="$area" \
-         FREESCAPE_SPOT_DATA="$data" \
+         FREESCAPE_SPOT_DATA="$sdata" \
          FREESCAPE_SHOT_OUT="$OUT/scummvm_$name.bmp" \
          "$SCUMMVM_EXE" --path="C:\Modding\CastleMaster\CastMa" --auto-detect \
          > /tmp/spotcap_scummvm.log 2>&1 )
