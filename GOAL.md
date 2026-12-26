@@ -1438,3 +1438,14 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - FreescapeBevy: FREESCAPE_SHOT_QUIT=1 afslutter efter DIAG-readback.
 - tools/shot_gc.sh: retention for shots/ (git-ignoreret).
 - docs/spot-compare.html: seks spots, par-visninger. v0.9.6 installeret.
+
+### Turn 16 (slot 3) - grafik-paritetsplan + maal sat
+
+- Plan: `docs/graphics-parity-plan.md` (P0 orientering/pose, P1 border,
+  P2 HUD-widgeter, P3 2D-baggrund, P4 viewport-detaljer; Maalstaenke M7).
+- `.pi/goal.json`: status working, maal = implementer planen; P0 foerst.
+- Spot-pipeline laes: `tools/spotcap.sh --spot <navn>` driver begge
+  motorer headless fra den delte `tools/spots.txt`.
+- Aabne fund: ScummVM's yaw ignoreres headless; baade motorers spawn-view
+  afviger fra originalens aabning; border/HUD/baggrund mangler i vor
+  renderer (geometri/palette er parity).

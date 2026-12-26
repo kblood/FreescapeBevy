@@ -1,18 +1,20 @@
 {
-  "status": "blocked",
-  "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26 turn 88: brugerens port-model bekraeftet og indkodet - pladeskud (id 28) = TOGVIS 29/16/19/21/22: port aaben (panel 19 gemmes) + cinematic fly-over med bit 17. Rodsaag var en SYNC-SND-bredde-desync i fcl.rs (opcode 28 laeste ikke sin byte); parse nu identical m. JS over hele DB-en (36 SETVAR, 15 par - node-krydtjekkede). ScummVM 2026.4.1git bygget (freescape+SDL2) med startbat+skrivebordsgenvej mod CastMa. v0.9.1 installeret; --gate-walk PASS headless og fra install-kopien.",
+  "status": "working",
+  "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
+  "note": "2026-12-26T19:52:59Z turn 16 slot 3: grafik-paritetsplan skrevet (docs/graphics-parity-plan.md) og maal sat. Spot-pipeline laes: tools/spotcap.sh driver begge motorer headless fra spots.txt; ScummVM debug-build korer uden vindue (SDL_VIDEODRIVER=dummy + --opengl-mode=none-byg) med FREESCAPE_SPOT_DATA/AREA/SHOT_OUT; vor engine afslutter efter readback (FREESCAPE_SHOT_QUIT=1). Aabne fund: ScummVM yaw ignoreret headless; baade motorers spawn-view afviger fra originalens aabning; border/HUD/baggrund mangler i vor renderer.",
   "steps": [
-    "Bruger-retest på v0.9.1: staa på bropladen, skyd pladen -> port aaben (ramme/panel 19 forsvinder) + fly-over ind i borgen; sammenlign med ScummVM-genvejen \"Castle Master (ScummVM)\"",
-    "Hvis port-feedback i play skal vaere tydeligere: overvej STARTANIM-animation på 19/21/22",
-    "Deploy #6 til N09: hel freescape-data-crate + binaer (--gate-test/--gate-walk findes ikke der)",
-    "Derefter: startmenu, WebXR-headset-test (milepael 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
+    "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
+    "P2: HUD-panel-widgeter data-drevne fra GameState (styrke, noeger, destroyed, areal-navn)",
+    "P3: 2D-baggrunds-kunst (bjerge/maane/skyer) som parallax-baggrundslag efter reference-afkodning",
+    "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
+    "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
   "turns": 16,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T00:32:42.415Z",
-  "nextAction": "Bruger-retest på N09 med skarpere instruktion (turn 77): ved spawn er sigtekornet allerede på den blege plade (id 28) — skyd lige frem; portrammen skal forsvinde (TOGVIS), derefter gå igennem åbningen → areal 20. Vision er live — dybere visuelle tests kan nu køres direkte.",
-  "reason": "Turn 16: deploy #6 er staged (tools/deploy6-n09.md: bundle bb07be58 + verificeret tmpfiles-direct link + trin), men DESKTOP-N09QOSU er unreachable i T3-miloe-listen - deploy kan ikke koeres foer maskinen svarer. Bruger-retest af v0.9.1-portfixen (pladeskud -> port aaben) afventes paa 4CE. Shot-feedback-paritet er lukket (turn 62-71).",
-  "next": "Retest-dom → milepæl lukket eller ny parity-cyklus; derefter startmenu/WebXR/3DCK/Amiga-C64."
+  "updatedAt": "2026-12-26T19:52:59Z",
+  "nextAction": "P0: undersog hvor ScummVM-cameraets heading komme fra (movement.cpp/area.cpp render-path) og fix yaw-indsproejtningen i headless-vejen; verificér med spotcap --spot spawn ved yaw 0/90/180.",
+  "reason": "Brugerens maal (turn 16 slot 3): faa grafik-paritetsplanen implementeret. N09-deploy #6 forbliver staged men blokeret af at DESKTOP-N09QOSU er unreachable.",
+  "next": "P0 -> P1 -> ... -> M7-lukket."
 }
