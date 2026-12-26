@@ -1349,48 +1349,94 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
 #[derive(Component)]
 struct BorderOverlay;
 
-fn border_overlay(
-    mut commands: Commands,
-    asset_server: Res<AssetServer>,
+fn spawn_border_meshes(
+    commands: &mut Commands,
+    meshes: &mut ResMut<Assets<Mesh>>,
+    materials: &mut ResMut<Assets<StandardMaterial>>,
+    cam: Entity,
+    aspect: f32,
 ) {
-    let Ok(raw) = std::fs::read(data_dir().join("CME.DAT")) else {
+    let dir = data_dir();
+    let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
         return; // no border data: skip the overlay silently
     };
     let Some((w, h, rgba)) = freescape_data::bin_img::border_rgba(&raw) else {
+        eprintln!("BORDERDBG decode failed");
         return;
     };
-    // Write the decoded border to a temp PNG and let the asset server load
-    // it: bevy 0.20 has no ColorMaterial, and a UI image keeps the alpha
-    // mask (view rect + palette index 0) without any texture-upload code.
-    let mut rgba_img = image::RgbaImage::new(w as u32, h as u32);
+    eprintln!("BORDERDBG decoded {}x{}", w, h);
+    // Camera-space half extents at distance 1 (vertical fov 60 deg).
+    let hh = (60f32.to_radians() / 2.0).tan();
+    let hw = hh * aspect;
+    // Horizontal runs of equal opaque colour, bucketed per palette colour so
+    // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
+    // and the UI image path mis-renders alpha; turn 20).
+    let mut buckets: HashMap<[u8; 3], Vec<[f32; 3]>> = HashMap::new();
     for y in 0..h {
-        for x in 0..w {
+        let mut x = 0;
+        while x < w {
             let o = (y * w + x) * 4;
-            rgba_img.put_pixel(
-                x as u32,
-                y as u32,
-                image::Rgba([rgba[o], rgba[o + 1], rgba[o + 2], rgba[o + 3]]),
-            );
+            if rgba[o + 3] == 0 {
+                x += 1;
+                continue;
+            }
+            let col = [rgba[o], rgba[o + 1], rgba[o + 2]];
+            let mut x2 = x + 1;
+            while x2 < w {
+                let o2 = (y * w + x2) * 4;
+                if rgba[o2 + 3] == 0
+                    || rgba[o2] != rgba[o]
+                    || rgba[o2 + 1] != rgba[o + 1]
+                    || rgba[o2 + 2] != rgba[o + 2]
+                {
+                    break;
+                }
+                x2 += 1;
+            }
+            let u0 = (x as f32 / w as f32) * 2.0 - 1.0;
+            let u1 = (x2 as f32 / w as f32) * 2.0 - 1.0;
+            let v0 = 1.0 - (y as f32 / h as f32) * 2.0;
+            let v1 = 1.0 - ((y + 1) as f32 / h as f32) * 2.0;
+            let p = |u: f32, v: f32| [u * hw, v * hh, -1.0];
+            let e = buckets.entry(col).or_default();
+            for tri in [
+                [p(u0, v0), p(u1, v0), p(u1, v1)],
+                [p(u0, v0), p(u1, v1), p(u0, v1)],
+            ] {
+                e.extend_from_slice(&tri);
+            }
+            x = x2;
         }
     }
-    let tmp = std::env::temp_dir().join("freescape_border_overlay.png");
-    if rgba_img.save(&tmp).is_err() {
-        return;
-    }
-    let handle = asset_server.load(tmp);
-    commands.spawn((
-        BorderOverlay,
-        bevy::ui::Node {
-            position_type: bevy::ui::PositionType::Absolute,
-            left: bevy::ui::px(0.0),
-            top: bevy::ui::px(0.0),
-            width: bevy::ui::Val::Percent(100.0),
-            height: bevy::ui::Val::Percent(100.0),
+    eprintln!("BORDERDBG buckets={} total_verts={}", buckets.len(), buckets.values().map(|v| v.len()).sum::<usize>());
+    for (col, verts) in buckets {
+        if verts.is_empty() {
+            continue;
+        }
+        let nv = verts.len();
+        let mesh = Mesh::new(
+            bevy::render::render_resource::PrimitiveTopology::TriangleList,
+            bevy::asset::RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; nv]);
+        let mat = StandardMaterial {
+            base_color: Color::srgb(
+                col[0] as f32 / 255.0,
+                col[1] as f32 / 255.0,
+                col[2] as f32 / 255.0,
+            ),
+            unlit: true,
+            cull_mode: None,
             ..default()
-        },
-        bevy::ui::BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.0)),
-        bevy::ui::widget::ImageNode::new(handle),
-    ));
+        };
+        commands.spawn((
+            BorderOverlay,
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(materials.add(mat)),
+            bevy::prelude::ChildOf(cam),
+        ));
+    }
 }
 
 fn setup(
@@ -1398,6 +1444,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     bot: Res<BotState>,
+    windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
     let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
@@ -1481,7 +1528,7 @@ fn setup(
 
 
     let sky = ad.sky;
-    commands.spawn((
+    let cam_ent = commands.spawn((
         Camera3d::default(),
             Camera {
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
@@ -1491,7 +1538,13 @@ fn setup(
             bevy::core_pipeline::tonemapping::Tonemapping::None,
         MainCam,
         Transform::from_translation(start),
-    ));
+    )).id();
+    spawn_border_meshes(&mut commands,
+        &mut meshes,
+        &mut materials,
+        cam_ent,
+        windows.width() / windows.height().max(1.0),
+    );
 
     // HUD + intro plate: bevy_ui Node/Text. bevy_ui_render adds its ui_pass
     // INSIDE the Core3d graph and lays UI out in window-pixel space; with a
@@ -6870,8 +6923,6 @@ fn main() {
     // crate (its `pub use openxr::*` re-exports the internal module), so
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
-    // P1 overlay parked (turn 19): the decoded border PNG is correct, but the
-    // bevy_ui image node renders inverted/offset; revisit the UI layer next session.
     app.add_systems(Startup, setup)
         .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
 
