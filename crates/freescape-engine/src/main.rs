@@ -3130,9 +3130,11 @@ fn load_spots_from(path: &std::path::Path) -> Vec<Spot> {
             Some(Spot {
                 name: it.next()?.to_string(),
                 area: it.next()?.parse().ok()?,
-                x: it.next()?.parse::<f32>().ok()? / 8.0f32,
-                y: it.next()?.parse::<f32>().ok()? / 8.0f32,
-                z: it.next()?.parse::<f32>().ok()? / 8.0f32,
+                // Turn 28: keep RAW units; the metres conversion happens at
+                // apply time with the area's scale (meters = raw*32/(scale*256)).
+                x: it.next()?.parse::<f32>().ok()?,
+                y: it.next()?.parse::<f32>().ok()?,
+                z: it.next()?.parse::<f32>().ok()?,
                 yaw_deg: it.next()?.parse().ok()?,
             })
         })
@@ -3944,6 +3946,20 @@ fn player_control(
             gs.spots.len()
         );
     }
+    // Turn 28: raw -> metres using the area scale from the DB.
+    let spot_k = |area: u8| -> f32 {
+        let sc = gd
+            .db
+            .areas
+            .iter()
+            .find(|a| a.area_id == area)
+            .map(|a| a.scale)
+            .unwrap_or(1);
+        if std::env::var("FREESCAPE_SPOT_DEBUG").is_ok() {
+            eprintln!("SPOTDBG area {} scale {}", area, sc);
+        }
+        32.0 / (sc as f32 * 256.0)
+    };
     if keys.just_pressed(KeyCode::F9) && !gs.spots.is_empty() {
         gs.spot_idx = (gs.spot_idx + 1) % gs.spots.len();
         let sp = gs.spots[gs.spot_idx].clone();
@@ -3951,7 +3967,8 @@ fn player_control(
             gs.current_area = sp.area;
             let _ = area_data(&gd, &mut gs, sp.area);
         }
-        player.pos = Vec3::new(sp.x, sp.y + EYE_HEIGHT, sp.z);
+        let k = spot_k(sp.area);
+        player.pos = Vec3::new(sp.x * k, sp.y * k + EYE_HEIGHT, sp.z * k);
         player.yaw = sp.yaw_deg.to_radians();
         gs.needs_rebuild = true;
         println!("spot loaded: {} ({})", sp.name, sp.area);
@@ -3968,7 +3985,8 @@ fn player_control(
                         gs.current_area = sp.area;
                         let _ = area_data(&gd, &mut gs, sp.area);
                     }
-                    player.pos = Vec3::new(sp.x, sp.y + EYE_HEIGHT, sp.z);
+                    let k = spot_k(sp.area);
+                    player.pos = Vec3::new(sp.x * k, sp.y * k + EYE_HEIGHT, sp.z * k);
                     player.yaw = sp.yaw_deg.to_radians();
                     gs.needs_rebuild = true;
                 }
