@@ -1360,11 +1360,38 @@ fn spawn_border_meshes(
     let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
         return; // no border data: skip the overlay silently
     };
-    let Some((w, h, rgba)) = freescape_data::bin_img::border_rgba(&raw) else {
-        eprintln!("BORDERDBG decode failed");
-        return;
+    let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL").is_ok() {
+        // Turn 22 calibration: 32x20 cells, colour id = (cell_y % 16), white
+        // 1-cell markers at the four corners. Lets scans measure the overlay
+        // transform directly.
+        let mut v = vec![0u8; 320 * 200 * 4];
+        for cy in 0..20 {
+            for cx in 0..32 {
+                let id = if (cx == 0 || cx == 31) && cy == 10 {
+                    15
+                } else {
+                    (cy % 16) as u8
+                };
+                let c = freescape_data::bin_img::EGA_PALETTE[id as usize];
+                for y in (cy * 10)..((cy + 1) * 10) {
+                    for x in (cx * 10)..((cx + 1) * 10) {
+                        let o = (y * 320 + x) * 4;
+                        v[o] = c[0];
+                        v[o + 1] = c[1];
+                        v[o + 2] = c[2];
+                        v[o + 3] = 255;
+                    }
+                }
+            }
+        }
+        v
+    } else {
+        match freescape_data::bin_img::border_rgba(&raw) {
+            Some((_, _, r)) => r,
+            None => return,
+        }
     };
-    eprintln!("BORDERDBG decoded {}x{}", w, h);
+    let (w, h) = (320usize, 200usize);
     // Camera-space half extents at distance 1 (vertical fov 60 deg).
     let hh = (60f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
