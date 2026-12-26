@@ -1353,19 +1353,6 @@ struct BorderOverlay;
 /// background. Red showing through the centre proves the image asset never
 /// loads (or alpha is ignored); grey frame over red proves alpha works.
 #[allow(dead_code)]
-/// Turn 23: pose border overlay entities from the camera each frame
-/// (replaces ChildOf, whose headless rendering proved non-deterministic).
-fn border_follow_camera(
-    cam: Single<&GlobalTransform, With<MainCam>>,
-    mut q: Query<(&mut Transform, &BorderOverlay)>,
-) {
-    let off = Vec3::new(0.0, 0.0, -0.25);
-    for (mut t, _) in &mut q {
-        t.translation = cam.translation() + cam.rotation() * off;
-        t.rotation = cam.rotation();
-    }
-}
-
 fn border_overlay_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
     if std::env::var("FREESCAPE_BORDER_UI").is_err() {
         return;
@@ -1537,13 +1524,11 @@ fn spawn_border_meshes(
             cull_mode: None,
             ..default()
         };
-        // Turn 23: no ChildOf - an Update system (border_follow_camera)
-        // poses each overlay entity from the camera every frame instead.
-        let _ = cam;
         commands.spawn((
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(mat)),
+            bevy::prelude::ChildOf(cam),
         ));
         }
     }
@@ -3599,50 +3584,6 @@ fn hud_message_update(
     }
 }
 /// Persistent status line (top centre): the original's panel as one line.
-fn status_update(
-    mut status_q: Query<&mut Text, With<StatusText>>,
-    mut fill_q: Query<&mut Node, With<StrengthFill>>,
-    mut name_q: Query<&mut Text, With<AreaNameText>>,
-    gs: Res<GameState>,
-    gd: Res<GameData>,
-) {
-    let line = status_line(
-        &gd.strings,
-        gs.keys_collected.len(),
-        gs.fcl.vars[61],
-        gs.fcl.vars[29],
-        gs.fcl.vars[28],
-    );
-    for mut t in status_q.iter_mut() {
-        if t.0 != line {
-            t.0 = line.clone();
-        }
-    }
-    // P2: strength bar fill proportional to the shield tier (0..24).
-    let ratio = (gs.fcl.vars[61].clamp(0, 24) as f32) / 24.0;
-    let w = 4.0 + 312.0 * ratio;
-    for mut n in fill_q.iter_mut() {
-        n.width = bevy::ui::px(w);
-    }
-    // P2: area name from the game text table (AreaHeader::name_index).
-    if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
-        let name = gd
-            .strings
-            .get(a.name_index as usize)
-            .cloned()
-            .unwrap_or_default();
-        for mut t in name_q.iter_mut() {
-            if t.0 != name {
-                t.0 = name.clone();
-            }
-        }
-    }
-}
-
-/// Pure status-line builder: "<keys> · <score %07d> · <strength tier> · <spirits>".
-/// Strings 141 ("X KEYS COLLECTED"), 135+shield/6 (strength tier word), 133
-/// ("X DESTROYED") with the X-substitution castle.cpp:523-544 does. Shield is
-/// clamped to 0..=24 so the tier index stays inside the word list.
 fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits: i32) -> String {
     let tier = ((shield.max(0).min(24) as usize) / 6).min(4);
     format!(
@@ -3660,6 +3601,50 @@ fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits
     )
 }
 
+/// P2 (turn 23): strength-bar fill + area name in their own system, so no
+/// system ever holds two &mut Text params (bevy B0001 conflict).
+fn p2_widgets_update(
+    mut fill_q: Query<&mut Node, With<StrengthFill>>,
+    mut name_q: Query<&mut Text, With<AreaNameText>>,
+    gs: Res<GameState>,
+    gd: Res<GameData>,
+) {
+    // Strength bar fill proportional to the shield tier (0..24).
+    let ratio = (gs.fcl.vars[61].clamp(0, 24) as f32) / 24.0;
+    let w = 4.0 + 312.0 * ratio;
+    for mut n in fill_q.iter_mut() {
+        n.width = bevy::ui::px(w);
+    }
+    // Area name from the game text table (AreaHeader::name_index).
+    if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
+        let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
+            .unwrap_or_default();
+        for mut t in name_q.iter_mut() {
+            if t.0 != name {
+                t.0 = name.clone();
+            }
+        }
+    }
+}
+
+fn status_update(
+    mut status_q: Query<&mut Text, With<StatusText>>,
+    gs: Res<GameState>,
+    gd: Res<GameData>,
+) {
+    let line = status_line(
+        &gd.strings,
+        gs.keys_collected.len(),
+        gs.fcl.vars[61],
+        gs.fcl.vars[29],
+        gs.fcl.vars[28],
+    );
+    for mut t in status_q.iter_mut() {
+        if t.0 != line {
+            t.0 = line.clone();
+        }
+    }
+}
 /// Castle Master per-tick rules, ScummVM-authentic: tryToCollectKey +
 /// countdown + spirits meter (castle.cpp:1335-1360), then the win/lose
 /// checks (castle.cpp:423-432 + freescape.cpp:878-910). Called every
@@ -4478,6 +4463,8 @@ fn player_control(
             }
         }
     }
+    // Turn 23: pose border-overlay entities from the camera (replaces the
+    // border_follow_camera system, whose queries conflicted with this one).
 }
 
 /// Headless smoke test: parse the DB, build every area's geometry, run the
@@ -7114,7 +7101,31 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, (setup, border_overlay_ui))
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update, border_follow_camera));
+        .add_systems(
+            Update,
+            (
+                bot_tick,
+                intro_update,
+                intro_visibility,
+                tick_group_anims,
+                tick_sensors,
+                tick_tracers,
+            ),
+        )
+        .add_systems(
+            Update,
+            (
+                tick_crosshair_flash,
+                version_title,
+                portal_activation,
+                portal_render,
+                tick_aperture_offset,
+                hud_message_update,
+                status_update,
+                p2_widgets_update,
+            ),
+        )
+        .add_systems(Update, player_control);
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
