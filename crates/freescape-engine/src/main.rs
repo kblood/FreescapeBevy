@@ -1409,6 +1409,9 @@ fn spawn_border_meshes(
         }
     }
     eprintln!("BORDERDBG buckets={} total_verts={}", buckets.len(), buckets.values().map(|v| v.len()).sum::<usize>());
+    for (c, v) in &buckets {
+        eprintln!("BORDERDBG bucket {:?} verts={}", c, v.len());
+    }
     for (col, verts) in buckets {
         if verts.is_empty() {
             continue;
@@ -1539,12 +1542,21 @@ fn setup(
         MainCam,
         Transform::from_translation(start),
     )).id();
-    spawn_border_meshes(&mut commands,
+    // P1 overlay PARKED again (turn 21): mesh pipeline works (bottom HUD panel
+    // + top banner render) but the screen-space mapping is wrong: the border
+    // bitmap renders vertically compressed (~0.55x) with the side columns
+    // missing. tools/border_diff.py quantifies it (89.9% mismatch, per-row
+    // curve in its output). Decode itself is verified pixel-exact against
+    // ScummVM. Next session: calibrate the camera-space quad math (fov/near
+    // clip/aspect) against border_diff before re-enabling.
+    if std::env::var("FREESCAPE_BORDER_OVERLAY").is_ok() {
+        spawn_border_meshes(&mut commands,
         &mut meshes,
         &mut materials,
-        cam_ent,
-        windows.width() / windows.height().max(1.0),
-    );
+            cam_ent,
+            windows.width() / windows.height().max(1.0),
+        );
+    }
 
     // HUD + intro plate: bevy_ui Node/Text. bevy_ui_render adds its ui_pass
     // INSIDE the Core3d graph and lays UI out in window-pixel space; with a

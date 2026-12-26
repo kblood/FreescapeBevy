@@ -10,10 +10,10 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 20,
+  "turns": 21,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T20:28:16Z",
+  "updatedAt": "2026-12-26T20:28:25.847Z",
   "nextAction": "P1 skridt 4: pixel-diff af overlay mod ScummVM border (sidekojoner + banner-raekker); ret mapping; derefter P2 HUD-widgete (data-drevne fra GameState).",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
