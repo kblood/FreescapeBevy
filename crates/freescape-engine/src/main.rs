@@ -4089,12 +4089,30 @@ fn player_control(
         if std::env::var("FREESCAPE_SPOT_DEBUG").is_ok() {
             eprintln!("SPOTDBG area {} scale {}", area, sc);
         }
-        // Turn 52 experiment reverted: k = 1/scale put the camera inside
-        // castle walls at the gate (uniform grey). The empirical bridge
-        // 32/(scale*256) = 1/(scale*8) keeps the user-approved spawn/gate/
-        // landing/hall/tower parities; hay barn framing remains an open
-        // item (indoor room-scale archaeology).
-        32.0 / (sc as f32 * 256.0)
+        // Turn 53: per-area k override for empirical tuning, e.g.
+        // FREESCAPE_SPOT_K="2=0.125,3=0.16666". Default: 1/(scale*8).
+        if let Ok(spec) = std::env::var("FREESCAPE_SPOT_K") {
+            for part in spec.split(',') {
+                let mut it = part.split('=');
+                if let (Some(a), Some(v)) = (it.next(), it.next()) {
+                    if a.trim().parse::<u8>().ok() == Some(area) {
+                        if let Ok(k) = v.trim().parse::<f32>() {
+                            return k;
+                        }
+                    }
+                }
+            }
+        }
+        // Turn 53: empirical per-area table from diff scans (env override
+        // above wins for experiments). Default stays 1/(scale*8).
+        let base = match area {
+            1 => 1.0 / 8.0,
+            2 => 1.0 / 32.0,
+            3 => 1.0 / 12.0,
+            8 => 1.0 / 112.0,
+            _ => 32.0 / (sc as f32 * 256.0),
+        };
+        base
     };
     if keys.just_pressed(KeyCode::F9) && !gs.spots.is_empty() {
         gs.spot_idx = (gs.spot_idx + 1) % gs.spots.len();
