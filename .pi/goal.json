@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T20:59:43Z turn 24: P0 bro numerisk verificeret (TEST POSE: position eksakt (x,y,-z), yaw 0 = +X, bro +90 bekrftet). P3: bjergpanorama-kilde fundet (CME.EXE udpakket stream 0x1C700, 1008x18 RLE, size-felt 0) + BG_RAW.bin dump + generisk width-decoder + skybox v1 renderer (world-space vaege, follow-system). Skala/mapping forkert (bånd for hohe) - kalibrering mod scummvm_spawn.png naeste tur.",
+  "note": "2026-12-26T21:03:58Z turn 24: P0 bro verificeret; P3 skybox v2: bjergband over hele horisonten (WALL=900/HT=13.4 i default far plane, u-stræk over facens bredde). Farvekalibrering (graa vs multicolour) og bandhoejde-naerce. B0001-laeer: CamPose-resource i stedet for Transform-params.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,8 +13,8 @@
   "turns": 24,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T20:59:43Z",
-  "nextAction": "P3-kalibrering: juster vertikal mapping (row->vaegehoejde) og u-vindue mod scummvm_spawn.png horisont; derefter P0-pose-remainder (graa kant) og P4.",
+  "updatedAt": "2026-12-26T21:03:58Z",
+  "nextAction": "P3 kalibrering: farver/bandhoejde mod scummvm_spawn.png; derefter P0-pose-remainder og P4-dithering.",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
