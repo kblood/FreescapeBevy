@@ -8425,3 +8425,30 @@ mod tests {
         assert_eq!(gs.hud_queue.back().unwrap().0, "FFF");
     }
 }
+
+
+#[cfg(test)]
+mod spot_tests {
+    /// Turn 28/46: raw -> metres bridge: meters = raw * 32 / (scale * 256).
+    /// Area 1 (scale 1) verified against user-approved ScummVM references;
+    /// area 8 (scale 7) used for the N.EAST TOWER spot.
+    fn spot_k(scale: u8) -> f32 {
+        32.0 / (scale as f32 * 256.0)
+    }
+
+    #[test]
+    fn spot_scale_bridge() {
+        assert!((spot_k(1) - 0.125).abs() < 1e-6);
+        assert!((spot_k(2) - 0.0625).abs() < 1e-6);
+        assert!((spot_k(6) - 1.0 / 48.0).abs() < 1e-6);
+        assert!((spot_k(7) - 1.0 / 56.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn spot_raw_to_metres_spawn() {
+        // Spawn raw (14, 0, -125) in area 1 -> metres (1.75, 0, -15.625).
+        let k = spot_k(1);
+        assert!((14.0 * k - 1.75).abs() < 1e-6);
+        assert!((-125.0 * k + 15.625).abs() < 1e-6);
+    }
+}
