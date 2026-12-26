@@ -1362,3 +1362,20 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   scannet — vælg "Castle Master" i listen.
 - **Brug**: tiebreaker ved port-gåden og øvrige parity-spørgsmål:
   ScummVM (DOS-data) vs JS-porten vs vores motor, alle tre på 4CE.
+
+### Turn 16 (forts.) - drawbridge-stadier: to versioner, den anden skjult
+
+- Brugerens model bekraeftet af data: stage 1 = panel 19 synlig, broplade 16
+  og ramme-staenger 21/22 (type 10) skjult; stage 2 = omvendt. Pladeskud
+  (TOGVIS 29/16/19/21/22) skifter stage; i hvert stage er den anden version
+  skjult - praecist som brugeren beskriver.
+- To render-bugs fik stage 2 til at se ud som "porten er fjernet":
+  (a) geom::build_area skipper internt 0x80-objekter, sa FCL-revealed
+  geometri (16/21/22) aldrig blev tegnet efter reveal; runtime-filtret
+  (obj_states) ejer nu synligh alene. (b) type-10 linjer med praecist to
+  ordinater (21/22) gav nul trekanter (fan krever >=3): ekstruderes nu til
+  tynde quad langs den nultykkede akse.
+- --render-view udvidet med --pos x,z og --shot <id> (headless stage-billeder,
+  men rasterizeren er sort pa' denne build - GPU-readback forbliver
+  verifieringsveien).
+- v0.9.2 installeret; 27/27 tests; --gate-walk PASS. Commit 16589d2.
