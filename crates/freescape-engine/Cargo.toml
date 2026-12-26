@@ -9,6 +9,7 @@ publish = false
 freescape-data = { path = "../freescape-data" }
 # Same feature diet as OpenCityBevy: no audio/UI/fonts yet (milestone 1 is
 # geometry + walk only; HUD comes with the FCL/message work).
+image = "0.25.10"
 bevy = { version = "=0.20.1", default-features = false, features = [
     "std", "multi_threaded", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",
     "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_mesh", "bevy_shader",

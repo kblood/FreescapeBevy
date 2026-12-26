@@ -183,3 +183,32 @@ mod tests {
         assert!(nonzero > 1000, "border should have ink, got {}", nonzero);
     }
 }
+/// View-area rectangle inside the 320x200 border bitmap (turn 19 probe:
+/// stone frame cols 0-39 / 280-319, banner rows 0-31, HUD rows 152-199;
+/// the 3D view shows through the inner rectangle).
+pub const VIEW_RECT: (usize, usize, usize, usize) = (40, 32, 280, 152);
+
+/// Decode the Castle Master DOS border into RGBA8 (EGA palette applied,
+/// alpha 0 inside VIEW_RECT and for palette index 0). Returns (w, h, rgba).
+pub fn border_rgba(cme_dat: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
+    let idx = decode_castle_border(cme_dat)?;
+    let (vx0, vy0, vx1, vy1) = VIEW_RECT;
+    let mut rgba = vec![0u8; SCREEN_W * SCREEN_H * 4];
+    for y in 0..SCREEN_H {
+        for x in 0..SCREEN_W {
+            let p = idx[y * SCREEN_W + x];
+            let o = (y * SCREEN_W + x) * 4;
+            let inside_view = x >= vx0 && x < vx1 && y >= vy0 && y < vy1;
+            if p == 0 || inside_view {
+                rgba[o + 3] = 0;
+                continue;
+            }
+            let c = EGA_PALETTE[(p & 0x0f) as usize];
+            rgba[o] = c[0];
+            rgba[o + 1] = c[1];
+            rgba[o + 2] = c[2];
+            rgba[o + 3] = 255;
+        }
+    }
+    Some((SCREEN_W, SCREEN_H, rgba))
+}
