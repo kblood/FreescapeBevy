@@ -77,3 +77,14 @@ the 3D view, plus pose/orientation parity.
 the user signs off on the regenerated compare page. Estimation: P0 small
 (days), P1–P3 medium each (border decode + layer is the bulk), P4 tuning.
 After M7: start menu, WebXR milestone 4, 3DCK loader (5), Amiga/C64 (6).
+## Status (turn 38)
+
+| Gren | Status | Bevvis / note |
+|------|--------|----------------|
+| P0 orientering/pose | **done** | yaw-bro `scummvm_heading = our_yaw + 90`; spots i raw units, meter-konvertering `raw*32/(scale*256)` pr. areal; spawn+gate brugergodkendte referencer |
+| P1 border | **done (mesh-vejen)** | root cause: frustum-culling paa z=-0.25; `p()*0.25` giver fuld 320x200 border 1:1 (stenpaneler, banner, bundpanel, manee) |
+| P2 HUD-widgeter | **delvis** | styrkebaelke + areal-navn + statuslaengde renderer inde i VIEW_RECT; eye-ikon ligger i statisk border-kunst; dynamiske taellere glipper |
+| P3 baggrundskunst | **done (bjerge)** | planar bit-plane-dekode (`decode_planar_rows`) + HT=56: graa/hvide bjergtoppe som ScummVM; maane/skyer ligger i border-kunst |
+| P4 viewport-detaljer | **udstillet** | jordfarve pr. areal empirisk (EGA 2); dither = screen-space per-pixel i ScummVM (tinygl r1/r2): world-space checker afvist, post-process/tekstur noteret som correctly fix |
+
+Acceptance: 6/6 par recapturet m. border og compare-side (`tools/make_compare.py`); brugergodkendelse afventer.
