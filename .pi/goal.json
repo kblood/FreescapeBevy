@@ -1,15 +1,14 @@
 {
-  "status": "blocked",
+  "status": "active",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-25 turn 73: Basalt-vision LYKKEDES — N09-delegaten (run ordinal 7) tilføjede 'vision': 'dynamic' til /home/caldor/basalt/basalt_config.json (backup .bak-vision) og genstartede via 'systemctl --user restart basalt-n09.service' (user unit, ingen sudo; model genindlæst ~20 s). Uafhængigt verificeret fra 4CE: /health images:true + rød 64×64-PNG HTTP 200 'red'. models.json (4CE) opdateret: input ['text','image'] for basalt-n09/qwen4 (backup models.json.bak-vision) — men harnessen cacher registreringen ved session-start (read af diag.bmp giver stadig 'Current model does not support images') → pi-session-genstart kræves. Bæres fra turn 71: freescape-data 51+8 lokalt vs 49+6 på N09 — deploy #6 skal synkronisere hele crates.",
+  "note": "2026-12-26 turn 88: brugerens port-model bekraeftet og indkodet - pladeskud (id 28) = TOGVIS 29/16/19/21/22: port aaben (panel 19 gemmes) + cinematic fly-over med bit 17. Rodsaag var en SYNC-SND-bredde-desync i fcl.rs (opcode 28 laeste ikke sin byte); parse nu identical m. JS over hele DB-en (36 SETVAR, 15 par - node-krydtjekkede). ScummVM 2026.4.1git bygget (freescape+SDL2) med startbat+skrivebordsgenvej mod CastMa. v0.9.1 installeret; --gate-walk PASS headless og fra install-kopien.",
   "steps": [
-    "Bruger-retest på N09 (klik genvejen): skyd den gule plade til højre for portalåbningen (~7-8 m op — ikke de mørke vinduer); port-rammen (lintel/dørposter) skal forsvinde (TOGVIS), derefter gå gennem åbningen → areal 20; ny feedback ('Miss'/'Hit object N' + crosshair-flash) gør det muligt at feje muren og finde pladen; ingen lyd på N09 (audio gated)",
-    "Vision: DONE og LIVE (turn 77) — native vision i main-modellen; server-delen: 'vision': 'dynamic' i /home/caldor/basalt/basalt_config.json + systemctl --user restart basalt-n09.service; 4CE-delen: input ['text','image'] i ai-control-center/pi-agent-config/models.json + models.runtime.json (IKKE ~/.pi/agent — den fil læses ikke af T3's pi) + pi-respawn via tools/restart-pi-session.bat; read af billede vedhæfter nu; ollama-workaround droppet",
-    "Deploy #6 (neste deploy): synkronisér hele freescape-data-crate (lib + tests) til N09 build-træet — NU 49+6 tests der mod 51+8 lokalt (ældre snapshot; adfærdsmæssigt ækvivalent men test-dækning afviger)",
-    "Hvis retest-fejl: symptomer → ny parity-jagt (deferred: polygonOffset(-1,-1) for flade objekter (JS flatMat, B23); SHOT_RANGE 24 m vs JS 8192 (~256 m))",
-    "Derefter: startmenu, WebXR-headset-test (milepæl 4), 3DCK-loader (5), Amiga/C64 (6)"
+    "Bruger-retest på v0.9.1: staa på bropladen, skyd pladen -> port aaben (ramme/panel 19 forsvinder) + fly-over ind i borgen; sammenlign med ScummVM-genvejen \"Castle Master (ScummVM)\"",
+    "Hvis port-feedback i play skal vaere tydeligere: overvej STARTANIM-animation på 19/21/22",
+    "Deploy #6 til N09: hel freescape-data-crate + binaer (--gate-test/--gate-walk findes ikke der)",
+    "Derefter: startmenu, WebXR-headset-test (milepael 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 14,
+  "turns": 15,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
   "updatedAt": "2026-12-25T15:33:06Z",
