@@ -223,6 +223,25 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Parity screenshot pipeline (turn 16)
+
+- Spot file `tools/spots.txt` (`name area x y z yaw`) is shared: our engine
+  (`FREESCAPE_SPOT_LOAD=`, `FREESCAPE_SHOT_QUIT=1` exits after the DIAG
+  readback) and a patched ScummVM (`scummvm-src`: FREESCAPE_SPOT_LOAD reads
+  the same file, `CastleEngine::borderScreen` skips intro/character-select,
+  `FREESCAPE_SHOT_OUT` dumps a BMP from the framebuffer). Rebuild with
+  mingw32-make and COPY `scummvm.exe` into `scummvm-install/bin` — make
+  alone does not update the installed binary.
+- True headless ScummVM is not possible with this SDL backend build: the
+  OpenGL graphics manager cannot create a context under
+  `SDL_VIDEODRIVER=dummy` ("Could not load any graphics mode"). Until the
+  backend is rebuilt without GL, ScummVM captures run windowed but with
+  ZERO input injection (spots via env, no SendKeys, no focus stealing) and
+  `tools/cap.ps1 -PrintWindow`.
+- `tools/shot_gc.sh` after every capture round: shots/ is git-ignored and
+  would otherwise pile up megabytes of stale captures.
+- Capture page: `docs/spot-compare.html` (six spots, ScummVM vs ours).
+
 ### Saved test spots (turn 16)
 
 - F5 stores the current pose as the next spot (`spot<N>`), F9 cycles through

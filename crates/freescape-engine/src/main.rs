@@ -64,7 +64,7 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
 /// User-visible version: bump on every release the user installs (turn 86).
-pub const VERSION: &str = "0.9.5";
+pub const VERSION: &str = "0.9.6";
 
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
@@ -3494,8 +3494,10 @@ fn player_control(
             name: spot_name,
             area: spot_area,
             x: player.pos.x,
-            y: player.pos.y,
             z: player.pos.z,
+            // spots store FEET level (shared file format with the ScummVM
+            // patch, which sets the player origin at feet): subtract the eye.
+            y: player.pos.y - EYE_HEIGHT,
             yaw_deg: player.yaw.to_degrees(),
         });
         save_spots_to(&spots_path(), &gs.spots);
@@ -3512,7 +3514,7 @@ fn player_control(
             gs.current_area = sp.area;
             let _ = area_data(&gd, &mut gs, sp.area);
         }
-        player.pos = Vec3::new(sp.x, sp.y, sp.z);
+        player.pos = Vec3::new(sp.x, sp.y + EYE_HEIGHT, sp.z);
         player.yaw = sp.yaw_deg.to_radians();
         gs.needs_rebuild = true;
         println!("spot loaded: {} ({})", sp.name, sp.area);
@@ -3529,7 +3531,7 @@ fn player_control(
                         gs.current_area = sp.area;
                         let _ = area_data(&gd, &mut gs, sp.area);
                     }
-                    player.pos = Vec3::new(sp.x, sp.y, sp.z);
+                    player.pos = Vec3::new(sp.x, sp.y + EYE_HEIGHT, sp.z);
                     player.yaw = sp.yaw_deg.to_radians();
                     gs.needs_rebuild = true;
                 }
@@ -6910,6 +6912,11 @@ fn diag_save_bmp(
     }
     let _ = std::fs::write("C:/Devstuff/GameDev/FreescapeBevy/shots/diag.bmp", &out);
     println!("DIAG bmp written");
+    // Headless test capture (turn 16): FREESCAPE_SHOT_QUIT=1 exits right after
+    // the readback so parity runs never leave a window on the user's desktop.
+    if std::env::var("FREESCAPE_SHOT_QUIT").is_ok() {
+        std::process::exit(0);
+    }
 }
 /// GameState stub (Castle Master rules tests + headless --render-view shot
 /// playback): bare state, no areas.

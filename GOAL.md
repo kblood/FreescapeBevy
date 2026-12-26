@@ -1426,3 +1426,15 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   ploader 36/37/55/56 er 0xc0 og VISes foerst efter 12 aktiveringer af
   plate 59 (data-paritet med JS). Sporg brugeren om 12-aktiveringer
   afproeves, eller om en anden dor menes.
+
+### Turn 16 (slot 2) - spot-pipeline: ScummVM debug-build + headless + side
+
+- ScummVM-debugbuild med spot-fil (samme tekstfil som vores engine), intro/
+  karakter-valg skippet, BMP-dump-hook (FREESCAPE_SHOT_OUT) og PrintWindow-
+  capture; ingen input-injektion naar man tester (spots via env).
+- Ægte headless ScummVM pa' denne SDL-backend bygger ikke: OpenGL-manageren
+  kan ikke oprette context under SDL_VIDEODRIVER=dummy. Dokumenteret i
+  AGENTS.md; backend-ombyg uden GL er follow-up.
+- FreescapeBevy: FREESCAPE_SHOT_QUIT=1 afslutter efter DIAG-readback.
+- tools/shot_gc.sh: retention for shots/ (git-ignoreret).
+- docs/spot-compare.html: seks spots, par-visninger. v0.9.6 installeret.

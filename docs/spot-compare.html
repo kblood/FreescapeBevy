@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Castle Master — spot-sammenligning: ScummVM vs FreescapeBevy</title>
+<style>
+  body { font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, #222); margin: 0; padding: 12px; }
+  h1 { font-size: 20px; margin: 4px 0 2px; }
+  p.lede { font-size: 13px; color: var(--muted, #666); margin: 0 0 12px; }
+  section { margin: 0 0 22px; }
+  h2 { font-size: 15px; margin: 0 0 4px; }
+  p.note { font-size: 12px; color: var(--muted, #666); margin: 0 0 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  figure { margin: 0; }
+  figure img { width: 100%; height: auto; display: block; border: 1px solid var(--border, #ccc); border-radius: var(--radius, 6px); }
+  figcaption { font-size: 11px; color: var(--muted, #666); margin-top: 3px; }
+  code { font-family: var(--font-mono, monospace); font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Castle Master — teststeder: ScummVM vs FreescapeBevy</h1>
+<p class="lede">Seks udvalgte teststeder i spillet. Hver par-visning viser samme position i ScummVM (specialbygget debug-version med spot-fil) og i vores Bevy-engine. Billederne ligger lokalt i <code>shots/</code> (git-ignoreret: ScummVM-captures indeholder spillenes asset-data).</p>
+
+    <section>
+      <h2>spawn — areal 1 — (14, 0, -125)</h2>
+      <p class="note">Landsbyen uden for borgen: husdør, vinduer, ground-plate (obj 36-60).. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_spawn.png" alt="ScummVM spawn"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_spawn.png" alt="FreescapeBevy spawn"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>gate — areal 1 — (63, 1, -94)</h2>
+      <p class="note">Drawbridge/port: kæder (type 10, id 21/22), stage-panel 19/16, plade 28.. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_gate.png" alt="ScummVM gate"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_gate.png" alt="FreescapeBevy gate"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>landing — areal 2 — (50, 5, -29)</h2>
+      <p class="note">Fly-over-landingspunktet (entrance 55): courtyarden i area 2.. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_landing.png" alt="ScummVM landing"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_landing.png" alt="FreescapeBevy landing"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>hall — areal 2 — (29.5, 0, -18)</h2>
+      <p class="note">Borgets sal (area 2): indvendige vægge og vinduer.. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_hall.png" alt="ScummVM hall"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_hall.png" alt="FreescapeBevy hall"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>tower — areal 8 — (1.29, 5.29, -17.14)</h2>
+      <p class="note">NØ-tårn: gangareal på højde (oubliette-trigger nearby).. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_tower.png" alt="ScummVM tower"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_tower.png" alt="FreescapeBevy tower"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+    <section>
+      <h2>dungeon — areal 3 — (3.33, 0.17, -2.67)</h2>
+      <p class="note">Lille dungeon-areal (area 3): rum og gulve.. Begge billeder står på præcis de samme koordinater (fælles fills: <code>saves/spots.txt</code>); yaw er 0 i begge motorer.</p>
+      <div class="pair">
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_dungeon.png" alt="ScummVM dungeon"><figcaption>ScummVM 2026.4.1 (debug spot-build)</figcaption></figure>
+        <figure><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_dungeon.png" alt="FreescapeBevy dungeon"><figcaption>FreescapeBevy v0.9.6</figcaption></figure>
+      </div>
+    </section>
+</body>
+</html>
