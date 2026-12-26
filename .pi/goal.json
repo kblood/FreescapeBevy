@@ -1,7 +1,7 @@
 {
   "status": "blocked",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T23:11:26Z turn 54 suppler: brugerens sporgsmal om headless Bevy-tests: spotcap 'ours'-grenen koerte vinduesform (FREESCAPE_SHOT_QUIT uden headless driver) - nu saettes Window.visible=false nar FREESCAPE_SHOT_QUIT/FREESCAPE_DIAG er sat (bevy_winit behandler all-invisible som headless). DIAG-readback verifieret (exit 0, bmp 2.76 MB, 0 panics).",
+  "note": "2026-12-26T23:23:05Z turn 55: desktop-opdatering: ny release (master turn-54) bygget og installeret i Amiga-spil/FreescapeBevy; FreescapeBevy.lnk oprettet paa skrivebordet (tools/make_desktop_lnk.ps1); smoke paa installeret exe exit 0. Bruger kan teste nyeste version.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -10,10 +10,10 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 54,
+  "turns": 55,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T23:11:26Z",
+  "updatedAt": "2026-12-26T23:23:05Z",
   "nextAction": "Brugergodkendelse af 6 par; P4 post-process dither; haybarn indvendig framing rest.",
   "reason": "M7-acceptance kraver brugergodkendelse af de 6 spot-par paa docs/spot-compare.html (pixel-diff 6.7-17.4 pct). Teknisk rest: P4 screen-space dither (post-process). Sigtelig alt andet i M7 er goert: P0-P3 done, P4 delvis.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
