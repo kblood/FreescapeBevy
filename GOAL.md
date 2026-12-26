@@ -1465,3 +1465,8 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Men: samme binar gav forskelligt resultat paakrae?ende (noengrun viste intet overlay, enrun viste det 4x strakt): headless-rendering af child-of-meshes er ikke-deterministisk her. Overlay forbliver bag FREESCAPE_BORDER_OVERLAY (default off).
 - Vaerktoejer: tools/border_diff.py (per-row mismatch-kurve), FREESCAPE_BORDER_CAL monster, sojlescan via powershell.
 - Naeste tur: overvej separat ortografisk 2D-kamera for overlay (ingen perspective/child-of-afhængighed) eller bevy_ui ImageNode med korrekt alpha-mode.
+
+## Turn 23 (fortsat) - P2 done, P1 karakteriseret
+- P2: styrkebaelke + WILDERNESS renderes headless (p2_widgets_update, resolve_area_name idx 41+name_index).
+- B0001-laerer: to &mut Text i samme system er forbudt her; separate systemer. Update-tuple <= 12.
+- P1 border: praecist karakteriseret: koadrater med |u| > ~0.75 (skaerm x uden for 160..1120) tegnes ALDRIG (verken alene eller sammen med banner); center-bånd |u|<0.75 tegnes; panel-rækker (v<-0.5) tegnes ikke. Chunking (1998 verts/mesh) og ChildOf vs world-space pose giver samme resultat. Naeste forsog: storage-kvadrater i stor afstand (z=-50, koordinater x200) eller ortografisk kamera med render-layers.
