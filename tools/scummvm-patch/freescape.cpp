@@ -1226,16 +1226,27 @@ void FreescapeEngine::applySpotByName(const char *sn) {
 		return;
 	}
 	double x = 0, y = 0, z = 0, yaw = 0;
+	unsigned areaU = 0;
+	if (const char *areaS = getenv("FREESCAPE_SPOT_AREA")) {
+		areaU = (unsigned)atoi(areaS);
+	}
 	if (sscanf(data, "%lf,%lf,%lf,%lf", &x, &y, &z, &yaw) != 4) {
 		warning("TEST SPOT: bad FREESCAPE_SPOT_DATA '%s'", data);
 		return;
 	}
-	// Space conversion: ScummVM _position lives in entrance-origin space =
-	// posUnits*32/scale with UNflipped Z (traverseEntrance sets _position =
-	// entrance->getOrigin()). Our units are posUnits/scale, Z-flipped.
+	static unsigned lastAppliedArea = 0;
+	if (areaU > 0 && areaU != lastAppliedArea) {
+		gotoArea((uint16)areaU, -1);
+		lastAppliedArea = areaU;
+	}
 	_position = Math::Vector3d(x, y, -z);
 	_lastPosition = _position;
+	// The camera heading is derived from _yaw/_pitch (updateCamera), NOT from
+	// _rotation - setting only _rotation left the headless captures yaw-blind.
+	_yaw = yaw;
+	_pitch = 0;
 	_rotation = Math::Vector3d(0, yaw, 0);
+	updateCamera();
 	warning("TEST SPOT applied: %s -> (%.1f, %.1f, %.1f)", sn,
 	        _position.x(), _position.y(), _position.z());
 }
@@ -1250,14 +1261,29 @@ static void writeBmp24(const char *path, const Graphics::Surface *surf) {
 	const byte *px = (const byte *)surf->getPixels();
 	const int rowBytes = ((w * 3 + 3) / 4) * 4;
 	Common::Array<byte> img(rowBytes * h);
+	// Pixel format comes from the surface: Freescape's dummy-driver surface is
+	// 16-bit (bpp=2), not 32-bit — reading it with a 4-byte stride produced a
+	// doubled/mirrored image (the "two pictures" artifact).
+	const Graphics::PixelFormat &fmt = surf->format;
 	for (int y = 0; y < h; y++) {
 		// BMP rows are bottom-up: file row y = memory row h-1-y.
 		const byte *src = px + (h - 1 - y) * pitch;
 		byte *dst = &img[y * rowBytes];
 		for (int x = 0; x < w; x++) {
-			dst[x * 3 + 0] = src[x * 4 + 2];
-			dst[x * 3 + 1] = src[x * 4 + 1];
-			dst[x * 3 + 2] = src[x * 4 + 0];
+			byte r = 0, g = 0, b = 0;
+			if (fmt.bytesPerPixel == 4) {
+				b = src[x * 4 + 0];
+				g = src[x * 4 + 1];
+				r = src[x * 4 + 2];
+			} else {
+				const unsigned v = (unsigned)src[x * 2] | ((unsigned)src[x * 2 + 1] << 8);
+				r = ((v >> fmt.rShift) & ((1u << fmt.rBits()) - 1)) * 255 / ((1u << fmt.rBits()) - 1);
+				g = ((v >> fmt.gShift) & ((1u << fmt.gBits()) - 1)) * 255 / ((1u << fmt.gBits()) - 1);
+				b = ((v >> fmt.bShift) & ((1u << fmt.bBits()) - 1)) * 255 / ((1u << fmt.bBits()) - 1);
+			}
+			dst[x * 3 + 0] = b;
+			dst[x * 3 + 1] = g;
+			dst[x * 3 + 2] = r;
 		}
 	}
 	byte hdr[54];
@@ -1406,6 +1432,7 @@ Common::Error FreescapeEngine::run() {
 			} else if (++shotFrames == 30) {
 				Graphics::Surface *surf = g_system->lockScreen();
 				if (surf) {
+					warning("TEST surf %dx%d pitch=%d bpp=%d", surf->w, surf->h, surf->pitch, surf->format.bytesPerPixel);
 					writeBmp24(shotOut, surf);
 					g_system->unlockScreen();
 				}

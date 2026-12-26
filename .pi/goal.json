@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T19:52:59Z turn 16 slot 3: grafik-paritetsplan skrevet (docs/graphics-parity-plan.md) og maal sat. Spot-pipeline laes: tools/spotcap.sh driver begge motorer headless fra spots.txt; ScummVM debug-build korer uden vindue (SDL_VIDEODRIVER=dummy + --opengl-mode=none-byg) med FREESCAPE_SPOT_DATA/AREA/SHOT_OUT; vor engine afslutter efter readback (FREESCAPE_SHOT_QUIT=1). Aabne fund: ScummVM yaw ignoreret headless; baade motorers spawn-view afviger fra originalens aabning; border/HUD/baggrund mangler i vor renderer.",
+  "note": "2026-12-26T19:54:59Z turn 17: P0 startet - ScummVM yaw-fix ( _yaw/_pitch + updateCamera) verificeret; yaw-konventioner afkodet (directionToVector: 0=+x,90=+z,180=-x,270=-z raw); culling-forskel fundet (ScummVM culler bagflader, vi render dem ikke) => spots skal stå i åben plads.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -10,11 +10,11 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 16,
+  "turns": 17,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T19:52:59Z",
-  "nextAction": "P0: undersog hvor ScummVM-cameraets heading komme fra (movement.cpp/area.cpp render-path) og fix yaw-indsproejtningen i headless-vejen; verificér med spotcap --spot spawn ved yaw 0/90/180.",
+  "updatedAt": "2026-12-26T19:54:59Z",
+  "nextAction": "P0 færdiggørelse: flyt gate-spot til åben plads (uden for plade 16/19), byg yaw-tabel per spot (vor_yaw = scummvm_heading + 90), verificér med tools/spotcap.sh --all; derefter P1 border.",
   "reason": "Brugerens maal (turn 16 slot 3): faa grafik-paritetsplanen implementeret. N09-deploy #6 forbliver staged men blokeret af at DESKTOP-N09QOSU er unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }

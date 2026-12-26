@@ -1449,3 +1449,13 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Aabne fund: ScummVM's yaw ignoreres headless; baade motorers spawn-view
   afviger fra originalens aabning; border/HUD/baggrund mangler i vor
   renderer (geometri/palette er parity).
+
+### Turn 17 (P0 start) - yaw-fix + konventioner afkoedet
+
+- ScummVM headless saa nu rotate: patch sat _yaw/_pitch + updateCamera()
+  (freescape.cpp applySpotByName) - verifieret ved gate yaw 0/90/180/270.
+- Konventioner: ScummVM heading 0=+x/90=+z/180=-x/270=-z (raw, uflippet);
+  vor yaw 0 = +z_raw => vor_yaw = scummvm_heading + 90.
+- Fund: ScummVM culling bagflader, vor cull_mode None => spots inde i
+  geometri kan aldrig matche; det gamle gate-spot stod inde i pladen.
+- P0 fortsaetter: yaw-tabel per spot + flyt gate-spot til aaben plads.

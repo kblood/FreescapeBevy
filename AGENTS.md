@@ -240,6 +240,14 @@ through the closed drawbridge").
   `tools/cap.ps1 -PrintWindow`.
 - `tools/shot_gc.sh` after every capture round: shots/ is git-ignored and
   would otherwise pile up megabytes of stale captures.
+- ScummVM yaw convention (verified turn 17): heading 0 = +x, 90 = +z,
+  180 = -x, 270 = -z in UNflipped raw space (directionToVector). Our yaw 0
+  faces +z_raw (flipped world), so our_yaw = scummvm_heading + 90.
+  The camera heading is _yaw/_pitch via updateCamera() - setting _rotation
+  alone is yaw-blind (the headless captures proved it).
+  Also found: ScummVM culls backfaces, we render with cull_mode None - a
+  spot placed INSIDE a slab (the old gate spot) can therefore never match
+  between engines; test spots must stand in open space.
 - ScummVM test spots arrive via env `FREESCAPE_SPOT_DATA="x,y,z,yaw"` (our
   world units, Z-flipped; the capture script converts the spots.txt line)
   because Common::File routes through SearchMan and cannot open arbitrary
