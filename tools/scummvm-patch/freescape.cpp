@@ -1249,6 +1249,11 @@ void FreescapeEngine::applySpotByName(const char *sn) {
 	updateCamera();
 	warning("TEST SPOT applied: %s -> (%.1f, %.1f, %.1f)", sn,
 	        _position.x(), _position.y(), _position.z());
+	// Turn 24: dump the full internal pose so the ScummVM-space bridge can be
+	// derived numerically instead of guessed.
+	warning("TEST POSE yaw=%.2f pitch=%.2f front=(%.3f, %.3f, %.3f) right=(%.3f, %.3f, %.3f)",
+	        _yaw, _pitch, _cameraFront.x(), _cameraFront.y(), _cameraFront.z(),
+	        _cameraRight.x(), _cameraRight.y(), _cameraRight.z());
 }
 
 // Headless test capture (turn 16): dump the framebuffer as a 24-bit BMP so

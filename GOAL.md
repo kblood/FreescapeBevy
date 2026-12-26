@@ -1470,3 +1470,9 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - P2: styrkebaelke + WILDERNESS renderes headless (p2_widgets_update, resolve_area_name idx 41+name_index).
 - B0001-laerer: to &mut Text i samme system er forbudt her; separate systemer. Update-tuple <= 12.
 - P1 border: praecist karakteriseret: koadrater med |u| > ~0.75 (skaerm x uden for 160..1120) tegnes ALDRIG (verken alene eller sammen med banner); center-bånd |u|<0.75 tegnes; panel-rækker (v<-0.5) tegnes ikke. Chunking (1998 verts/mesh) og ChildOf vs world-space pose giver samme resultat. Naeste forsog: storage-kvadrater i stor afstand (z=-50, koordinater x200) eller ortografisk kamera med render-layers.
+
+## Turn 24 - P0 bro verificeret + P3 kilde fundet
+- TEST POSE dump i applySpotByName: ScummVM intern pose = (x, y, -z) eksakt; yaw 0 = front +X; broen our_yaw+90 bekrftet.
+- P0-visuel remainder: gr joint bjergeret kant over horisonten i ScummVM-captures (vi render sort himmel).
+- P3 kilde: DOS-castles bjergpanorama = loadFrameFromPlanes(stream, 504, 18) -> 1008x18 px RLE 4-plane, CME.DAT offset 0x1C700 (stoerrelse 0x2370); tegnet som skybox (cube +/-81280, y +/-8128) kun naar isOutside(); u per flade 0..0.4 (403.2 px/genoptryk), v 0..2.
+- Naeste: generisk width-decoder i bin_img + world-space ring/system der spejler drawSkybox; empirisk vertikal mapning mod scummvm_spawn.png.

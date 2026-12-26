@@ -10,10 +10,10 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 23,
+  "turns": 24,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T20:49:59Z",
+  "updatedAt": "2026-12-26T20:50:28.911Z",
   "nextAction": "P1: border-overlay chunking + ChildOf gen-testes deterministisk (store meshes fejlede headless; rækker 0-32 virkede); derefter P3 baggrundskunst.",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."

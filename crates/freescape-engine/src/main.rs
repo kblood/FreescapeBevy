@@ -1405,7 +1405,20 @@ fn spawn_border_meshes(
     let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
         return; // no border data: skip the overlay silently
     };
-    let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL").is_ok() {
+    let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL") == Ok("2".to_string()) {
+        // Turn 24: one synthetic quad in the left band (u -1..-0.75).
+        let mut v = vec![0u8; 320 * 200 * 4];
+        for y in 0..200 {
+            for x in 16..80 {
+                let o = (y * 320 + x) * 4;
+                v[o] = 255;
+                v[o + 1] = 0;
+                v[o + 2] = 0;
+                v[o + 3] = 255;
+            }
+        }
+        v
+    } else if std::env::var("FREESCAPE_BORDER_CAL").is_ok() {
         // Turn 22 calibration: 32x20 cells, colour id = (cell_y % 16), white
         // 1-cell markers at the four corners. Lets scans measure the overlay
         // transform directly.
