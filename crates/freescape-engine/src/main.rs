@@ -1353,6 +1353,19 @@ struct BorderOverlay;
 /// background. Red showing through the centre proves the image asset never
 /// loads (or alpha is ignored); grey frame over red proves alpha works.
 #[allow(dead_code)]
+/// Turn 23: pose border overlay entities from the camera each frame
+/// (replaces ChildOf, whose headless rendering proved non-deterministic).
+fn border_follow_camera(
+    cam: Single<&GlobalTransform, With<MainCam>>,
+    mut q: Query<(&mut Transform, &BorderOverlay)>,
+) {
+    let off = Vec3::new(0.0, 0.0, -0.25);
+    for (mut t, _) in &mut q {
+        t.translation = cam.translation() + cam.rotation() * off;
+        t.rotation = cam.rotation();
+    }
+}
+
 fn border_overlay_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
     if std::env::var("FREESCAPE_BORDER_UI").is_err() {
         return;
@@ -1446,7 +1459,18 @@ fn spawn_border_meshes(
     // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
     // and the UI image path mis-renders alpha; turn 20).
     let mut buckets: HashMap<[u8; 3], Vec<[f32; 3]>> = HashMap::new();
-    for y in 0..h {
+    // Turn 23 diagnostic: FREESCAPE_BORDER_ROWS="a-b" limits decoded rows.
+    let row_range: (usize, usize) = std::env::var("FREESCAPE_BORDER_ROWS")
+        .ok()
+        .and_then(|r| {
+            let mut it = r.split('-');
+            match (it.next(), it.next()) {
+                (Some(a), Some(b)) => Some((a.parse().ok()?, b.parse().ok()?)),
+                _ => None,
+            }
+        })
+        .unwrap_or((0, h));
+    for y in row_range.0..row_range.1.min(h) {
         let mut x = 0;
         while x < w {
             let o = (y * w + x) * 4;
@@ -1493,12 +1517,15 @@ fn spawn_border_meshes(
         if verts.is_empty() {
             continue;
         }
-        let nv = verts.len();
+        // Turn 23: large single meshes fail to render in the headless dummy
+        // driver; chunk each colour bucket into <= 333 quads (1998 verts).
+        for chunk in verts.chunks(1998) {
+        let nv = chunk.len();
         let mesh = Mesh::new(
             bevy::render::render_resource::PrimitiveTopology::TriangleList,
             bevy::asset::RenderAssetUsages::RENDER_WORLD,
         )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, chunk.to_vec())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; nv]);
         let mat = StandardMaterial {
             base_color: Color::srgb(
@@ -1510,12 +1537,15 @@ fn spawn_border_meshes(
             cull_mode: None,
             ..default()
         };
+        // Turn 23: no ChildOf - an Update system (border_follow_camera)
+        // poses each overlay entity from the camera every frame instead.
+        let _ = cam;
         commands.spawn((
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(mat)),
-            bevy::prelude::ChildOf(cam),
         ));
+        }
     }
 }
 
@@ -1667,6 +1697,50 @@ fn setup(
                 TextColor(Color::WHITE),
                 TextShadow::default(),
                 StatusText,
+            ));
+        });
+    // P2 widgets (turn 23): strength bar (backing + fill) and area name,
+    // placed over the bottom-panel region (panel art lands there once P1
+    // renders). Deterministic bevy_ui boxes, unlike the border overlay.
+    commands.spawn((
+        Node {
+            position_type: PositionType::Absolute,
+            top: bevy::ui::px(600.0),
+            left: bevy::ui::px(40.0),
+            width: bevy::ui::px(320.0),
+            height: bevy::ui::px(24.0),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
+    ));
+    commands.spawn((
+        StrengthFill,
+        Node {
+            position_type: PositionType::Absolute,
+            top: bevy::ui::px(602.0),
+            left: bevy::ui::px(42.0),
+            width: bevy::ui::px(316.0),
+            height: bevy::ui::px(20.0),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.0, 0.667, 0.0, 0.9)),
+    ));
+    commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            top: bevy::ui::px(660.0),
+            left: bevy::ui::px(0.0),
+            right: bevy::ui::px(0.0),
+            justify_content: JustifyContent::Center,
+            ..default()
+        })
+        .with_children(|p| {
+            p.spawn((
+                Text::new(""),
+                TextFont { font_size: FontSize::Px(22.0), ..default() },
+                TextColor(Color::srgba(0.0, 1.0, 0.0, 1.0)),
+                TextShadow::default(),
+                AreaNameText,
             ));
         });
     // Message line: bottom centre band, hidden until a message fires.
@@ -3047,6 +3121,12 @@ struct HudText;
 /// "<keys> · <score %07d> · <strength tier> · <spirits destroyed>", top centre.
 #[derive(Component)]
 struct StatusText;
+/// P2: strength-bar fill width node (turn 23).
+#[derive(Component)]
+struct StrengthFill;
+/// P2: area-name text (turn 23).
+#[derive(Component)]
+struct AreaNameText;
 
 /// Decay the HUD timer and sync the Text2d entity.
 /// Bot decision + telemetry tick (runs before player_control): random-walk
@@ -3521,6 +3601,8 @@ fn hud_message_update(
 /// Persistent status line (top centre): the original's panel as one line.
 fn status_update(
     mut status_q: Query<&mut Text, With<StatusText>>,
+    mut fill_q: Query<&mut Node, With<StrengthFill>>,
+    mut name_q: Query<&mut Text, With<AreaNameText>>,
     gs: Res<GameState>,
     gd: Res<GameData>,
 ) {
@@ -3534,6 +3616,25 @@ fn status_update(
     for mut t in status_q.iter_mut() {
         if t.0 != line {
             t.0 = line.clone();
+        }
+    }
+    // P2: strength bar fill proportional to the shield tier (0..24).
+    let ratio = (gs.fcl.vars[61].clamp(0, 24) as f32) / 24.0;
+    let w = 4.0 + 312.0 * ratio;
+    for mut n in fill_q.iter_mut() {
+        n.width = bevy::ui::px(w);
+    }
+    // P2: area name from the game text table (AreaHeader::name_index).
+    if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
+        let name = gd
+            .strings
+            .get(a.name_index as usize)
+            .cloned()
+            .unwrap_or_default();
+        for mut t in name_q.iter_mut() {
+            if t.0 != name {
+                t.0 = name.clone();
+            }
         }
     }
 }
@@ -7013,7 +7114,7 @@ fn main() {
     // staying on the default avoids importing the openxr crate directly.
     app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
     app.add_systems(Startup, (setup, border_overlay_ui))
-        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update));
+        .add_systems(Update, (bot_tick, intro_update, intro_visibility, player_control, tick_group_anims, tick_sensors, tick_tracers, tick_crosshair_flash, version_title, portal_activation, portal_render, tick_aperture_offset, hud_message_update, status_update, border_follow_camera));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
