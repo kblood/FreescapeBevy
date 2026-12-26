@@ -1847,7 +1847,10 @@ fn setup(
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(10.0),
+            // Turn 34 (P2): VIEW_RECT is (40,32,280,152) of 320x200;
+            // at 1280x720 that is y 115..662, x 144..1152. HUD text lives
+            // inside the viewport, not over the border art.
+            top: bevy::ui::px(118.0),
             left: bevy::ui::px(0.0),
             right: bevy::ui::px(0.0),
             justify_content: JustifyContent::Center,
@@ -1868,8 +1871,8 @@ fn setup(
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(600.0),
-            left: bevy::ui::px(40.0),
+            top: bevy::ui::px(125.0),
+            left: bevy::ui::px(150.0),
             width: bevy::ui::px(320.0),
             height: bevy::ui::px(24.0),
             ..default()
@@ -1880,8 +1883,8 @@ fn setup(
         StrengthFill,
         Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(602.0),
-            left: bevy::ui::px(42.0),
+            top: bevy::ui::px(127.0),
+            left: bevy::ui::px(152.0),
             width: bevy::ui::px(316.0),
             height: bevy::ui::px(20.0),
             ..default()
@@ -1891,7 +1894,7 @@ fn setup(
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(660.0),
+            top: bevy::ui::px(630.0),
             left: bevy::ui::px(0.0),
             right: bevy::ui::px(0.0),
             justify_content: JustifyContent::Center,
