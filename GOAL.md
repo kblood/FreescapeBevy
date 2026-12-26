@@ -1490,3 +1490,8 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Dobbelt bjergkaede i billed 4 = skyboxens nedre kopi synlig fordi y=0 (kamera paa jordhoejde); ved y=14 kun eet band (scummvm_spawn270_y14.png).
 - Gul/cremet firkant i midten = gate-dor-panel (objekt 19, cream) - legit geometri; ved gate-posen saart fordi P0-pose以前 var i gal enhedsrum (nu rettet).
 - Border overlay world-space-forsog (nogen ChildOf) lykkedes ikke: sidekojoner/panel mangler fortsat headless; P1 forbliver env-gated.
+
+## Turn 27 (fortsat) - areal-skalaer afslort
+- Golden scale pr. areal: 1=1, 2=2, 3=6, 8=7 m.fl. (golden_objects.json): meters = raw*32/scale => raw = meters*scale/32.
+- Det forklarer hvorfor naiv raw=x8 kun gjaldt for areal 1 (scale 1). Haybarn (areal 3, scale 6) ligger i ~41x75 raw units; verificeret indendoes-pose (20,17,40,0) med ScummVM-capture (teal vaeg + hoesterave + grid).
+- Areal-navne: 3=HAY BARN, 4=MIZZARD S HUT, 5=STABLES, 6=GREAT HALL, 7=SKULLY, 9=NORTH PASSAGE.
