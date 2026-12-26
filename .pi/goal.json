@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T22:34:13Z turn 32: alle 6 par recapturet med ny skala + bjergpanorama; tools/make_compare.py (genbrugelig) genererer docs/spot-compare.html; siden renderet til brugergodkendelse.",
+  "note": "2026-12-26T22:34:53Z turn 33: tower-yaw 0 bekraeftet (90/180 matcher ikke; spejling mod ScummVM forbliver observe) . P4-dither afklaret som deferral: ScummVM ditherer i tinygl.java:480 naar r1!=r2 (colorPair-halve), men Castle saetter aldrig _colorMap/_colorPair i vor kilde-laesning; empirisk farve-tabel staar. Naeste: tekstur-pipeline til ground-checker eller P1-border.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -10,11 +10,11 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 32,
+  "turns": 33,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T22:34:13Z",
-  "nextAction": "Brugergodkendelse af 6 par; P4 flade-stipple; P2 eye-ikon.",
+  "updatedAt": "2026-12-26T22:34:53Z",
+  "nextAction": "Ground-checker tekstur (P4) eller P1-border mesh-fix; par-godkendelse.",
   "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
