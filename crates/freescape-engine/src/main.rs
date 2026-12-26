@@ -64,7 +64,7 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
 /// User-visible version: bump on every release the user installs (turn 86).
-pub const VERSION: &str = "0.9.4";
+pub const VERSION: &str = "0.9.5";
 
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
@@ -693,6 +693,10 @@ const CASTLE_MSG_WIN: u8 = 5;
 /// Mutable game state the FCL VM reads and writes.
 #[derive(Resource)]
 struct GameState {
+    /// Saved test spots (turn 16 user request): F5 stores the current pose,
+    /// F9 cycles through them; also env-driven for headless test runs.
+    spots: Vec<Spot>,
+    spot_idx: usize,
     fcl: FclState,
     /// Runtime visibility/destroyed overrides: (area, id).
     obj_states: HashMap<(u8, u8), ObjState>,
@@ -1351,6 +1355,8 @@ fn setup(
         .unwrap_or(gd.db.start_area);
 
     let mut gs = GameState {
+        spots: load_spots_from(&spots_path()),
+        spot_idx: 0,
         fcl: FclState::default(),
         obj_states: HashMap::new(),
         current_area: want,
@@ -2207,6 +2213,8 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     *gs = GameState {
         fcl: FclState::default(),
         obj_states: HashMap::new(),
+        spots: Vec::new(),
+        spot_idx: 0,
         current_area: gd.db.start_area,
         area_ids,
         areas,
@@ -2681,6 +2689,61 @@ fn set_hud(gs: &mut GameState, text: &str, secs: f32) {
 /// `bot/play-bot.js`: SAME input paths as a player, decisions from game
 /// state, structured telemetry ("play is just the vehicle for exercising
 /// the engine, not trying to win"). `--bot [seconds]` (default 120).
+/// A saved test spot: plain text line `name area x y z yaw_deg`. The text
+/// format is deliberate — a future ScummVM patch can fscanf the same file
+/// (turn 16: user wants saved spots usable as comparison test sites).
+#[derive(Clone, Debug, PartialEq)]
+struct Spot {
+    name: String,
+    area: u8,
+    x: f32,
+    y: f32,
+    z: f32,
+    yaw_deg: f32,
+}
+
+fn spots_path() -> std::path::PathBuf {
+    let exe = std::env::current_exe().unwrap_or_default();
+    exe.parent()
+        .unwrap_or(std::path::Path::new("."))
+        .join("saves")
+        .join("spots.txt")
+}
+
+fn load_spots_from(path: &std::path::Path) -> Vec<Spot> {
+    let Ok(txt) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    txt.lines()
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            Some(Spot {
+                name: it.next()?.to_string(),
+                area: it.next()?.parse().ok()?,
+                x: it.next()?.parse().ok()?,
+                y: it.next()?.parse().ok()?,
+                z: it.next()?.parse().ok()?,
+                yaw_deg: it.next()?.parse().ok()?,
+            })
+        })
+        .collect()
+}
+
+fn save_spots_to(path: &std::path::Path, spots: &[Spot]) {
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let mut out = String::new();
+    for s in spots {
+        out.push_str(&format!(
+            "{} {} {} {} {} {}
+",
+            s.name, s.area, s.x, s.y, s.z, s.yaw_deg
+        ));
+    }
+    let _ = std::fs::write(path, out);
+}
+
 #[derive(Resource)]
 struct BotState {
     active: bool,
@@ -3404,6 +3467,83 @@ fn player_control(
     bot: Res<BotState>,
     mut flash: ResMut<ShotFlash>,
 ) {
+    // Debug-only pose override for GPU readback spot checks:
+    // FREESCAPE_CAM="x,y,z,yaw_deg" places the player once at startup so a
+    // diag screenshot can verify a specific spot (house door, drawbridge)
+    // without growing the CLI surface.
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static POSE: AtomicBool = AtomicBool::new(false);
+        if !POSE.swap(true, Ordering::Relaxed) {
+            if let Ok(v) = std::env::var("FREESCAPE_CAM") {
+                let p: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
+                if p.len() >= 4 {
+                    player.pos = Vec3::new(p[0], p[1], p[2]);
+                    player.yaw = p[3].to_radians();
+                }
+            }
+        }
+    }
+    // Saved-spot hooks (turn 16): F5 stores the current pose as the next
+    // spot, F9 cycles through them; env hooks for headless runs.
+    if keys.just_pressed(KeyCode::F5) {
+        let spot_name = format!("spot{}", gs.spots.len() + 1);
+        let spot_area = gs.current_area;
+        gs.spots.push(Spot {
+            name: spot_name,
+            area: spot_area,
+            x: player.pos.x,
+            y: player.pos.y,
+            z: player.pos.z,
+            yaw_deg: player.yaw.to_degrees(),
+        });
+        save_spots_to(&spots_path(), &gs.spots);
+        println!(
+            "spot saved: {} ({} total)",
+            gs.spots.last().map(|s| s.name.clone()).unwrap_or_default(),
+            gs.spots.len()
+        );
+    }
+    if keys.just_pressed(KeyCode::F9) && !gs.spots.is_empty() {
+        gs.spot_idx = (gs.spot_idx + 1) % gs.spots.len();
+        let sp = gs.spots[gs.spot_idx].clone();
+        if gs.current_area != sp.area {
+            gs.current_area = sp.area;
+            let _ = area_data(&gd, &mut gs, sp.area);
+        }
+        player.pos = Vec3::new(sp.x, sp.y, sp.z);
+        player.yaw = sp.yaw_deg.to_radians();
+        gs.needs_rebuild = true;
+        println!("spot loaded: {} ({})", sp.name, sp.area);
+    }
+    #[cfg(debug_assertions)]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static SPOTENV: AtomicBool = AtomicBool::new(false);
+        if !SPOTENV.swap(true, Ordering::Relaxed) {
+            if let Ok(v) = std::env::var("FREESCAPE_SPOT_LOAD") {
+                let sp = gs.spots.iter().find(|s| s.name == v).cloned();
+                if let Some(sp) = sp {
+                    if gs.current_area != sp.area {
+                        gs.current_area = sp.area;
+                        let _ = area_data(&gd, &mut gs, sp.area);
+                    }
+                    player.pos = Vec3::new(sp.x, sp.y, sp.z);
+                    player.yaw = sp.yaw_deg.to_radians();
+                    gs.needs_rebuild = true;
+                }
+            }
+            if std::env::var("FREESCAPE_SPOT_DUMP").is_ok() {
+                for s in &gs.spots {
+                    println!(
+                        "SPOT {} {} {} {} {} {}",
+                        s.name, s.area, s.x, s.y, s.z, s.yaw_deg
+                    );
+                }
+            }
+        }
+    }
     // TEMP DIAG probe (top of player_control)
     #[cfg(debug_assertions)]
     {
@@ -4231,6 +4371,8 @@ fn smoke_spawn_audit() -> i32 {
         })
     };
     let mut gs = GameState {
+        spots: load_spots_from(&spots_path()),
+        spot_idx: 0,
         fcl: FclState::default(),
         obj_states: HashMap::new(),
         current_area: 1,
@@ -4926,6 +5068,8 @@ fn smoke() -> i32 {
 
                 // ── VM run over area + global condition blocks ────────
                 let mut gs = GameState {
+        spots: load_spots_from(&spots_path()),
+        spot_idx: 0,
                     fcl: FclState::default(),
                     obj_states: HashMap::new(),
                     current_area: area.area_id,
@@ -6774,6 +6918,8 @@ fn stub_game_state() -> GameState {
             fcl: FclState::default(),
             obj_states: HashMap::new(),
             current_area: 1,
+            spots: Vec::new(),
+            spot_idx: 0,
             area_ids: HashSet::new(),
             areas: HashMap::new(),
             needs_rebuild: false,
@@ -6810,6 +6956,24 @@ mod tests {
 
     fn rules_gs() -> GameState {
         stub_game_state()
+    }
+
+    /// Turn 16: spots round-trip through the text format.
+    #[test]
+    fn spots_round_trip() {
+        let path = std::env::temp_dir().join("freescape_spots_test.txt");
+        let spots = vec![Spot {
+            name: "gate".into(),
+            area: 1,
+            x: 64.0,
+            y: 1.75,
+            z: -94.0,
+            yaw_deg: 180.0,
+        }];
+        save_spots_to(&path, &spots);
+        let back = load_spots_from(&path);
+        assert_eq!(back, spots);
+        let _ = std::fs::remove_file(&path);
     }
 
     /// Turn 16: entrance Y sets feet level (fly-over vertical progression).

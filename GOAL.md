@@ -1410,3 +1410,19 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   Headless activations-goldens pinned til historisk eye 3.5, saa de forbliver
   sammenlignelige paa thaertoejde.
 - v0.9.4 installeret; 28/28 tests; --gate-walk PASS.
+
+### Turn 16 (slot) - kaedebredde + gemte steder (spots)
+
+- Drawbridge-kaederne (type 10, id 21/22): extrusionsbredde 2.0 world (~24 cm)
+  var for bred; JS vr-render.js korer dem som TubeGeometry tubeRad 1 ~ 7 cm:
+  sat til 0.58 world.
+- Gemte steder: F5 gemmer aktuel pose som spot<N>, F9 cykler; fil
+  <exe_dir>/saves/spots.txt med linjer `name area x y z yaw` (tekstformat
+  valgt sa en ScummVM-patch kan fscanfere samme fil). Env-hooks (debug):
+  FREESCAPE_SPOT_DUMP / FREESCAPE_SPOT_LOAD / FREESCAPE_CAM. Test
+  spots_round_trip; 29/29; --gate-walk PASS; v0.9.5 installeret.
+- Husdoren: uafklaret. Husklyngen har ingen vaeg-cubes; dørpyramiderne
+  51/52/53 er 0x0 (synlige) og strobe-doren i spawn-view er dem; husets
+  ploader 36/37/55/56 er 0xc0 og VISes foerst efter 12 aktiveringer af
+  plate 59 (data-paritet med JS). Sporg brugeren om 12-aktiveringer
+  afproeves, eller om en anden dor menes.

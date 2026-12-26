@@ -223,6 +223,17 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Saved test spots (turn 16)
+
+- F5 stores the current pose as the next spot (`spot<N>`), F9 cycles through
+  them; stored as plain text in `<exe_dir>/saves/spots.txt`, one line per
+  spot: `name area x y z yaw_deg`. Env hooks (debug builds):
+  `FREESCAPE_SPOT_DUMP=1` prints them, `FREESCAPE_SPOT_LOAD=<name>` applies
+  one at startup, `FREESCAPE_CAM="x,y,z,yaw_deg"` poses the camera for GPU
+  readback spot checks.
+- The text format is deliberate: a future ScummVM patch should fscanf the
+  same file so both engines can stand at identical test sites.
+
 ### Game data is NOT in git (turn 16 scrub)
 
 - `tests/data/CMEDF` + `CMLE` (Castle Master DOS assets) were committed from

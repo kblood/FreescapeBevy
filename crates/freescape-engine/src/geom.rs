@@ -268,7 +268,12 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     let mut verts = verts;
     if verts.len() == 2 {
         let ax = o.size_units.iter().position(|s| *s == 0).unwrap_or(0);
-        let w = 2.0f32;
+        // Chain diameter parity: JS vr-render.js renders type-10 lines (the
+        // drawbridge CHAINS, ids 21/22) as a TubeGeometry with tubeRad 1
+        // game unit ~ 7 cm thick; 1 m = 8.26 world units here, so 7 cm
+        // = 0.58. The first extrusion used 2.0 (~24 cm) and read as
+        // "too wide chains" in playtest (turn 16).
+        let w = 0.58f32;
         let (v0, v1) = (verts[0], verts[1]);
         let mut v0w = v0;
         let mut v1w = v1;
