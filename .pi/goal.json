@@ -1,5 +1,5 @@
 {
-  "status": "active",
+  "status": "blocked",
   "goal": "Parity-tuning på baggrund af bruger-playtest på N09: (1) Shot-feedback — synlig tracer + hit-feedback (JS-paritet: spawnShotTracer/flashShotFeedback). (2) Fælles N09-deploy (ground fill + tracer). (3) Bruger-retest. Derefter: startmenu, WebXR-milepæl 4, 3DCK-loader (5), Amiga/C64 (6).",
   "note": "2026-12-26 turn 88: brugerens port-model bekraeftet og indkodet - pladeskud (id 28) = TOGVIS 29/16/19/21/22: port aaben (panel 19 gemmes) + cinematic fly-over med bit 17. Rodsaag var en SYNC-SND-bredde-desync i fcl.rs (opcode 28 laeste ikke sin byte); parse nu identical m. JS over hele DB-en (36 SETVAR, 15 par - node-krydtjekkede). ScummVM 2026.4.1git bygget (freescape+SDL2) med startbat+skrivebordsgenvej mod CastMa. v0.9.1 installeret; --gate-walk PASS headless og fra install-kopien.",
   "steps": [
@@ -8,11 +8,11 @@
     "Deploy #6 til N09: hel freescape-data-crate + binaer (--gate-test/--gate-walk findes ikke der)",
     "Derefter: startmenu, WebXR-headset-test (milepael 4), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 15,
+  "turns": 16,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-25T15:33:06Z",
+  "updatedAt": "2026-12-26T00:32:42.415Z",
   "nextAction": "Bruger-retest på N09 med skarpere instruktion (turn 77): ved spawn er sigtekornet allerede på den blege plade (id 28) — skyd lige frem; portrammen skal forsvinde (TOGVIS), derefter gå igennem åbningen → areal 20. Vision er live — dybere visuelle tests kan nu køres direkte.",
-  "reason": "Trin (1) shot-feedback og (2) N09-deploy #5 er fuldført og verificeret. Vision er helhjertet løst: server-siden ('vision': 'dynamic' + genstart) og 4CE-siden (input ['text','image'] i pi-agent-config/models.json + models.runtime.json — den fil, T3's pi faktisk læser; ~/.pi/agent-versionen læses ikke) + pi-respawn; main-modellen ser nu selv billeder (verificeret turn 77 ved read af diag.bmp). Trin (3) er fortsat brugerens retest — nu med skarpere instruktion.",
+  "reason": "Turn 16: deploy #6 er staged (tools/deploy6-n09.md: bundle bb07be58 + verificeret tmpfiles-direct link + trin), men DESKTOP-N09QOSU er unreachable i T3-miloe-listen - deploy kan ikke koeres foer maskinen svarer. Bruger-retest af v0.9.1-portfixen (pladeskud -> port aaben) afventes paa 4CE. Shot-feedback-paritet er lukket (turn 62-71).",
   "next": "Retest-dom → milepæl lukket eller ny parity-cyklus; derefter startmenu/WebXR/3DCK/Amiga-C64."
 }
