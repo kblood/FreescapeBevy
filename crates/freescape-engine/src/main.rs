@@ -1718,11 +1718,17 @@ fn spawn_border_meshes(
             x = x2;
         }
     }
-    eprintln!("BORDERDBG buckets={} total_verts={}", buckets.len(), buckets.values().map(|v| v.len()).sum::<usize>());
-    for (c, v) in &buckets {
-        eprintln!("BORDERDBG bucket {:?} verts={}", c, v.len());
-        for q in v.chunks(6).take(3) {
-            eprintln!("BORDERDBG   quad {:?}", q);
+    if std::env::var("FREESCAPE_BORDER_DEBUG").is_ok() {
+        eprintln!(
+            "BORDERDBG buckets={} total_verts={}",
+            buckets.len(),
+            buckets.values().map(|v| v.len()).sum::<usize>()
+        );
+        for (c, v) in &buckets {
+            eprintln!("BORDERDBG bucket {:?} verts={}", c, v.len());
+            for q in v.chunks(6).take(3) {
+                eprintln!("BORDERDBG   quad {:?}", q);
+            }
         }
     }
     for (col, verts) in buckets {
