@@ -1,7 +1,7 @@
 {
   "status": "blocked",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T23:09:46Z turn 53: empirisk k-tabel pr. areal indkodet (1: 1/8, 2: 1/32, 3: 1/12, 8: 1/112) + FREESCAPE_SPOT_K env-override til fremtidige scans. Diff baseline forbedret: 9.4/9.4/14.1/13.8/6.7/17.4 (haybarn 20.4->17.4, tower 7.2->6.7).",
+  "note": "2026-12-26T23:11:26Z turn 54 suppler: brugerens sporgsmal om headless Bevy-tests: spotcap 'ours'-grenen koerte vinduesform (FREESCAPE_SHOT_QUIT uden headless driver) - nu saettes Window.visible=false nar FREESCAPE_SHOT_QUIT/FREESCAPE_DIAG er sat (bevy_winit behandler all-invisible som headless). DIAG-readback verifieret (exit 0, bmp 2.76 MB, 0 panics).",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,7 +13,7 @@
   "turns": 54,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T23:09:54Z",
+  "updatedAt": "2026-12-26T23:11:26Z",
   "nextAction": "Brugergodkendelse af 6 par; P4 post-process dither; haybarn indvendig framing rest.",
   "reason": "M7-acceptance kraver brugergodkendelse af de 6 spot-par paa docs/spot-compare.html (pixel-diff 6.7-17.4 pct). Teknisk rest: P4 screen-space dither (post-process). Sigtelig alt andet i M7 er goert: P0-P3 done, P4 delvis.",
   "next": "P0 -> P1 -> ... -> M7-lukket."

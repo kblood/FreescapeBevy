@@ -7407,6 +7407,10 @@ fn main() {
         primary_window: Some(Window {
             title: "FreescapeBevy — milestone 2b/3".into(),
             resolution: WindowResolution::new(1280, 720),
+            // Turn 54: headless capture requests must never pop a window
+            // on the user desktop; bevy_winit treats all-invisible as headless.
+            visible: !(std::env::var("FREESCAPE_SHOT_QUIT").is_ok()
+                || std::env::var("FREESCAPE_DIAG").is_ok()),
             ..default()
         }),
         ..default()
