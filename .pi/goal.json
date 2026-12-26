@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T20:30:35Z turn 21: border_diff.py (tools) kvantificerer overlay-mapping-fejlen: 89.9% mismatch, lodret kompression ~0.55x + manglende sidekojoner; decode selv pixel-eksakt mod ScummVM (9 probe-punkter). Overlay parkeret bag FREESCAPE_BORDER_OVERLAY.",
+  "note": "2026-12-26T20:32:14Z turn 22: syntetisk kalibreringsmoenster (FREESCAPE_BORDER_CAL) afloer overlay-transform: lodret 5 px/kilde-raekke (forventet 3.6) men bandefejr i midtersoejle (id 9/10) - mapping-problemet dybere ends; naeste tilgang: separat ortografisk 2D-kamera for overlay eller bevy_ui ImageNode-alpha-rewrite.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,8 +13,8 @@
   "turns": 22,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T20:30:40.387Z",
-  "nextAction": "P1 skridt 5: kalibrer camera-space quad-matematik (fov/near-clip/aspect/child-of) mod border_diff-curve; genaktiver overlay; derefter P2 HUD-widgete.",
+  "updatedAt": "2026-12-26T20:32:14Z",
+  "nextAction": "P1 skridt 6: overlay via separat ortografisk 2D-kamera (UiTargetCamera-naestnaesten) eller retget bevy_ui ImageNode alpha-path; verificer med border_diff.py; derefter P2.",
   "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
