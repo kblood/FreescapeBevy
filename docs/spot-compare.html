@@ -1,21 +1,62 @@
 <!doctype html>
-<html>
-<head><meta charset="utf-8"><title>Spot parity — ScummVM vs FreescapeBevy (turn 26)</title></head>
-<body style="font-family:var(--font-sans);color:var(--foreground)">
-<h3 style="margin:8px 0">Spot-paritet M7: venstre = ScummVM headless, højre = FreescapeBevy (samme spot + yaw-bro)</h3>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_spawn.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM spawn</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_spawn.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy spawn</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_gate.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM gate</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_gate.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy gate</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_landing.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM landing</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_landing.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy landing</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_hall.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM hall</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_hall.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy hall</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_tower.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM tower</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_tower.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy tower</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/scummvm_dungeon.png" style="width:100%;image-rendering:pixelated"><figcaption style="font-size:12px;color:var(--muted)">ScummVM dungeon</figcaption></figure>
-  <figure style="margin:0"><img src="C:/Devstuff/GameDev/FreescapeBevy/shots/ours_dungeon.png" style="width:100%"><figcaption style="font-size:12px;color:var(--muted)">FreescapeBevy dungeon</figcaption></figure>
-</div>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Castle Master - spot parity compare</title>
+<style>
+  body { font-family: sans-serif; margin: 16px; }
+  h1 { font-size: 18px; }
+  section { margin-bottom: 24px; }
+  h2 { font-size: 14px; margin: 8px 0; }
+  .pair { display: flex; gap: 12px; flex-wrap: wrap; }
+  figure { margin: 0; }
+  figcaption { font-size: 12px; margin-bottom: 4px; }
+  img { width: 480px; image-rendering: pixelated; border: 1px solid #555; }
+</style>
+</head>
+<body>
+<h1>Castle Master - 6 spot parity (ScummVM headless vs FreescapeBevy)</h1>
+    <section>
+      <h2>spawn</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_spawn.png" alt="scummvm spawn"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_spawn.png" alt="ours spawn"></figure>
+      </div>
+    </section>
+    <section>
+      <h2>gate</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_gate.png" alt="scummvm gate"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_gate.png" alt="ours gate"></figure>
+      </div>
+    </section>
+    <section>
+      <h2>landing</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_landing.png" alt="scummvm landing"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_landing.png" alt="ours landing"></figure>
+      </div>
+    </section>
+    <section>
+      <h2>hall</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_hall.png" alt="scummvm hall"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_hall.png" alt="ours hall"></figure>
+      </div>
+    </section>
+    <section>
+      <h2>tower</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_tower.png" alt="scummvm tower"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_tower.png" alt="ours tower"></figure>
+      </div>
+    </section>
+    <section>
+      <h2>haybarn</h2>
+      <div class="pair">
+        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_haybarn.png" alt="scummvm haybarn"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_haybarn.png" alt="ours haybarn"></figure>
+      </div>
+    </section>
 </body>
 </html>
