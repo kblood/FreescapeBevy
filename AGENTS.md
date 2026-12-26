@@ -240,6 +240,11 @@ through the closed drawbridge").
   `tools/cap.ps1 -PrintWindow`.
 - `tools/shot_gc.sh` after every capture round: shots/ is git-ignored and
   would otherwise pile up megabytes of stale captures.
+- ScummVM test spots arrive via env `FREESCAPE_SPOT_DATA="x,y,z,yaw"` (our
+  world units, Z-flipped; the capture script converts the spots.txt line)
+  because Common::File routes through SearchMan and cannot open arbitrary
+  paths. Headless capture: build ScummVM with `--opengl-mode=none` and run
+  with `SDL_VIDEODRIVER=dummy` + `FREESCAPE_SHOT_OUT=<bmp>`.
 - The ScummVM patches live OUTSIDE this repo (C:/Devstuff/GameDev/scummvm-src);
   reference copies of the four patched files are kept in `tools/scummvm-patch/`
   (freescape.cpp/.h, games/castle/castle.cpp, backends/platform/sdl/sdl.cpp):

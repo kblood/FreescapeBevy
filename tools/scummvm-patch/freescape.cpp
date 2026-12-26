@@ -1216,52 +1216,28 @@ void FreescapeEngine::beforeStarting() {}
 // TEST SPOTS (turn 16): stand at a named spot from the shared spots.txt so
 // this engine and FreescapeBevy can be compared at identical poses.
 void FreescapeEngine::applySpotByName(const char *sn) {
-	static const char *kSpotPaths[] = {
-	    "saves/spots.txt",
-	    "C:/Devstuff/Tools/Amiga-spil/ScummVM-CastleMaster/saves/spots.txt",
-	    "C:/Devstuff/GameDev/FreescapeBevy/tools/spots.txt",
-	};
-	Common::File spotFile;
-	for (uint i = 0; i < 3 && !spotFile.isOpen(); i++) {
-		spotFile.open(kSpotPaths[i]);
-	}
-	if (!spotFile.isOpen()) {
-		debugC(1, kFreescapeDebugMove, "TEST SPOT: no spots file found for %s", sn);
+	// TEST SPOTS (turn 16): the pose arrives via FREESCAPE_SPOT_DATA="x,y,z,yaw"
+	// (our engine's world units, Z-flipped) because Common::File routes through
+	// SearchMan and cannot open arbitrary user paths. The capture script reads
+	// the shared tools/spots.txt and converts the named line into this env var.
+	const char *data = getenv("FREESCAPE_SPOT_DATA");
+	if (!data) {
+		warning("TEST SPOT: %s requested but FREESCAPE_SPOT_DATA not set", sn);
 		return;
 	}
-	const int sz = (int)spotFile.size();
-	Common::String content(sz + 1, ' ');
-	if (sz > 0)
-		spotFile.read((byte *)&content[0], sz);
-	const char *p = content.c_str();
-	const char *endP = p + content.size();
-	while (p < endP) {
-		const char *nl = (const char *)memchr(p, '\n', (size_t)(endP - p));
-		const size_t lineLen = nl ? (size_t)(nl - p) : (size_t)(endP - p);
-		char lineBuf[128];
-		if (lineLen < sizeof(lineBuf)) {
-			memcpy(lineBuf, p, lineLen);
-			lineBuf[lineLen] = 0;
-			char nameBuf[64];
-			unsigned areaU = 0;
-			double x = 0, y = 0, z = 0, yaw = 0;
-			if (sscanf(lineBuf, "%63s %u %lf %lf %lf %lf", nameBuf, &areaU, &x, &y, &z, &yaw) == 6 &&
-			    strcmp(nameBuf, sn) == 0) {
-				// Space conversion: the spot file stores OUR world units
-				// (posUnits/scale, Z-flipped); ScummVM _position lives in
-				// entrance-origin space = posUnits*32/scale with UNflipped Z.
-				_position = Math::Vector3d(x * 32, y * 32, -z * 32);
-				_lastPosition = _position;
-				_rotation = Math::Vector3d(0, yaw, 0);
-				debugC(1, kFreescapeDebugMove,
-				       "TEST SPOT applied: %s -> (%.1f, %.1f, %.1f)", sn,
-				       _position.x(), _position.y(), _position.z());
-			}
-		}
-		if (!nl)
-			break;
-		p = nl + 1;
+	double x = 0, y = 0, z = 0, yaw = 0;
+	if (sscanf(data, "%lf,%lf,%lf,%lf", &x, &y, &z, &yaw) != 4) {
+		warning("TEST SPOT: bad FREESCAPE_SPOT_DATA '%s'", data);
+		return;
 	}
+	// Space conversion: ScummVM _position lives in entrance-origin space =
+	// posUnits*32/scale with UNflipped Z (traverseEntrance sets _position =
+	// entrance->getOrigin()). Our units are posUnits/scale, Z-flipped.
+	_position = Math::Vector3d(x, y, -z);
+	_lastPosition = _position;
+	_rotation = Math::Vector3d(0, yaw, 0);
+	warning("TEST SPOT applied: %s -> (%.1f, %.1f, %.1f)", sn,
+	        _position.x(), _position.y(), _position.z());
 }
 
 // Headless test capture (turn 16): dump the framebuffer as a 24-bit BMP so
