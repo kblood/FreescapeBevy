@@ -170,7 +170,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "P1 open item: verify the 8bitBinImage row byte budget against real CME.DAT; row 0 decodes, later rows mis-sync"]
     fn castle_border_decodes_when_data_present() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let path = root.join("tests/data/CME.DAT");
