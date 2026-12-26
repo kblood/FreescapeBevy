@@ -279,11 +279,16 @@ mod bg_tests {
         };
         let idx = decode_planar_rows(&data, 0, 18, 504).expect("bg frame decodes");
         assert_eq!(idx.len(), 1008 * 18);
-        // The frame is not blank: several distinct palette indices.
+        // Turn 31: correct planar decode shows the mountain palette:
+        // black sky (0), grey body (8) and white highlights (7); the last
+        // row is mostly mountain (7/8), the first rows are mostly sky.
         let mut seen = [false; 16];
         for &p in &idx {
             seen[(p & 0x0f) as usize] = true;
         }
-        assert!(seen.iter().filter(|&&s| s).count() >= 4, "bg frame too flat");
+        assert!(seen[0] && seen[7] && seen[8], "bg frame missing mountain palette");
+        let last: Vec<u8> = idx[17 * 1008..18 * 1008].to_vec();
+        let mtn = last.iter().filter(|&&v| v == 7 || v == 8).count();
+        assert!(mtn > last.len() / 2, "bg last row not mountain");
     }
 }
