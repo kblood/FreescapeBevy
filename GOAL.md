@@ -1316,3 +1316,31 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   yaw 220°, the mirror about 270° of the old 320°; the flipped GPU
   readback confirms a full scene at the spawn).
 - Smoke still EXIT=0 (103/104 areas reachable, 21 unit tests green).
+
+### Turn 88 (2026-12-26) — SYNC-SND-bredde-fix: portåben går nu an ved skud
+
+- **Brugerreport**: "Man kan ikke komme ind i borgen uden at skyde den open."
+  Datasandboxen lovede ikke det — indtil vi lappede parseren mod JS:
+  `fcl_dump` fik `hexdump`/`norm`/`stats`-tilstande, og en node-harnes kørte
+  **JS' parseFCLCondition på præcis de samme bytes** som vores `parse_fcl`.
+  Diff for area 1: vores parse desyncede efter SYNC-SND (opcode 28): armen
+  læste ikke sin lyd-id-byte, så hver subsequent instruktion skiftede
+  position — pladens fire TOGVIS (16/19/21/22) blev til toTOGVIS 22 + affald.
+- **Retten**: `fcl.rs` opcode-28-armen læser nu `source = bytes[bp]; bp += 1`.
+  Herefter **identisk parse mod JS for hele area 1** (108/108 linjer) og de
+  samme SETVAR-statistik over **hele DB'en** (36 stk, 15 histogram-par —
+  node-krydtjekkede identisk). De 7 ekstra SETVAR i den gamle golden var
+  desync-artefakter; `golden_fcl.rs` opdateret til de JS-verificerede tal.
+- **Portstådhed**: pladeskud (id 28) = TOGVIS 29,16,19,21,22 → panel 19 gemmes
+  (gennemkørsel åben), broplade 16 vises; med bit 17 (stående på broen) kører
+  cinematic-kæden 32/33/34/2,23/54/55 ovenpå. Begge brugerudsagn holder nu.
+- **Trap-fakta**: id 3 (drown) er et y=0-plan over hele adgangen (x 26..102,
+  z −102..−26 i raw/32-enheder) — til fods dør man; den gamle rute overlevede
+  fordi bropladen (y≈1) står over planen. `--gate-walk` står derfor på broen.
+- **Verifikation**: 25 engine-tests + alle data-goldens grønne; `--gate-walk`
+  PASSer headless og fra den installerede kopi (v0.9.1): aktiver ×12 → bro →
+  pladeskud → portåben → area 2. Release 0.9.1 installeret på 4CE.
+- **ScummVM-sammenligning**: SDL2-buildet genoptaget baggrundsmæssigt;
+  fejlen var `$(SHELL)` med mellemrum i stien (Git's usr/bin) — fix:
+  `PATH` med Git's bin + `mingw32-make SHELL=sh`. SDL2 kompilerer nu;
+  ScummVM-configure/make følger i samme kæde.

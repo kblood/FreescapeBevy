@@ -64,7 +64,7 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
 /// User-visible version: bump on every release the user installs (turn 86).
-pub const VERSION: &str = "0.9.0";
+pub const VERSION: &str = "0.9.1";
 
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
@@ -3036,9 +3036,9 @@ fn gate_tick(
                     }
                 }
                 1 => {
-                    // Walk ONTO the bridge slab (id 16, invisible at start but
-                    // solid+triggering): standing on it latches bit 17 via
-                    // SETBIT[Collided] — the bridge-standing state.
+                    // Stand ON the bridge slab (raw/32 units): the slab top is
+                    // y≈1, above the id-3 ground trap plate (y=0, spans the
+                    // whole approach), and latches bit 17 (SETBIT on Collided).
                     let d = Vec3::new(64.0 - player.pos.x, 0.0, -98.5 - player.pos.z);
                     if d.length() > 0.3 {
                         player.yaw = (-d.x).atan2(-d.z);
@@ -3051,32 +3051,31 @@ fn gate_tick(
                     }
                 }
                 2 => {
-                    // Shoot the plaque (id 28) while standing on the bridge:
-                    // bit 17 set -> BITNOTEQ[Shot 17,1] passes -> the GOTO
-                    // chain 32/33/34/2,23 flies over the wall (the special
-                    // bridge-standing sequence).
+                    // Shoot the plaque: TOGVIS 16/19/21/22 opens the gate
+                    // (panel 19 hides) and, with bit 17 set, the cinematic
+                    // fly-over chain runs into the castle.
+                    let d = Vec3::new(68.5 - player.pos.x, 7.5 - player.pos.y, -94.0 - player.pos.z);
+                    player.yaw = (-d.x).atan2(-d.z);
+                    player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
                     if !bot.gate_init[2] {
-                        let d = Vec3::new(68.5 - player.pos.x, 7.5 - player.pos.y, -94.0 - player.pos.z);
-                        player.yaw = (-d.x).atan2(-d.z);
-                        player.pitch = (d.y / d.length()).asin().clamp(-1.2, 1.2);
                         bot.gate_init[2] = true;
                         bot.shoot_now = true;
+                    }
+                    if bot.walk_sec > 2 {
                         bot.walk_sec = 0;
                         bot.walk_phase = 3;
                     }
-                }
-                _ => {
+                }                _ => {
                     bot.fwd = false;
                     bot.shoot_now = false;
                     if gs.current_area != 1 {
                         println!(
-                            "gate-walk: PASS — hole shot (bit 30) teleported to area {}",
+                            "gate-walk: PASS — gate opened (plaque shot) and walked into area {}",
                             gs.current_area
                         );
                         std::process::exit(0);
                     }
-                }
-            }
+                }            }
             // The id-3 plate is a drown trap BY DATA in the original too
             // (JS fcl_parser.js signExtend8bit → ADDVAR shield −128; prints
             // "AAAAAARRRGH!/GLUG GLUG GLUG"; GOTO 1,42). The foot route to
@@ -6846,19 +6845,14 @@ mod tests {
             "test-open",
             &mut sfx,
         );
-        // Obj 22 loads invisible (flags 0x80); the plaque shot toggles it
-        // visible — the gate's visible response to the shot (which exact
-        // panel reads as "open" is a design follow-up; the data toggles 22).
-        let before = gs.areas[&1]
-            .default_states
-            .get(&22)
-            .map(|s| s.invisible)
-            .unwrap_or(false);
-        let after = gs.obj_states.get(&(1, 22)).map(|s| s.invisible).unwrap_or(before);
-        assert_ne!(
-            before, after,
-            "plaque shot toggles gate object 22 (gate responds to the shot)"
-        );
+        // Turn 87 parser fix (SYNC-SND width desync): the plaque shot runs
+        // TOGVIS 29,16,19,21,22 — the gate OPENS: panel 19 hides (passage),
+        // bridge slab 16 shows, frame parts 21/22 toggle. Assert the data
+        // truth: 19 invisible + 16 visible after the shot, no teleport.
+        let inv19 = gs.obj_states.get(&(1, 19)).map(|s| s.invisible);
+        assert_eq!(inv19, Some(true), "plaque shot hides gate panel 19");
+        let inv16 = gs.obj_states.get(&(1, 16)).map(|s| s.invisible);
+        assert_eq!(inv16, Some(false), "plaque shot reveals bridge slab 16");
         assert_eq!(gs.current_area, 1, "no fly-over chain without bit 17");
 
         // Special route: standing on the bridge (bit 17) → fly-over chain.
@@ -6872,13 +6866,16 @@ mod tests {
             "test-flyover",
             &mut sfx,
         );
-        // OPEN QUESTION (turn 85): with bits[17]=1 set directly the fly-over
-        // chain still skips in this harness, while the headless walk run (bit
-        // 17 set via standing on slab 16) executed it. The disagreement is a
-        // SETBIT/BITNOTEQ index-alignment question in the VM — next turn's
-        // investigation, not asserted here until settled.
-        let _flyover = (gs.fcl.bits[17], gs.current_area);
-        assert_eq!(_flyover.0, 1, "bit 17 visible to the stream");
+        // With bit 17 armed the BITNOTEQ guard passes and the cinematic
+        // fly-over chain runs (turn 87: parse fix also fixed the guard
+        // alignment — the chain now executes in this harness too).
+        let cin = gs.cinematic.as_ref().expect("bit 17 armed: fly-over chain detected");
+        assert_eq!(
+            cin.steps,
+            vec![(1, 32), (1, 33), (1, 34), (2, 23), (2, 54), (2, 55)],
+            "fly-over chain hops (engine paces them via cinematic)"
+        );
+        assert_eq!(gs.current_area, 1, "cinematic applies later via player_control");
     }
 
     /// User playtest 2026-12-24: shooting the hole in the wall by the gate

@@ -223,6 +223,21 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### FCL parity harness + gate truth (turn 88)
+
+- `fcl_dump` modes: `stream <area> <id>` (incl. raw hex), `norm <area>`
+  (one line per instruction), `hexdump [all|<area>]` (raw bytes per object +
+  condition blocks + globals as JSON), `stats` (SETVAR histogram over the DB),
+  `trace`. The node side (`parseFCLCondition` in `web-release/castlemaster-vr/
+  fcl_parser.js`) is the parser source of truth: diff `norm` output against
+  the JS parse before trusting any FCL decode.
+- Opcode 28 (SYNC SND) carries one argument byte; skipping it desyncs the
+  whole stream (fixed in `fcl.rs`). Golden FCL counts are JS-verified.
+- Gate route truth: plaque (id 28) shot toggles 29/16/19/21/22 — panel 19
+  hiding is the visible gate opening; standing on bridge slab 16 (bit 17)
+  adds the cinematic fly-over chain. The id-3 drown plate is a y=0 plane over
+  the whole ground approach: walk routes must stay on slab height or avoid it.
+
 ### Git remote (turn 87)
 
 `origin` = https://github.com/kblood/FreescapeBevy.git (PRIVATE, branch

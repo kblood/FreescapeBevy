@@ -238,6 +238,11 @@ pub fn parse_fcl(bytes: &[u8]) -> Vec<FclInstruction> {
                 bp += 1;
             }
             28 => {
+                // SYNC SND carries a sound-id argument (JS fcl_parser.js:
+                // args [sound]); skipping the byte desynced every later
+                // instruction of the stream (turn 87 gate decode).
+                instr.source = bytes[bp] as u16;
+                bp += 1;
                 instr.additional = 1; // sync sound marker
             }
             _ => {

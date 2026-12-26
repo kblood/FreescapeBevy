@@ -167,22 +167,22 @@ fn test_setvar_usage_golden() -> Result<()> {
         scan(&blk, false);
     }
 
-    // Totals + index ranges.
-    assert_eq!(total_setvar, 43, "SETVAR instruction count drift");
+    // Totals + index ranges. Turn 87: the SYNC-SND (op 28) width fix removed
+    // 7 desync-artefact SETVARs; 36 is the JS-parser-verified count
+    // (node stats over the whole DB, histogram identical pair-for-pair).
+    assert_eq!(total_setvar, 36, "SETVAR instruction count drift");
     assert_eq!(max_var, 242, "max var index drift — INITIAL_VARS must stay above this");
     assert!(max_var < (freescape_data::fcl_vm::INITIAL_VARS as u16), "var index exceeds initial table");
     assert_eq!(max_bit, 222, "max bit index drift");
 
-    // Object-level SETVAR histogram (area/global blocks carry the remaining 8).
+    // Object-level SETVAR histogram (area/global blocks carry the rest).
+    // JS-verified turn 87: (29,131)/(162,117)/(197,*)/(218,*) were desync
+    // artefacts of the missing SYNC-SND argument byte and are gone.
     let expected: &[((u16, i32), usize)] = &[
         ((1, 1), 1), ((7, 1), 1), ((8, 60), 1), ((11, 1), 1), ((12, 1), 1),
-        // v29 = raw shield write above max (131) — table stores raw, mirrors clamp.
-        ((29, 131), 1),
         // v32 = staged key pickup (engine CASTLE_VAR_LAST_KEY) — key collection.
         ((32, 1), 3), ((32, 2), 3), ((32, 3), 2), ((32, 4), 3), ((32, 5), 2),
         ((32, 6), 2), ((32, 7), 2), ((32, 8), 2), ((32, 9), 2), ((32, 10), 3),
-        // High indices that used to wrap into low slots via `% 64`.
-        ((162, 117), 2), ((197, 16), 1), ((197, 17), 1), ((218, 198), 1), ((218, 234), 1),
     ];
     let mut keys: Vec<_> = pairs.keys().copied().collect();
     keys.sort();
