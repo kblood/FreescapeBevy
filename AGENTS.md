@@ -223,6 +223,16 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### Game data is NOT in git (turn 16 scrub)
+
+- `tests/data/CMEDF` + `CMLE` (Castle Master DOS assets) were committed from
+  milestone 0 and went public with the repo; history was rewritten
+  (filter-branch) and the files git-ignored. Fresh clones: run
+  `tools/fetch-cm-data.sh` (copies from `C:\Modding\CastleMaster\CastMa`)
+  before `cargo test` — the golden tests read those two files.
+- Never bundle `--all` for sharing: local `refs/t3/*` session checkpoints may
+  still reference pre-scrub commits. Share `master`-only bundles.
+
 ### ScummVM comparison build (turn 88)
 
 - Built with the portable toolchain under `C:\Devstuff\Tools\portable`

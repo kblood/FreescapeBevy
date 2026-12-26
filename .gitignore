@@ -11,3 +11,5 @@ cmp.py
 live*.png
 shots/
 selftest*.png
+tests/data/CMEDF
+tests/data/CMLE
