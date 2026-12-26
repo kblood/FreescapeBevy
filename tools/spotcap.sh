@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# spotcap.sh (turn 16): one-command parity capture pipeline.
+#
+# Replaces the ad-hoc env-var dance: reads the shared tools/spots.txt and
+# drives BOTH engines headless at the same named spot, dumping frames:
+#   ScummVM (patched debug build): SDL_VIDEODRIVER=dummy, FREESCAPE_SPOT_LOAD,
+#     FREESCAPE_SPOT_AREA, FREESCAPE_SPOT_DATA, FREESCAPE_SHOT_OUT -> BMP
+#   FreescapeBevy: FREESCAPE_SPOT_LOAD + FREESCAPE_SHOT_QUIT -> shots/diag.bmp
+# Each BMP is converted to PNG next to it; the BMP is removed afterwards
+# (tools/shot_gc.sh handles the rest of the retention policy).
+#
+# usage:
+#   tools/spotcap.sh --spot spawn [--engine scummvm|ours|both] [--outdir shots]
+#   tools/spotcap.sh --all
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SPOTS="$ROOT/tools/spots.txt"
+ENGINE=both
+SPOT=""
+OUT="$ROOT/shots"
+mkdir -p "$OUT"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --engine) ENGINE="$2"; shift 2 ;;
+    --spot)   SPOT="$2"; shift 2 ;;
+    --all)    SPOT=""; shift ;;
+    --outdir) OUT="$2"; shift 2 ;;
+    *) echo "spotcap: unknown arg $1" >&2; exit 2 ;;
+  esac
+done
+[ -f "$SPOTS" ] || { echo "spotcap: missing $SPOTS" >&2; exit 1; }
+
+names="$(awk '{print $1}' "$SPOTS")"
+if [ -n "$SPOT" ]; then
+  names="$SPOT"
+fi
+
+SCUMMVM_EXE="C:/Devstuff/Tools/portable/scummvm-install/bin/scummvm.exe"
+SCUMMVM_CWD="C:/Devstuff/Tools/Amiga-spil/ScummVM-CastleMaster"
+OURS_EXE="$ROOT/target/fixbuild/debug/freescape-engine.exe"
+
+bmp2png() { # $1 = bmp path, $2 = png path
+  local wbmp wpng
+  wbmp="$(cygpath -w "$1")"
+  wpng="$(cygpath -w "$2")"
+  powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; \$b=[System.Drawing.Bitmap]::FromFile('$wbmp'); \$b.Save('$wpng', [System.Drawing.Imaging.ImageFormat]::Png); \$b.Dispose()" 2>/dev/null
+  rm -f "$1"
+}
+
+for name in $names; do
+  line="$(awk -v s="$name" '$1==s' "$SPOTS")"
+  if [ -z "$line" ]; then
+    echo "spotcap: no spot named '$name' in $SPOTS" >&2
+    continue
+  fi
+  read -r _ area x y z yaw <<< "$line"
+  data="$x,$y,$z,$yaw"
+  if [ "$ENGINE" = "scummvm" ] || [ "$ENGINE" = "both" ]; then
+    ( cd "$SCUMMVM_CWD" \
+      && SDL_VIDEODRIVER=dummy \
+         FREESCAPE_SPOT_LOAD="$name" \
+         FREESCAPE_SPOT_AREA="$area" \
+         FREESCAPE_SPOT_DATA="$data" \
+         FREESCAPE_SHOT_OUT="$OUT/scummvm_$name.bmp" \
+         "$SCUMMVM_EXE" --path="C:\Modding\CastleMaster\CastMa" --auto-detect \
+         > /tmp/spotcap_scummvm.log 2>&1 )
+    if [ -f "$OUT/scummvm_$name.bmp" ]; then
+      bmp2png "$OUT/scummvm_$name.bmp" "$OUT/scummvm_$name.png"
+      echo "spotcap: scummvm $name -> $OUT/scummvm_$name.png"
+    else
+      echo "spotcap: scummvm $name FAILED (see /tmp/spotcap_scummvm.log)" >&2
+    fi
+  fi
+  if [ "$ENGINE" = "ours" ] || [ "$ENGINE" = "both" ]; then
+    ( cd "$ROOT" \
+      && FREESCAPE_NO_INTRO=1 FREESCAPE_DIAG=1 FREESCAPE_SHOT_QUIT=1 \
+         FREESCAPE_SPOT_LOAD="$name" \
+         "$OURS_EXE" > /tmp/spotcap_ours.log 2>&1 )
+    if [ -f "$ROOT/shots/diag.bmp" ]; then
+      mv "$ROOT/shots/diag.bmp" "$OUT/ours_$name.bmp"
+      bmp2png "$OUT/ours_$name.bmp" "$OUT/ours_$name.png"
+      echo "spotcap: ours $name -> $OUT/ours_$name.png"
+    else
+      echo "spotcap: ours $name FAILED (see /tmp/spotcap_ours.log)" >&2
+    fi
+  fi
+done
