@@ -1347,6 +1347,107 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
 /// colour (<= 16 meshes) so plain ColorMaterials work without any texture
 /// upload path. Transparent = palette index 0 or inside VIEW_RECT.
 #[derive(Component)]
+/// Marker for the mountain-panorama skybox walls (P3, turn 24).
+struct Skybox;
+
+/// P3: build the DOS Castle Master mountain panorama as world-space walls.
+/// Source: the 1008x18 RLE frame ScummVM loads via loadFrameFromPlanes(504,18)
+/// from the unpacked CME.EXE (stream offset 0x1C700); tests/data/BG_RAW.bin
+/// holds the dumped blob until unpackEXE is ported.
+fn spawn_skybox(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+) {
+    let mut blob: Option<Vec<u8>> = None;
+    for dir in [data_dir(), data_dir().join("../../tests/data")] {
+        if let Ok(b) = std::fs::read(dir.join("BG_RAW.bin")) {
+            blob = Some(b);
+            break;
+        }
+    }
+    let Some(blob) = blob else { return };
+    let Some(idx) = freescape_data::bin_img::decode_rows_w(&blob, 0, 18, 1008) else {
+        return;
+    };
+    const WALL: f32 = 81280.0;
+    const HT: f32 = 8128.0;
+    const ROWS: usize = 36; // two vertical copies of the 18-row art
+    const UW: usize = 403; // u-window per wall (ScummVM u 0..0.4 of 1008)
+    let mut buckets: Vec<Vec<[f32; 3]>> = vec![Vec::new(); 16];
+    let mut push_quad = |b: &mut Vec<[f32; 3]>, a: [f32; 3], c: [f32; 3], d: [f32; 3], e: [f32; 3]| {
+        b.push(a); b.push(c); b.push(d);
+        b.push(a); b.push(d); b.push(e);
+    };
+    for wall in 0..4u8 {
+        for r in 0..ROWS {
+            let art = r % 18;
+            let y0 = HT - r as f32 * (2.0 * HT / ROWS as f32);
+            let y1 = y0 - 2.0 * HT / ROWS as f32;
+            let mut x = 0usize;
+            while x < UW {
+                let c = idx[art * 1008 + x] & 0x0f;
+                let mut x2 = x + 1;
+                while x2 < UW && (idx[art * 1008 + x2] & 0x0f) == c {
+                    x2 += 1;
+                }
+                if c != 0 {
+                    let u0 = x as f32 - UW as f32 / 2.0;
+                    let u1 = x2 as f32 - UW as f32 / 2.0;
+                    let mut b = buckets[c as usize].clone();
+                    match wall {
+                        0 => push_quad(&mut b, [u0, y0, -WALL], [u1, y0, -WALL], [u1, y1, -WALL], [u0, y1, -WALL]),
+                        1 => push_quad(&mut b, [u1, y0, WALL], [u0, y0, WALL], [u0, y1, WALL], [u1, y1, WALL]),
+                        2 => push_quad(&mut b, [-WALL, y0, u1], [-WALL, y0, u0], [-WALL, y1, u0], [-WALL, y1, u1]),
+                        _ => push_quad(&mut b, [WALL, y0, u0], [WALL, y0, u1], [WALL, y1, u1], [WALL, y1, u0]),
+                    }
+                    buckets[c as usize] = b;
+                }
+                x = x2;
+            }
+        }
+    }
+    for (c, verts) in buckets.into_iter().enumerate() {
+        if verts.is_empty() {
+            continue;
+        }
+        let m = Mesh::new(
+            bevy::render::render_resource::PrimitiveTopology::TriangleList,
+            bevy::asset::RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts.clone())
+        .with_inserted_attribute(
+            Mesh::ATTRIBUTE_NORMAL,
+            vec![[0.0_f32, 0.0, 1.0]; verts.len()],
+        );
+        let handle = meshes.add(m);
+        let mat = materials.add(StandardMaterial {
+            base_color: Color::srgb(
+                freescape_data::bin_img::EGA_PALETTE[c][0] as f32 / 255.0,
+                freescape_data::bin_img::EGA_PALETTE[c][1] as f32 / 255.0,
+                freescape_data::bin_img::EGA_PALETTE[c][2] as f32 / 255.0,
+            ),
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        });
+        commands.spawn((Skybox, Mesh3d(handle), MeshMaterial3d(mat)));
+    }
+}
+
+/// Keep the skybox walls centred on the camera (ScummVM translates the cube
+/// by the camera position each frame).
+fn skybox_follow(
+    cam_q: Query<&Transform, With<MainCam>>,
+    mut sky_q: Query<&mut Transform, With<Skybox>>,
+) {
+    let Ok(ct) = cam_q.single() else { return };
+    for mut st in sky_q.iter_mut() {
+        st.translation = ct.translation;
+    }
+}
+
+#[derive(Component)]
 struct BorderOverlay;
 
 /// Turn 23 diagnostic: bevy_ui ImageNode overlay with an OPAQUE RED node
@@ -1636,8 +1737,16 @@ fn setup(
 
 
     let sky = ad.sky;
+    let aspect = windows.width() / windows.height().max(1.0);
     let cam_ent = commands.spawn((
         Camera3d::default(),
+        Projection::Perspective(bevy::camera::PerspectiveProjection {
+            fov: 45.0_f32.to_radians(),
+            aspect_ratio: aspect,
+            near: 0.1,
+            far: 300000.0,
+            near_clip_plane: Default::default(),
+        }),
             Camera {
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
                 ..default()
@@ -1654,6 +1763,14 @@ fn setup(
     // curve in its output). Decode itself is verified pixel-exact against
     // ScummVM. Next session: calibrate the camera-space quad math (fov/near
     // clip/aspect) against border_diff before re-enabling.
+    // P3 (turn 24): mountain-panorama skybox. ScummVM draws the DOS
+    // background frame (CME.EXE unpacked stream 0x1C700, 1008x18 RLE) as a
+    // cube +/-81280 around the camera; each wall shows u 0..0.4 (403 px) and
+    // the art's mid-row lands on the horizon. World-space walls re-centred on
+    // the camera every frame (deterministic, no ChildOf).
+    if std::env::var("FREESCAPE_SKYBOX").as_deref() != Ok("0") {
+        spawn_skybox(&mut commands, &mut meshes, &mut materials);
+    }
     if std::env::var("FREESCAPE_BORDER_OVERLAY").is_ok() {
         spawn_border_meshes(&mut commands,
         &mut meshes,
@@ -7138,7 +7255,7 @@ fn main() {
                 p2_widgets_update,
             ),
         )
-        .add_systems(Update, player_control);
+        .add_systems(Update, (skybox_follow, player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture

@@ -81,7 +81,7 @@ fn decode_row(data: &[u8], pos: &mut usize, out: &mut [u8], w: usize, row: usize
     let mut bit = 1u8;
     for _plane in 0..4 {
         let mut pixels = 0usize;
-        while pixels < SCREEN_W {
+        while pixels < w {
             let n = exec_command(data, pos, out, w, row, pixels, bit)?;
             pixels += n;
         }
@@ -99,14 +99,34 @@ pub fn decode_8bit_bin_image(data: &[u8], offset: usize) -> Option<Vec<u8>> {
 
 /// Same decoder with an explicit row count (unit tests decode one row).
 pub fn decode_8bit_bin_image_rows(data: &[u8], offset: usize, rows: usize) -> Option<Vec<u8>> {
+    decode_rows_w(data, offset, rows, SCREEN_W)
+}
+
+/// Turn 24: decoder with an explicit pixel width. The DOS Castle Master
+/// mountain panorama is a 1008x18 frame at CME.DAT offset 0x1C700
+/// (ScummVM `loadFrameFromPlanes(stream, 504, 18)` - 504 bytes/row = 1008
+/// 4-bit px). Same RLE/4-plane semantics as the border, only the width
+/// differs.
+pub fn decode_rows_w(
+    data: &[u8],
+    offset: usize,
+    rows: usize,
+    w: usize,
+) -> Option<Vec<u8>> {
     let mut pos = offset;
-    let _image_size = u16::from_be_bytes([*data.get(pos)?, *data.get(pos + 1)?]) as usize;
-    pos += 2;
-    let mut out = vec![0u8; SCREEN_W * rows];
-    for row in 0..rows {
-        decode_row(data, &mut pos, &mut out, SCREEN_W, row)?;
+    let raw_size = u16::from_be_bytes([*data.get(pos)?, *data.get(pos + 1)?]) as usize;
+    // Turn 24: the mountain-panorama frame carries a zero size field (ScummVM
+    // loadFrameFromPlanes never reads one). Treat zero as "no size field".
+    let has_size = raw_size != 0;
+    if has_size {
+        pos += 2;
     }
-    if pos - offset - 2 != _image_size {
+    let mut out = vec![0u8; w * rows];
+    for row in 0..rows {
+        decode_row(data, &mut pos, &mut out, w, row)?;
+    }
+    let consumed = pos - offset - if has_size { 2 } else { 0 };
+    if has_size && consumed != raw_size {
         return None; // size mismatch: not a well-formed image
     }
     Some(out)
@@ -211,4 +231,29 @@ pub fn border_rgba(cme_dat: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
         }
     }
     Some((SCREEN_W, SCREEN_H, rgba))
+}
+
+#[cfg(test)]
+mod bg_tests {
+    use super::*;
+
+    /// Turn 24: the DOS mountain panorama decodes at CME.DAT 0x1C700 with
+    /// width 1008 (ScummVM loadFrameFromPlanes(504, 18) = 504 bytes/row).
+    #[test]
+    fn castle_background_frame_decodes() {
+        // Blob dumped from the unpacked CME.EXE stream at 0x1C700 (turn 24):
+        // the raw 0x2370 bytes of the 1008x18 mountain panorama frame.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/data/BG_RAW.bin");
+        let Ok(data) = std::fs::read(path) else {
+            return; // blob not dumped yet
+        };
+        let idx = decode_rows_w(&data, 0, 18, 1008).expect("bg frame decodes");
+        assert_eq!(idx.len(), 1008 * 18);
+        // The frame is not blank: several distinct palette indices.
+        let mut seen = [false; 16];
+        for &p in &idx {
+            seen[(p & 0x0f) as usize] = true;
+        }
+        assert!(seen.iter().filter(|&&s| s).count() >= 4, "bg frame too flat");
+    }
 }
