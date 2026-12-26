@@ -1370,8 +1370,11 @@ fn spawn_skybox(
     let Some(idx) = freescape_data::bin_img::decode_rows_w(&blob, 0, 18, 1008) else {
         return;
     };
-    const WALL: f32 = 81280.0;
-    const HT: f32 = 8128.0;
+    // Turn 24: scaled into the default camera far plane. Angular sizes match
+    // ScummVM's 81280/8128 cube (same ratios); the band height is calibrated
+    // against the mountain band in the ScummVM spawn capture (~1.7 deg).
+    const WALL: f32 = 900.0;
+    const HT: f32 = 13.4;
     const ROWS: usize = 36; // two vertical copies of the 18-row art
     const UW: usize = 403; // u-window per wall (ScummVM u 0..0.4 of 1008)
     let mut buckets: Vec<Vec<[f32; 3]>> = vec![Vec::new(); 16];
@@ -1392,8 +1395,10 @@ fn spawn_skybox(
                     x2 += 1;
                 }
                 if c != 0 {
-                    let u0 = x as f32 - UW as f32 / 2.0;
-                    let u1 = x2 as f32 - UW as f32 / 2.0;
+                    // ScummVM maps the u-window across the FULL face width
+                    // (2*WALL), so stretch the 403-px window over it.
+                    let u0 = (x as f32 / UW as f32 - 0.5) * 2.0 * WALL;
+                    let u1 = (x2 as f32 / UW as f32 - 0.5) * 2.0 * WALL;
                     let mut b = buckets[c as usize].clone();
                     match wall {
                         0 => push_quad(&mut b, [u0, y0, -WALL], [u1, y0, -WALL], [u1, y1, -WALL], [u0, y1, -WALL]),
@@ -1435,15 +1440,26 @@ fn spawn_skybox(
     }
 }
 
+/// Camera pose mirror: player_control writes it, skybox_follow reads it.
+/// (A &Transform param next to &mut Transform in one system trips bevy
+/// B0001 even with disjoint With<> filters, so the hand-off goes via a
+/// resource.)
+#[derive(Resource, Default)]
+struct CamPose(Transform);
+
+/// Mirror the camera transform into CamPose so skybox_follow never needs a
+/// second Transform param in the same system (bevy B0001).
+fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<CamPose>) {
+    if let Ok(ct) = cam_q.single() {
+        cam_pose.0.translation = ct.translation;
+    }
+}
+
 /// Keep the skybox walls centred on the camera (ScummVM translates the cube
 /// by the camera position each frame).
-fn skybox_follow(
-    cam_q: Query<&Transform, With<MainCam>>,
-    mut sky_q: Query<&mut Transform, With<Skybox>>,
-) {
-    let Ok(ct) = cam_q.single() else { return };
+fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
     for mut st in sky_q.iter_mut() {
-        st.translation = ct.translation;
+        st.translation = cam_pose.0.translation;
     }
 }
 
@@ -1737,16 +1753,8 @@ fn setup(
 
 
     let sky = ad.sky;
-    let aspect = windows.width() / windows.height().max(1.0);
     let cam_ent = commands.spawn((
         Camera3d::default(),
-        Projection::Perspective(bevy::camera::PerspectiveProjection {
-            fov: 45.0_f32.to_radians(),
-            aspect_ratio: aspect,
-            near: 0.1,
-            far: 300000.0,
-            near_clip_plane: Default::default(),
-        }),
             Camera {
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
                 ..default()
@@ -1768,6 +1776,7 @@ fn setup(
     // cube +/-81280 around the camera; each wall shows u 0..0.4 (403 px) and
     // the art's mid-row lands on the horizon. World-space walls re-centred on
     // the camera every frame (deterministic, no ChildOf).
+    commands.init_resource::<CamPose>();
     if std::env::var("FREESCAPE_SKYBOX").as_deref() != Ok("0") {
         spawn_skybox(&mut commands, &mut meshes, &mut materials);
     }
@@ -7255,7 +7264,8 @@ fn main() {
                 p2_widgets_update,
             ),
         )
-        .add_systems(Update, (skybox_follow, player_control));
+                .add_systems(Update, player_control)
+        .add_systems(Update, (cam_pose_write, skybox_follow).chain());
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
