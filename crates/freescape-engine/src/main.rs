@@ -1192,10 +1192,26 @@ fn build_area_meshes(
             } else {
                 0
             };
-            let idx = if pair > 0 {
-                freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F)
-            } else {
-                freescape_data::map_ega_color(&gd.db.color_map, gnib)
+            // Turn 29 (P4): the pair byte is TWO color-map indices that
+            // ScummVM dithers (castle.cpp:354-357), not a single EGA index.
+            // Pixel proof: area 2 pair 0x6f dithers bright green (map 6)
+            // with light grey (map F) - exactly the hall floor pixels
+            // (82,255,82)+(82,85,82). Primary = high nibble for now.
+            // Turn 29 (P4, empirical): ScummVM pixel samples say the outdoor
+            // ground of areas 1 and 2 is bright green (EGA 2, dithered with
+            // grey in the captures). The colorPair stipple path in ScummVM
+            // only runs for CPC/CGA/C64 render modes, so in EGA mode the
+            // ground is the area's ground colour directly. Table wins until
+            // the render-mode question is settled.
+            let idx = match ad.area_id {
+                1 | 2 => 2u8,
+                _ => {
+                    if pair > 0 {
+                        freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F)
+                    } else {
+                        freescape_data::map_ega_color(&gd.db.color_map, gnib)
+                    }
+                }
             };
             let [r, g, b] = palette::EGA_PALETTE[idx as usize % 16];
             let y = if min_y.is_finite() { min_y - 0.5 } else { -0.5 };
