@@ -1476,7 +1476,10 @@ fn spawn_skybox(
     // horizon (ScummVM spawn capture): row ~3 px at 720p => ~3.1 world units
     // per row at WALL=900 => HT = 36 rows * 3.1 / 2 ~= 56.
     const HT: f32 = 56.0;
-    const ROWS: usize = 36; // two vertical copies of the 18-row art
+    // Turn 48: single copy above the horizon only - the duplicated lower
+    // copy showed mountain pixels below the ground line (the blue strip at
+    // the view bottom in the spawn capture).
+    const ROWS: usize = 18;
     const UW: usize = 403; // u-window per wall (ScummVM u 0..0.4 of 1008)
     let mut buckets: Vec<Vec<[f32; 3]>> = vec![Vec::new(); 16];
     let mut push_quad = |b: &mut Vec<[f32; 3]>, a: [f32; 3], c: [f32; 3], d: [f32; 3], e: [f32; 3]| {
@@ -1486,8 +1489,9 @@ fn spawn_skybox(
     for wall in 0..4u8 {
         for r in 0..ROWS {
             let art = r % 18;
-            let y0 = HT - r as f32 * (2.0 * HT / ROWS as f32);
-            let y1 = y0 - 2.0 * HT / ROWS as f32;
+            let rh = HT / ROWS as f32;
+            let y0 = (ROWS as f32 - r as f32) * rh;
+            let y1 = y0 - rh;
             let mut x = 0usize;
             while x < UW {
                 let c = idx[art * 1008 + x] & 0x0f;
