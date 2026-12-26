@@ -1646,7 +1646,12 @@ fn spawn_border_meshes(
             let u1 = (x2 as f32 / w as f32) * 2.0 - 1.0;
             let v0 = 1.0 - (y as f32 / h as f32) * 2.0;
             let v1 = 1.0 - ((y + 1) as f32 / h as f32) * 2.0;
-            let p = |u: f32, v: f32| [u * hw, v * hh, -0.25];
+            // Turn 34 (P1): the frustum cross-section at z=-0.25 is only
+            // 0.25*(hw,hh) wide; placing quads at full (u*hw, v*hh) put every
+            // side chunk outside the frustum, so frustum culling dropped them
+            // (the "|u|>0.75 never renders" mystery). Scale by the distance
+            // so u/v map 1:1 to the screen inside the frustum.
+            let p = |u: f32, v: f32| [u * hw * 0.25, v * hh * 0.25, -0.25];
             let e = buckets.entry(col).or_default();
             for tri in [
                 [p(u0, v0), p(u1, v0), p(u1, v1)],
