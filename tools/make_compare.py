@@ -22,6 +22,20 @@ def main() -> None:
             if not line or line.startswith("#"):
                 continue
             spots.append(line.split()[0])
+    def diff_pct(pa: str, pb: str) -> float:
+        """Mean absolute pixel difference at 160x100 after downscale."""
+        from PIL import Image
+        a = Image.open(pa).convert("RGB").resize((160, 100))
+        b = Image.open(pb).convert("RGB").resize((160, 100))
+        pa_, pb_ = a.load(), b.load()
+        tot = 0
+        for y in range(100):
+            for x in range(160):
+                ca = pa_[x, y]
+                cb = pb_[x, y]
+                tot += abs(ca[0] - cb[0]) + abs(ca[1] - cb[1]) + abs(ca[2] - cb[2])
+        return tot / (160 * 100 * 3) * 100.0 / 255.0
+
     rows = []
     for name in spots:
         a = os.path.join(outdir, f"scummvm_{name}.png")
@@ -29,10 +43,11 @@ def main() -> None:
         if not (os.path.exists(a) and os.path.exists(b)):
             print(f"skip {name}: missing capture")
             continue
+        d = diff_pct(a, b)
         rows.append(
             f"""
     <section>
-      <h2>{name}</h2>
+      <h2>{name} — pixel-diff {d:.1f}%</h2>
       <div class="pair">
         <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_{name}.png" alt="scummvm {name}"></figure>
         <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_{name}.png" alt="ours {name}"></figure>
