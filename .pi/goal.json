@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T23:00:03Z turn 49: make_compare.py maaler nu pixel-diff pr. par (160x100 MAD): spawn 9.4, gate 9.4, landing 14.4, hall 13.9, tower 8.6, haybarn 20.4. Side renderet med diff-i-overskrift. haybarn vaerst (indre framing); landing/hall = dither+framing.",
+  "note": "2026-12-26T23:01:06Z turn 50: haybarn yaw-scan (0/90/180/270): yaw 0 bedst (20.0 pct mod 22-23.6); den resterende diff er indvendig framing/arkaeologi, ikke yaw. Par recapturet; compare rebuildet.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,8 +13,8 @@
   "turns": 50,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T23:00:07.405Z",
-  "nextAction": "Brugergodkendelse; haybarn-pose refinement; P4 post-process dither.",
+  "updatedAt": "2026-12-26T23:01:06Z",
+  "nextAction": "Brugergodkendelse; haybarn indvendig framing mod ScummVM; P4 post-process dither.",
   "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
