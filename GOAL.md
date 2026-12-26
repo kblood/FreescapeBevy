@@ -1397,3 +1397,16 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   kalibreringssession), (b) "huset uden for borgen mangler door" - husklyngen
   (obj 36/37/51/52/53/55/56/60) er kortlagt; den stribede door-objekt renderer;
   brugeren bedt om screenshot/praecisering.
+
+### Turn 16 (slut) - vinduer/door-retningsfix + halveret spillerhoejde
+
+- Z-fight-nudgens retningsammenligning blandede flipset centre-space (z) med
+  uflipset object-space: halvparten af de coplanare quad (borgets vinduer og
+  door) skubbede 2 cm IND i vaegens solid i stedet for ud over facaden, og
+  forsvandt helt i stedet for at flimre. Fix: samme flip-space for o_w mod
+  centre[2]. GPU-readback verifierer: vinduesspalter nu synlige paa vaeg
+- Spillerhoejde halveret paa brugerens foerstning: stance 5.0 -> 2.5,
+  crawl 2.5 -> 1.25, eye 3.5 -> 1.75 (oejen/stance-forhold 0.7 bevaret).
+  Headless activations-goldens pinned til historisk eye 3.5, saa de forbliver
+  sammenlignelige paa thaertoejde.
+- v0.9.4 installeret; 28/28 tests; --gate-walk PASS.

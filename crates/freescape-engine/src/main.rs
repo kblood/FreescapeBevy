@@ -47,13 +47,13 @@ mod sfx {
 }
 
 /// Eye height above the area floor, in metres (Freescape units / 32).
-const EYE_HEIGHT: f32 = 3.5;
+const EYE_HEIGHT: f32 = 1.75;
 /// Walk speed, metres per second.
 const SPEED: f32 = 14.0;
 /// Crawl stance: half speed (JS stance speeds 50 vs 100), 2.5-unit box
 /// and a 2.0-unit eye (standing eye is 3.5).
 const CRAWL_SPEED_FRAC: f32 = 0.5;
-const CRAWL_HEIGHT: f32 = 2.5;
+const CRAWL_HEIGHT: f32 = 1.25;
 const EYE_CRAWL: f32 = 2.0;
 /// Mouse sensitivity.
 const SENS: f32 = 0.0022;
@@ -64,7 +64,7 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
 /// User-visible version: bump on every release the user installs (turn 86).
-pub const VERSION: &str = "0.9.2";
+pub const VERSION: &str = "0.9.4";
 
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
@@ -1091,7 +1091,15 @@ fn build_area_meshes(
                 }
                 [(mn[0] + mx[0]) / 2.0, (mn[1] + mx[1]) / 2.0, (mn[2] + mx[2]) / 2.0]
             };
-            let o_w = (freescape_data::world_coord(o.pos_units[ax], scale) / 32.0) as f32;
+            let mut o_w = (freescape_data::world_coord(o.pos_units[ax], scale) / 32.0) as f32;
+            // Same Z-flip space as the centre above: comparing unflipped o_w
+            // against flipped centre[2] sent half the coplanar quads (castle
+            // windows and doors on the far side) the WRONG way — 2 cm into
+            // the wall solid instead of out over the facade, so they
+            // vanished entirely instead of flickering (turn 16 playtest).
+            if ax == 2 {
+                o_w = -o_w;
+            }
             let dir = if o_w >= centre[ax] { 1.0 } else { -1.0 };
             for (gi, g) in groups.iter_mut().enumerate() {
                 for t in g[lens[gi]..].iter_mut() {
@@ -3593,7 +3601,7 @@ fn player_control(
             );
         }
     }
-    let stance_h = if gs.crawling { CRAWL_HEIGHT } else { 5.0 };
+    let stance_h = if gs.crawling { CRAWL_HEIGHT } else { 2.5 };
 
     // ── Look (needs the grab) ─────────────────────────────────────────
     if bot.active {
@@ -6238,9 +6246,13 @@ fn portal_viewpoints(src: &AreaGeo) -> Vec<([f32; 3], f32)> {
             continue;
         }
         let dist = 6.0f32.min(len * 0.7);
+        // Pinned to the historical eye height (3.5): the headless activation
+        // goldens (e.g. frac 0.325) were measured at that camera. Player
+        // stance height changed (turn 16: halved) but these projection
+        // reference viewpoints must stay comparable across builds.
         let cam = [
             ctr[0] + dx / len * dist,
-            src.floor_y + EYE_HEIGHT,
+            src.floor_y + 3.5,
             ctr[2] + dz / len * dist,
         ];
         let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
@@ -7536,9 +7548,13 @@ mod tests {
         let dz = ctr[2] - src.centre[1];
         let len = (dx * dx + dz * dz).sqrt();
         let dist = 6.0f32.min(len * 0.7);
+        // Pinned to the historical eye height (3.5): the headless activation
+        // goldens (e.g. frac 0.325) were measured at that camera. Player
+        // stance height changed (turn 16: halved) but these projection
+        // reference viewpoints must stay comparable across builds.
         let cam = [
             ctr[0] + dx / len * dist,
-            src.floor_y + EYE_HEIGHT,
+            src.floor_y + 3.5,
             ctr[2] + dz / len * dist,
         ];
         let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
