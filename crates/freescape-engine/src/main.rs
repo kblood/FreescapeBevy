@@ -64,7 +64,7 @@ const TIMEOUT_PERIOD: f32 = 10.0;
 /// checkCollisionRay(ray, 8192)) = 8192/32 = 256 m. The old 24 m placeholder
 /// made every shot beyond ~24 m a guaranteed "Miss" (user-reported).
 /// User-visible version: bump on every release the user installs (turn 86).
-pub const VERSION: &str = "0.9.1";
+pub const VERSION: &str = "0.9.2";
 
 const SHOT_RANGE: f32 = 256.0;
 /// Route decision R2 (turn 84): horizontal slabs whose top is within this
@@ -5264,6 +5264,8 @@ fn render_view() -> i32 {
     let mut h = 480usize;
     let mut auto = false;
     let mut spawn = false;
+    let mut pos_xy: Option<(f32, f32)> = None;
+    let mut shot_id: Option<u8> = None;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -5293,6 +5295,14 @@ fn render_view() -> i32 {
             auto = true;
         } else if a == "--spawn" {
             spawn = true;
+        } else if a == "--pos" && i + 2 < args.len() {
+            if let (Ok(x), Ok(z)) = (args[i + 1].parse(), args[i + 2].parse()) {
+                pos_xy = Some((x, z));
+                i += 2;
+            }
+        } else if a == "--shot" && i + 1 < args.len() {
+            shot_id = args[i + 1].parse().ok();
+            i += 1;
         }
         i += 1;
     }
@@ -5342,11 +5352,32 @@ fn render_view() -> i32 {
     }
     let floor_y = if min_p[0] == f32::MAX { 0.0 } else { min_p[1] };
 
+    // --shot <id>: run that object's Shot FCL stream on a stub state first,
+    // so the rasterizer shows the runtime stage (e.g. the drawbridge's second
+    // stage after the plaque shot) instead of the file's initial flags.
+    let gs_shot: Option<GameState> = shot_id.and_then(|sid| {
+        let o = objects.iter().find(|o| o.id == sid)?;
+        let mut g = stub_game_state();
+        g.current_area = want;
+        let instrs = parse_fcl(&o.fcl_bytes);
+        let mut sfx = Sfx(None);
+        run_stream(&gd, &mut g, &instrs, Condition::Shot, "render-view", &mut sfx);
+        Some(g)
+    });
+    let vis_invisible = |o: &freescape_data::FObject| -> bool {
+        if let Some(g) = &gs_shot {
+            if let Some(st) = g.obj_states.get(&(want, o.id)) {
+                return st.invisible || st.destroyed;
+            }
+        }
+        (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0
+    };
+
     // Triangles from the MERGED object set (local + referenced globals),
-    // skipping objects the file marks invisible/destroyed.
+    // skipping objects the runtime (or the file) marks invisible/destroyed.
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
     for o in &merged {
-        if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
+        if vis_invisible(o) {
             continue;
         }
         geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
@@ -5367,6 +5398,10 @@ fn render_view() -> i32 {
             cz = -wc(e.pos_units[2]); // World-Z flip: entrance origins are bare-negated.
             println!("render-view: --spawn pose: entrance {} at ({:.1}, {:.1})", gd.db.start_entrance, cx, cz);
         }
+    }
+    if let Some((px, pz)) = pos_xy {
+        cx = px;
+        cz = pz;
     }
     let pos = [cx, floor_y + EYE_HEIGHT, cz];
     let sky_f = palette::sky_colour(&gd.db.color_map, area.flags);
@@ -6708,14 +6743,10 @@ fn diag_save_bmp(
     let _ = std::fs::write("C:/Devstuff/GameDev/FreescapeBevy/shots/diag.bmp", &out);
     println!("DIAG bmp written");
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// GameState stub for the Castle Master rules tests (no areas needed —
-    /// castle_rules_tick only touches fcl/flags/countdown).
-    fn rules_gs() -> GameState {
-        GameState {
+/// GameState stub (Castle Master rules tests + headless --render-view shot
+/// playback): bare state, no areas.
+fn stub_game_state() -> GameState {
+    GameState {
             fcl: FclState::default(),
             obj_states: HashMap::new(),
             current_area: 1,
@@ -6746,6 +6777,34 @@ mod tests {
             was_blocked: false,
             inside_ids: HashSet::new(),
             stand_ids: HashSet::new(),
+        }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules_gs() -> GameState {
+        stub_game_state()
+    }
+
+    /// Turn 16: FCL-revealed geometry must render. The drawbridge's second
+    /// stage (plaque shot) reveals slab 16 and frame bars 21/22 (type 10,
+    /// two ordinates): build_area must emit triangles for 0x80 objects (the
+    /// runtime filter owns visibility) AND extrude 2-point lines into quads.
+    #[test]
+    fn revealed_drawbridge_parts_render() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1 loads");
+        let ad = &gs.areas[&1];
+        let scale = area_scale(&gd, 1);
+        for id in [16u8, 21, 22] {
+            let o = ad.objects.iter().find(|o| o.id == id).unwrap();
+            let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
+            let tris: usize = groups.iter().map(|g| g.len()).sum();
+            assert!(tris > 0, "object {} must emit geometry (0x80 skip removed)", id);
         }
     }
 

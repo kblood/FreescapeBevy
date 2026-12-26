@@ -244,7 +244,7 @@ fn rectangle(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
 /// Line (10) is two-sided like a rectangle: colours[0]/colours[1].
 fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     let n = o.ordinates.len() / 3;
-    if n < 3 {
+    if n < 2 {
         return;
     }
     // World-Z flip parity (JS flipZAxisCM): types 10-14 store ordinates as
@@ -259,6 +259,23 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             ]
         })
         .collect();
+    // Line (type 10) with exactly two ordinates: a fan needs >= 3 vertices,
+    // so extrude the segment into a thin quad along the zero-thickness axis
+    // (size_units == 0, else x). Without this the drawbridge frame bars
+    // (ids 21/22 — the stage-2 "open gate" look) rendered as NOTHING: the
+    // plaque shot hid panel 19 and the user saw the gate simply vanish
+    // (turn 16 playtest).
+    let mut verts = verts;
+    if verts.len() == 2 {
+        let ax = o.size_units.iter().position(|s| *s == 0).unwrap_or(0);
+        let w = 2.0f32;
+        let (v0, v1) = (verts[0], verts[1]);
+        let mut v0w = v0;
+        let mut v1w = v1;
+        v0w[ax] += w;
+        v1w[ax] += w;
+        verts = vec![v0, v0w, v1w, v1];
+    }
     let c0 = o.colors[0];
     let c1 = *o.colors.get(1).unwrap_or(&o.colors[0]);
     // Front fan
@@ -282,12 +299,11 @@ pub fn build_area(
     color_map: &[[u8; 4]],
     delta: [f32; 3],
 ) {
-    // Skip objects that are invisible at runtime but visible in the file
-    // (0x80 = initially invisible: rendered only after FCL reveals them —
-    // milestone 2 handles that; for now they stay hidden).
-    if o.initially_invisible() {
-        return;
-    }
+    // NOTE: no file-flag skip here. Runtime visibility (obj_states, which
+    // starts from the file flags) is the caller's filter — build_area_meshes
+    // and the headless raster modes all gate on it. Skipping 0x80 objects
+    // inside build_area meant FCL-revealed geometry (drawbridge slab 16 and
+    // frame bars 21/22, turn 16) never rendered after its reveal.
     let mut tris: Vec<Tri> = Vec::new();
     match o.obj_type {
         1 => cube(&mut tris, o, scale),
