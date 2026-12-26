@@ -240,6 +240,13 @@ through the closed drawbridge").
   `tools/cap.ps1 -PrintWindow`.
 - `tools/shot_gc.sh` after every capture round: shots/ is git-ignored and
   would otherwise pile up megabytes of stale captures.
+- The ScummVM patches live OUTSIDE this repo (C:/Devstuff/GameDev/scummvm-src);
+  reference copies of the four patched files are kept in `tools/scummvm-patch/`
+  (freescape.cpp/.h, games/castle/castle.cpp, backends/platform/sdl/sdl.cpp):
+  spot loading from the shared spots.txt, intro/character-select skip,
+  framebuffer BMP dump (FREESCAPE_SHOT_OUT), SurfaceSDL forced under
+  SDL_VIDEODRIVER=dummy. Rebuild: configure with `--disable-opengl` for true
+  headless (the GL manager cannot create a context under the dummy driver).
 - Capture page: `docs/spot-compare.html` (six spots, ScummVM vs ours).
 
 ### Saved test spots (turn 16)
