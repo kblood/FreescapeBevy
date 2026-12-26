@@ -1379,3 +1379,21 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   men rasterizeren er sort pa' denne build - GPU-readback forbliver
   verifieringsveien).
 - v0.9.2 installeret; 27/27 tests; --gate-walk PASS. Commit 16589d2.
+
+### Turn 16 (sched) - landing-Y + position-format afklaret
+
+- Position-format endeligt afklaret: JS `origin` = posUnits * 32/scale
+  (parser.js:285); vores `pos_units` er de sande u8-byte. "Raw 928" var
+  origin (29*32), ikke pos-unit. Alle tidigare antagelser om 12-bit pakning
+  var fejl.
+- `entrance_spawn` brugte kun floor_y ved ankomst: fly-over-kaedens lodrette
+  progres (y-bytes 7 -> 14 -> 29 -> 14.75 -> 8.5 -> 2.5) blev kastet, saa
+  spilleren landede plant ("lander pa forkert tag"). Nu saettes fod-hoejde
+  fra entrance Y (255-sentinel = behold hoejde). Test
+  `entrance_y_sets_arrival_height`; 28/28 groent; --gate-walk PASS.
+- Uafklaret venter pa' bruger: (a) hoejde/stance-paritet (JS-eye 48 gu /
+  radius 2 / step 40 i game units med runtime-kalibrering; vores
+  EYE_HEIGHT 3.5 / RADIUS 0.9 / STEP_UP 1.2 i world units krver en
+  kalibreringssession), (b) "huset uden for borgen mangler door" - husklyngen
+  (obj 36/37/51/52/53/55/56/60) er kortlagt; den stribede door-objekt renderer;
+  brugeren bedt om screenshot/praecisering.

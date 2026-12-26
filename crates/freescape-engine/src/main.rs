@@ -1311,8 +1311,20 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
         // World-Z flip (parity with JS flipZAxisCM's entrance rule): bare z
         // negation; the 255 sentinel ("keep current position") is preserved.
         let z = if o.pos_units[2] == 255 { cur_xz.1 } else { -w(o.pos_units[2]) };
+        // Entrance Y = feet level at arrival (ScummVM places the player
+        // origin at the entrance position, camera _playerHeight above).
+        // pos_units are the raw u8 bytes (JS origin = posUnits * 32/scale);
+        // the fly-over chain climbs y 7 -> 14 -> 29 then descends 14.75 ->
+        // 8.5 -> 2.5, and ignoring it dropped the whole vertical
+        // progression so the player landed flat (turn 16: "wrong roof").
+        // 255 = keep current height sentinel, as on x/z.
+        let y_feet = if o.pos_units[1] == 255 {
+            ad.floor_y
+        } else {
+            w(o.pos_units[1])
+        };
         let x = nudge_out(ad, x, z);
-        return Vec3::new(x, ad.floor_y + EYE_HEIGHT, z);
+        return Vec3::new(x, y_feet + EYE_HEIGHT, z);
     }
     // Dead reference → area centre.
     area_start(ad, gd)
@@ -6786,6 +6798,32 @@ mod tests {
 
     fn rules_gs() -> GameState {
         stub_game_state()
+    }
+
+    /// Turn 16: entrance Y sets feet level (fly-over vertical progression).
+    /// pos_units are u8 bytes: entrance 34 y-byte 29 (JS origin 29*32=928),
+    /// entrance 32 y-byte 7 (origin 224).
+    #[test]
+    fn entrance_y_sets_arrival_height() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        area_data(&gd, &mut gs, 1).expect("area 1");
+        let ad = &gs.areas[&1];
+        let scale = area_scale(&gd, 1);
+        let w = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+        let p = entrance_spawn(ad, &gd, 34, (0.0, 0.0));
+        assert!(
+            (p.y - (w(29) + EYE_HEIGHT)).abs() < 0.01,
+            "entrance 34 arrival y = {} expected {}",
+            p.y,
+            w(29) + EYE_HEIGHT
+        );
+        let p2 = entrance_spawn(ad, &gd, 32, (0.0, 0.0));
+        assert!(
+            (p2.y - (w(7) + EYE_HEIGHT)).abs() < 0.01,
+            "entrance 32 arrival y = {}",
+            p2.y
+        );
     }
 
     /// Turn 16: FCL-revealed geometry must render. The drawbridge's second
