@@ -1066,6 +1066,20 @@ fn build_area_meshes(
             continue;
         }
         let delta = delta_map.get(&o.id).copied().unwrap_or([0.0; 3]);
+        // Turn 47 (P4 waterline): outdoor areas never render flat type-3
+        // plates - ScummVM's castle.cpp has no water rendering at all and
+        // the spawn capture shows no blue plate surface. Indoors the same
+        // plates are floors (hay barn) and keep rendering.
+        let sky_nib = gd
+            .db
+            .areas
+            .iter()
+            .find(|a| a.area_id == ad.area_id)
+            .map(|a| a.flags & 0x0F)
+            .unwrap_or(0);
+        if o.obj_type == 3 && o.size_units[1] == 0 && sky_nib != 0 {
+            continue;
+        }
         // Coplanar z-fight fix (turn 86): flat quads (a zero-thickness axis)
         // sitting exactly on a wall face flicker — window quads on castle
         // walls included. Push their freshly built triangles 2 cm away from
