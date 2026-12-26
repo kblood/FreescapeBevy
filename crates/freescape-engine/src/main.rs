@@ -1192,7 +1192,11 @@ fn build_area_meshes(
     // map through the EGA colour map like every other face.
     if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == ad.area_id) {
         let gnib = (hdr.flags >> 4) & 0x0F;
-        if gnib != 0 {
+        // Turn 51: Castle Master outdoor areas are EXACTLY 1 and 2 -
+        // ScummVM calls Area::addFloor() only for _areaMap[1] and [2]
+        // (castle.cpp:1774-1775) and Area::isOutside() returns
+        // _hasSyntheticFloor. Nibble-based guesses flooded indoor areas.
+        if matches!(ad.area_id, 1 | 2) {
             // Last write wins on duplicate indices (ScummVM's assignment
             // order: underFire, usual, paper, ink).
             let pair = if gnib == hdr.ink {
@@ -1549,6 +1553,14 @@ fn spawn_skybox(
 /// (A &Transform param next to &mut Transform in one system trips bevy
 /// B0001 even with disjoint With<> filters, so the hand-off goes via a
 /// resource.)
+/// Turn 51: hide the skybox in indoor areas (Castle outdoor = 1|2).
+fn skybox_outdoor_gate(gs: Res<GameState>, mut q: Query<(&Skybox, &mut Visibility)>) {
+    let outdoor = matches!(gs.current_area, 1 | 2);
+    for (_s, mut vis) in q.iter_mut() {
+        *vis = if outdoor { Visibility::Visible } else { Visibility::Hidden };
+    }
+}
+
 #[derive(Resource, Default)]
 struct CamPose(Transform);
 
@@ -7421,7 +7433,7 @@ fn main() {
             ),
         )
                 .add_systems(Update, player_control)
-        .add_systems(Update, (cam_pose_write, skybox_follow).chain());
+        .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain());
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
