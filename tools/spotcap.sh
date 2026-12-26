@@ -27,6 +27,14 @@ while [ $# -gt 0 ]; do
     --outdir) OUT="$2"; shift 2 ;;
     *) echo "spotcap: unknown arg $1" >&2; exit 2 ;;
   esac
+# Turn 25: ScummVM runs with a different CWD, so FREESCAPE_SHOT_OUT must be
+# absolute.
+case "$OUT" in
+  /*) ;;
+  [A-Za-z]:*) ;;
+  *) OUT="$PWD/$OUT" ;;
+esac
+
 done
 [ -f "$SPOTS" ] || { echo "spotcap: missing $SPOTS" >&2; exit 1; }
 
@@ -58,7 +66,11 @@ for name in $names; do
   # Yaw convention bridge (turn 17): spots.txt stores OUR yaw (0 = +z_raw in
   # flipped world); ScummVM heading 0 = +x, 90 = +z, so add 90 degrees.
   sheader=$(( (yaw + 90) % 360 ))
-  sdata="$x,$y,$z,$sheader"
+  # Turn 25: spots.txt is in RAW units (canonical). ScummVM uses the spot y
+  # directly as eye height in raw units (14 raw = 1.75 m), so add the eye
+  # offset in raw units; x/z pass through unchanged.
+  sey=$(awk 'BEGIN{printf "%.4f", '"$y"' + 14}')
+  sdata="$x,$sey,$z,$sheader"
   if [ "$ENGINE" = "scummvm" ] || [ "$ENGINE" = "both" ]; then
     ( cd "$SCUMMVM_CWD" \
       && SDL_VIDEODRIVER=dummy \

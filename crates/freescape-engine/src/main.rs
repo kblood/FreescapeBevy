@@ -1455,6 +1455,16 @@ fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<
     }
 }
 
+/// Pose the border overlay quads from the camera each frame (world space,
+/// no ChildOf). The quads were built in local space at D=10.
+fn border_follow_overlay(cam_pose: Res<CamPose>, mut q: Query<&mut Transform, With<BorderOverlay>>) {
+    for mut st in q.iter_mut() {
+        st.translation =
+            cam_pose.0.translation + cam_pose.0.rotation * Vec3::new(0.0, 0.0, -10.0);
+        st.rotation = cam_pose.0.rotation;
+    }
+}
+
 /// Keep the skybox walls centred on the camera (ScummVM translates the cube
 /// by the camera position each frame).
 fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
@@ -1570,7 +1580,7 @@ fn spawn_border_meshes(
     // Camera-space half extents at distance 1. Calibrated (turn 22 scans):
     // Bevy Camera3d default vertical fov is 45 deg, not 60 - a 60 deg guess
     // stretched the overlay ~1.39x vertically.
-    let hh = (45f32.to_radians() / 2.0).tan();
+    let hh = (45f32.to_radians() / 2.0).tan() * 10.0; // at D=10
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
     // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
@@ -1658,7 +1668,6 @@ fn spawn_border_meshes(
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(mat)),
-            bevy::prelude::ChildOf(cam),
         ));
         }
     }
@@ -3108,12 +3117,16 @@ fn load_spots_from(path: &std::path::Path) -> Vec<Spot> {
     txt.lines()
         .filter_map(|l| {
             let mut it = l.split_whitespace();
+            // Turn 25: spots.txt is in the game's RAW units (the canonical
+            // space ScummVM renders in); our engine works in metres = raw/8
+            // (32/256). Verified against the user-confirmed ScummVM captures
+            // (tower left + red dot right + field + band at spawn).
             Some(Spot {
                 name: it.next()?.to_string(),
                 area: it.next()?.parse().ok()?,
-                x: it.next()?.parse().ok()?,
-                y: it.next()?.parse().ok()?,
-                z: it.next()?.parse().ok()?,
+                x: it.next()?.parse::<f32>().ok()? / 8.0f32,
+                y: it.next()?.parse::<f32>().ok()? / 8.0f32,
+                z: it.next()?.parse::<f32>().ok()? / 8.0f32,
                 yaw_deg: it.next()?.parse().ok()?,
             })
         })
@@ -7265,7 +7278,8 @@ fn main() {
             ),
         )
                 .add_systems(Update, player_control)
-        .add_systems(Update, (cam_pose_write, skybox_follow).chain());
+        .add_systems(Update, (cam_pose_write, skybox_follow).chain())
+        .add_systems(Update, border_follow_overlay.after(cam_pose_write));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture

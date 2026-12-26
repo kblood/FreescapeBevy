@@ -1482,3 +1482,11 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Test k=8 (112,0,-1000): teal vaegplaDE fylder meste af view + sort under horisont => forkert; (112,-1000) ligger naest en vaeg i raw-rummet.
 - Vor motor: meters = raw/8 (32/256); vor spawn viser slot i medium distance.
 - Konklusion: broen mellem vor meters-space og ScummVM-rummet er ikke lineær-klar; naeste skridt: scriptet tools/pose_scan.py (k-grid + green/teal/band-statistik pr. capture) i stedet for gæt.
+
+## Turn 25 (fortsat) - P0 BRO LOEST + brugerreference
+- Bruger bekraeftede billed 2 (spawn y14 yaw0) og 3 (gate) som korrekte ScummVM-referencer.
+- Bro fundet: spots.txt = RAW units; vor motor dividerer /8 (load_spots_from); ScummVM y = spot-y + 14 raw (oje); yaw-bro +90 holder.
+- Verificeret: spawn-paritet (teal bygning hoejre + band + mark i baade) via spotcap --spot spawn --engine both; gate capturet men ikke endnu sammenlignet.
+- Dobbelt bjergkaede i billed 4 = skyboxens nedre kopi synlig fordi y=0 (kamera paa jordhoejde); ved y=14 kun eet band (scummvm_spawn270_y14.png).
+- Gul/cremet firkant i midten = gate-dor-panel (objekt 19, cream) - legit geometri; ved gate-posen saart fordi P0-pose以前 var i gal enhedsrum (nu rettet).
+- Border overlay world-space-forsog (nogen ChildOf) lykkedes ikke: sidekojoner/panel mangler fortsat headless; P1 forbliver env-gated.
