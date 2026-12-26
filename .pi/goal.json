@@ -1,7 +1,7 @@
 {
   "status": "working",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-26T22:21:01Z turn 27: areal-skalaer i golden (scale pr. areal) afslorer hvorfor x8 kun virkede for areal 1; haybarn-pose (20,17,40,0) verificeret indendoes i ScummVM; par gen-capturet. Næste: P4 jordfarve pr. areal (colorPair), P3 vertikal panorama-mapping, og resten af spot-parene mod skaleret bro.",
+  "note": "2026-12-26T22:26:38Z turn 29: hall (59,16,-19) og tower (32,4,-32) gen-afledt pr. areal-scale; ScummVM+vor capture viser samme elementer (loftsaeg, gulvbaand, struktur); tower spejlvendes vaegret (mirror) men indholds-paritet. Landing/hall layout-paritet OK; jordfarve (P4) fortsat aaben for areal 2.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -10,11 +10,11 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 28,
+  "turns": 29,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T22:21:05.057Z",
-  "nextAction": "Skalér spot-konverteringen pr. areal (raw = vaelg), P4 jordfarve, P3 mapping; derefter brugergodkendelse af alle par.",
+  "updatedAt": "2026-12-26T22:26:38Z",
+  "nextAction": "P4 jordfarve pr. areal (colorPair/extra_colors); P3 panorama vertikal mapping; derefter par-godkendelse.",
   "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
