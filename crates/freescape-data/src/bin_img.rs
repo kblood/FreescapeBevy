@@ -132,6 +132,36 @@ pub fn decode_rows_w(
     Some(out)
 }
 
+/// Turn 31 (P3): Castle Master DOS planar frames are RAW bit planes, not RLE.
+/// Port of `CastleEngine::loadFrameFromPlanesInternal` (dos.cpp:83-105):
+/// `rows * width_in_bytes` raw bytes; for plane p (0..4) each byte i whose
+/// column offset falls in plane p's window contributes bit n to pixel
+/// col = (i%wib - 126*p)*8 + (7-n) with value (colors[i]>>n)&1 << p.
+/// width_in_bytes = 504 and rows = 18 give the 1008x18 mountain panorama.
+pub fn decode_planar_rows(data: &[u8], offset: usize, rows: usize, wib: usize) -> Option<Vec<u8>> {
+    let w = wib * 2; // widthInBytes * 8 / 4
+    let need = rows * wib;
+    let mut colors = vec![0u8; need];
+    colors.copy_from_slice(data.get(offset..offset + need)?);
+    let mut out = vec![0u8; w * rows];
+    for p in 0..4u8 {
+        for i in 0..need {
+            let color = colors[i];
+            for n in 0..8usize {
+                let x = (i % wib) * 8 + (7 - n);
+                if x < wib * 2 * p as usize || x >= wib * 2 * (p as usize + 1) {
+                    continue;
+                }
+                let bit = ((color >> n) & 1) << p;
+                let y = i / wib;
+                let col = x % w;
+                out[y * w + col] |= bit;
+            }
+        }
+    }
+    Some(out)
+}
+
 /// Castle Master DOS border: CME.DAT at offset 0, EGA palette.
 pub fn decode_castle_border(cme_dat: &[u8]) -> Option<Vec<u8>> {
     decode_8bit_bin_image(cme_dat, 0)
@@ -247,7 +277,7 @@ mod bg_tests {
         let Ok(data) = std::fs::read(path) else {
             return; // blob not dumped yet
         };
-        let idx = decode_rows_w(&data, 0, 18, 1008).expect("bg frame decodes");
+        let idx = decode_planar_rows(&data, 0, 18, 504).expect("bg frame decodes");
         assert_eq!(idx.len(), 1008 * 18);
         // The frame is not blank: several distinct palette indices.
         let mut seen = [false; 16];

@@ -1383,14 +1383,17 @@ fn spawn_skybox(
         }
     }
     let Some(blob) = blob else { return };
-    let Some(idx) = freescape_data::bin_img::decode_rows_w(&blob, 0, 18, 1008) else {
+    let Some(idx) = freescape_data::bin_img::decode_planar_rows(&blob, 0, 18, 504) else {
         return;
     };
     // Turn 24: scaled into the default camera far plane. Angular sizes match
     // ScummVM's 81280/8128 cube (same ratios); the band height is calibrated
     // against the mountain band in the ScummVM spawn capture (~1.7 deg).
     const WALL: f32 = 900.0;
-    const HT: f32 = 13.4;
+    // Turn 31 (P3): 18 art rows must cover ~10% of screen height above the
+    // horizon (ScummVM spawn capture): row ~3 px at 720p => ~3.1 world units
+    // per row at WALL=900 => HT = 36 rows * 3.1 / 2 ~= 56.
+    const HT: f32 = 56.0;
     const ROWS: usize = 36; // two vertical copies of the 18-row art
     const UW: usize = 403; // u-window per wall (ScummVM u 0..0.4 of 1008)
     let mut buckets: Vec<Vec<[f32; 3]>> = vec![Vec::new(); 16];
