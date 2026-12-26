@@ -10,10 +10,10 @@
     "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
     "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
   ],
-  "turns": 49,
+  "turns": 50,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T23:00:03Z",
+  "updatedAt": "2026-12-26T23:00:07.405Z",
   "nextAction": "Brugergodkendelse; haybarn-pose refinement; P4 post-process dither.",
   "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
