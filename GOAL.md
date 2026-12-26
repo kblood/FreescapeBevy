@@ -1476,3 +1476,9 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - P0-visuel remainder: gr joint bjergeret kant over horisonten i ScummVM-captures (vi render sort himmel).
 - P3 kilde: DOS-castles bjergpanorama = loadFrameFromPlanes(stream, 504, 18) -> 1008x18 px RLE 4-plane, CME.DAT offset 0x1C700 (stoerrelse 0x2370); tegnet som skybox (cube +/-81280, y +/-8128) kun naar isOutside(); u per flade 0..0.4 (403.2 px/genoptryk), v 0..2.
 - Naeste: generisk width-decoder i bin_img + world-space ring/system der spejler drawSkybox; empirisk vertikal mapning mod scummvm_spawn.png.
+
+## Turn 25 - P0 enhedsrum uafklaret (fundet)
+- ScummVM-teori A: obj->scale(_scale) med _scale=1 => raw-units; spot (14,0,125) => slot 3 km vaek => ingen slot i view (matcher scummvm_spawn.png: kun band + mark + tealhoejde hoejre).
+- Test k=8 (112,0,-1000): teal vaegplaDE fylder meste af view + sort under horisont => forkert; (112,-1000) ligger naest en vaeg i raw-rummet.
+- Vor motor: meters = raw/8 (32/256); vor spawn viser slot i medium distance.
+- Konklusion: broen mellem vor meters-space og ScummVM-rummet er ikke lineær-klar; naeste skridt: scriptet tools/pose_scan.py (k-grid + green/teal/band-statistik pr. capture) i stedet for gæt.
