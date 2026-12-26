@@ -6,10 +6,13 @@ delegate thread (the only channel; no sshd there).
 
 ## Artifact
 
-- Git bundle of `master` @ `fa7e47d` (complete history, 592 644 bytes).
-- sha256: `bb07be5877728af70cac98d1b3682df5bb06143e3fdce2333773efe4c43fafde`
+- Git bundle of `master` @ `8f46609` (post data-scrub history, 607 810 bytes).
+  sha256: `8c9ff006baa98915af6c06288c6fb7159568a893355f5354868e60c823a0c8d5`
 - Direct download (verified byte-identical sender-side):
-  `https://tmpfiles.org/dl/1798245504.bf75edfbed9846d2/wlAaqAGta26d/freescape_deploy6.zip`
+  `https://tmpfiles.org/dl/1798248274.5ddb7d46d42c1397/wLAKqfscSK4O/f6_clean.zip`
+- **No game data in the bundle** (turn 16 scrub): N09 needs its own
+  `tests/data/CMEDF`+`CMLE` copy for the golden tests — copy them over
+  separately (short URL) or skip `cargo test` there.
   Note the tmpfiles `/dl/<id>/<user>/<name>` form: the bare
   `/dl/<user>/<name>` URL serves an HTML interstitial, not the file.
 - Host pitfalls: catbox dedupes by content and served the `.bundle` upload as
