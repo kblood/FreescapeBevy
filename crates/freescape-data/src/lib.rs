@@ -7,6 +7,7 @@
 //! crate's `tests/` folder compare against `export_new` data.
 
 pub mod apertures;
+pub mod bin_img;
 pub mod connections;
 pub mod dos_db;
 pub mod fcl;
