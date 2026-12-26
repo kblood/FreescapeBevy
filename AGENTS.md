@@ -223,6 +223,26 @@ paint the destination's sky over a closed gate (the "red hole" report; the
 same bug class is documented in vr-render.js ~1008, "portal mask renders
 through the closed drawbridge").
 
+### ScummVM comparison build (turn 88)
+
+- Built with the portable toolchain under `C:\Devstuff\Tools\portable`
+  (winlibs mingw gcc, SDL2 2.30.8, cmake) — no elevation available on 4CE.
+  Install: `scummvm-install/` (copy `SDL2.dll` from `sdl2-mingw/bin` next to
+  `scummvm.exe`). Launch for Castle Master:
+  `C:\Devstuff\Tools\Amiga-spil\ScummVM-CastleMaster\launch-scummvm-castlemaster.bat`
+  (desktop shortcut "Castle Master (ScummVM)"); it opens the launcher with
+  `--path=C:\Modding\CastleMaster\CastMa` pre-scanned.
+- Build pitfalls that cost hours, keep in mind if rebuilding:
+  1. `mingw32-make` (not `make`), and pass `SHELL=sh` with Git's `usr/bin`
+     on PATH: `$(SHELL)` expands to a path with a space otherwise.
+  2. Keep MSYS path conversion ON: `MSYS2_ARG_CONV_EXCL='*'` makes g++ see
+     `/c/...` include paths and every configure compiler check fails.
+  3. `Makefile.common`'s `%.o: %.rc` sed pipeline was patched to a single
+     echo (dep file only) — MSYS mangling broke its sed expressions.
+  4. `--enable-engine` is additive; use `--disable-all-engines
+     --enable-engine=freescape` for a fast build.
+  5. Never run two configure/make chains in the same source dir at once.
+
 ### FCL parity harness + gate truth (turn 88)
 
 - `fcl_dump` modes: `stream <area> <id>` (incl. raw hex), `norm <area>`

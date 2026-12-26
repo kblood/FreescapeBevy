@@ -1344,3 +1344,21 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
   fejlen var `$(SHELL)` med mellemrum i stien (Git's usr/bin) — fix:
   `PATH` med Git's bin + `mingw32-make SHELL=sh`. SDL2 kompilerer nu;
   ScummVM-configure/make følger i samme kæde.
+
+### Turn 88 (forts.) — ScummVM-bygning færdig: sammenligningsgrundlag på maskinen
+
+- **ScummVM 2026.4.1git** (freescape-engine, SDL2-backend) bygget med den
+  portable værktøjskæde: winlibs mingw gcc 16.2 + SDL2 2.30.8 + kildekoden
+  `scummvm-src`. Install: `C:\Devstuff\Tools\portable\scummvm-install`.
+- **Fælder på vejen** (alt løst, alt dokumenteret i AGENTS.md):
+  `$(SHELL)` med mellemrum i Git-stien (`SHELL=sh` + Git-bin i PATH),
+  MSYS-stikkode-konvertering der fik g++ til at tro `/c/...` var meningsløst
+  (konvertering SKAL være på), sed-pipelinen i `%.o: %.rc`-reglen brød
+  (Makefile.common patchet til én echo), `--enable-engine` er additiv
+  (`--disable-all-engines` findes), og to samtidige configure-kørsler i
+  samme mapke racede om `scummvm-conf.cpp`.
+- **Start**: `C:\Devstuff\Tools\Amiga-spil\ScummVM-CastleMaster  launch-scummvm-castlemaster.bat` + skrivebordsgenvejen
+  "Castle Master (ScummVM)": åbner ScummVM-launcheren med CastMa-mappen
+  scannet — vælg "Castle Master" i listen.
+- **Brug**: tiebreaker ved port-gåden og øvrige parity-spørgsmål:
+  ScummVM (DOS-data) vs JS-porten vs vores motor, alle tre på 4CE.
