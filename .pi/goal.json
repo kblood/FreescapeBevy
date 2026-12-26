@@ -1,5 +1,5 @@
 {
-  "status": "working",
+  "status": "blocked",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
   "note": "2026-12-26T21:03:58Z turn 24: P0 bro verificeret; P3 skybox v2: bjergband over hele horisonten (WALL=900/HT=13.4 i default far plane, u-stræk over facens bredde). Farvekalibrering (graa vs multicolour) og bandhoejde-naerce. B0001-laeer: CamPose-resource i stedet for Transform-params.",
   "steps": [
@@ -13,8 +13,8 @@
   "turns": 25,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-26T21:04:02.421Z",
-  "nextAction": "P3 kalibrering: farver/bandhoejde mod scummvm_spawn.png; derefter P0-pose-remainder og P4-dithering.",
-  "reason": "P0 delvist lukket: yaw virker headless; pose-konvertering mellem motorernes kamerarum afkræver én engaged scan per spot (metode noteret); N09 forbliver unreachable.",
+  "updatedAt": "2026-12-26T21:07:24Z",
+  "nextAction": "Naar reference-protokol er afklaret: regenerer alle 6 spot-pair captures med tools/spotcap.sh, koer pose_scan for enhedsrum/yaw-bro, saa P3 farve + P4 dithering.",
+  "reason": "2026-12-26T21:07:24Z P0/P4-reference i tvivl: nuvaerende ScummVM-headless-build viser sort jord under horisont ved spawn (alle yaw, y=0/14) men goer det ved gate (y=1); goent mark-reference-billede tabet/overskrevet. Uenighed om hvilket reference-capture der er korrekt (og om enhedsrummet er meter eller raw) kraever brugerens domain-kendskab eller en ny verificeret capture-protokol, foer grafik-paritet kan fortsaettes.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
 }
