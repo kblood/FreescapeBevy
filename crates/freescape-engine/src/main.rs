@@ -3303,7 +3303,10 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
 
 /// ScummVM group-step cadence: 50 Hz _ticks / 10 (freescape.cpp:448,
 /// area.cpp:238) = 5 steps per second of wall clock.
-const GROUP_STEP_SECS: f32 = 0.2;
+// ScummVM: group movement conditions execute when _ticks % 50 == 0
+// (freescape.cpp:884) - once per second at 50 Hz. The JS port's 5 Hz
+// cadence made ghosts fly 5x too fast (haybarn bat phase drift).
+const GROUP_STEP_SECS: f32 = 1.0;
 
 /// Runtime state of one type-15 group animation. File data is never mutated:
 /// `deltas` are per-child position offsets (metres) applied at mesh build,
@@ -3570,7 +3573,7 @@ fn shift_aabbs(
         .collect()
 }
 
-/// 5 Hz wall-clock group animation tick (JS tickGroupAnimations cadence).
+/// Group animation tick (ScummVM _ticks % 50 == 0, once per second).
 fn tick_group_anims(
     mut gs: ResMut<GameState>,
     gd: Res<GameData>,
@@ -8238,7 +8241,11 @@ fn diag_screenshot_trigger(
 ) {
     use std::sync::atomic::{AtomicBool, Ordering};
     static DONE: AtomicBool = AtomicBool::new(false);
-    if time.elapsed_secs() > 5.0 && !DONE.swap(true, Ordering::Relaxed) {
+    let delay: f32 = std::env::var("FREESCAPE_DIAG_DELAY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(5.0);
+    if time.elapsed_secs() > delay && !DONE.swap(true, Ordering::Relaxed) {
         // Test hook (opt-in, turn 57): a long-lived tracer 10 m ahead of
         // the camera so the GPU readback can prove the streak renders
         // (pixel check for a 0xffeecc-ish warm white). It used to fire on

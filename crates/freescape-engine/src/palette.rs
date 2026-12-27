@@ -1,23 +1,28 @@
 //! Standard EGA 16-colour palette (as RGB floats), indexed by the EGA colour
 //! number. Freescape stores 4-bit EGA indices per face; `map_ega_color` in
 //! freescape-data maps file indices onto these.
+// ScummVM kEGADefaultPalette (palettes.cpp): bright colours 9-14 carry
+// 0x55 in the non-bright channels (e.g. 12 = (255, 85, 85), not pure
+// red). Pure bright values made every pyramid/bar look too saturated.
+const EGA_LO: f32 = 170.0 / 255.0; // 0xaa
+const EGA_MID: f32 = 85.0 / 255.0; // 0x55
 pub const EGA_PALETTE: [[f32; 3]; 16] = [
-    [0.000, 0.000, 0.000], //  0 black
-    [0.000, 0.000, 0.668], //  1 blue
-    [0.000, 0.668, 0.000], //  2 green
-    [0.000, 0.668, 0.668], //  3 cyan
-    [0.668, 0.000, 0.000], //  4 red
-    [0.668, 0.000, 0.668], //  5 magenta
-    [0.668, 0.329, 0.000], //  6 brown
-    [0.668, 0.668, 0.668], //  7 light grey
-    [0.329, 0.329, 0.329], //  8 dark grey
-    [0.000, 0.000, 1.000], //  9 bright blue
-    [0.000, 1.000, 0.000], // 10 bright green
-    [0.000, 1.000, 1.000], // 11 bright cyan
-    [1.000, 0.000, 0.000], // 12 bright red
-    [1.000, 0.000, 1.000], // 13 bright magenta
-    [1.000, 1.000, 0.000], // 14 yellow
-    [1.000, 1.000, 1.000], // 15 white
+    [0.000, 0.000, 0.000],       //  0 black
+    [0.000, 0.000, EGA_LO],      //  1 blue
+    [0.000, EGA_LO, 0.000],      //  2 green
+    [0.000, EGA_LO, EGA_LO],     //  3 cyan
+    [EGA_LO, 0.000, 0.000],      //  4 red
+    [EGA_LO, 0.000, EGA_LO],     //  5 magenta
+    [EGA_LO, EGA_MID, 0.000],    //  6 brown
+    [EGA_LO, EGA_LO, EGA_LO],    //  7 light grey
+    [EGA_MID, EGA_MID, EGA_MID], //  8 dark grey
+    [EGA_MID, EGA_MID, 1.000],   //  9 bright blue
+    [EGA_MID, 1.000, EGA_MID],   // 10 bright green
+    [EGA_MID, 1.000, 1.000],     // 11 bright cyan
+    [1.000, EGA_MID, EGA_MID],   // 12 bright red
+    [1.000, EGA_MID, 1.000],     // 13 bright magenta
+    [1.000, 1.000, EGA_MID],     // 14 yellow
+    [1.000, 1.000, 1.000],       // 15 white
 ];
 
 /// Sky colour for an area's flags byte (low nibble).
