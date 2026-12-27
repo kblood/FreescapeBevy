@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 91,
+  "turns": 92,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "1) Tower 8:2 backfaces: per-type winding audit vs ScummVM renderCube/renderPyramid (use Tri.cube/pyramid flags); verify with FREESCAPE_ONLY_OBJS. 2) Gate 1:18 water plate: move ground fill to ScummVM addFloor y=-3 equivalent (or skip fill under a type-3 plate) and re-measure. 3) Hall 2:7 framing: port separateCameraFromWall separation band (nearClip+1, all geometric objects at eye level) into push_out_of_solids; DZ-scan before/after. 4) Then spotcap --all, full-frame <5% on all 6, user M7 sign-off.",
   "reason": "Turn 91 unblocked by user: continue with the parity method codified in AGENTS.md. Ground pair fixed from source (fed2991). Remaining diffs are backfaces, water plate, separateCameraFromWall band, and a documented tinygl stipple-colour quirk.",
-  "updatedAt": "2026-12-27T20:00:00Z"
+  "updatedAt": "2026-12-27T19:35:56.263Z"
 }

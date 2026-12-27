@@ -89,6 +89,27 @@ fn flip_z(mn: [f32; 3], mx: [f32; 3]) -> ([f32; 3], [f32; 3]) {
 ///
 /// NOTE (castle-ir): the JS port distinguishes `solidBox` from the raw render
 /// extent; milestone 1 uses the render AABB. Refine when FCL portals land.
+/// Walkable top surface of an object, NON-inflated (see AreaData.supports).
+/// Types 1 and 4-9 always; type 3 only when it has real height (sy > 0)
+/// so a vertical plate's top edge is not a floor. Returns the plain
+/// z-flipped AABB (no ±0.25 wall inflation).
+fn walkable_top_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f32; 3])> {
+    use freescape_data::world_coord;
+    let w = |r: u8| world_coord(r, scale) as f32 / 32.0;
+    let mn = [w(o.pos_units[0]), w(o.pos_units[1]), w(o.pos_units[2])];
+    let mx = [
+        mn[0] + w(o.size_units[0]),
+        mn[1] + w(o.size_units[1]),
+        mn[2] + w(o.size_units[2]),
+    ];
+    let (mn, mx) = flip_z(mn, mx);
+    match o.obj_type {
+        1 | 4..=9 => Some((mn, mx)),
+        3 if o.size_units[1] != 0 => Some((mn, mx)),
+        _ => None,
+    }
+}
+
 fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f32; 3])> {
     use freescape_data::world_coord;
     let w = |r: u8| world_coord(r, scale) as f32 / 32.0;
@@ -640,6 +661,14 @@ struct AreaData {
     render_objects: Vec<freescape_data::FObject>,
     /// (object id, min, max) — ids let COLLIDED/SHOT target the object.
     colliders: Vec<(u8, [f32; 3], [f32; 3])>,
+    /// Walkable top surfaces (R2 support): non-inflated AABBs of types
+    /// 1/3(sy>0)/4-9. Distinct from `colliders` (which inflates
+    /// zero-thickness walls by ±0.25): support must require standing on
+    /// the real top face, not on a vertical plate's edge band — else
+    /// arrival at entrance 8:2 snaps the player onto plate id 7's top
+    /// edge (y 0.46 -> 1.29) and the camera ends up above ceiling
+    /// slab id 152 (turn 92).
+    supports: Vec<(u8, [f32; 3], [f32; 3])>,
     /// Render AABBs of types 1–14 — feeds inside_volumes (walk-through
     /// COLLIDED) and crushed_by_groups. Wider than `colliders`: 51/275
     /// connection objects (horizontal rectangles, pentagons, hexagons)
@@ -871,6 +900,9 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
         let colliders: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
             .filter_map(|o| collider_aabb(o, area.scale).map(|ab| (o.id, ab.0, ab.1)))
             .collect();
+        let supports: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
+            .filter_map(|o| walkable_top_aabb(o, area.scale).map(|ab| (o.id, ab.0, ab.1)))
+            .collect();
         // Shot targets: render AABB of every geometric object (types 1–14).
         let shot_targets: Vec<(u8, [f32; 3], [f32; 3])> = objects.iter()
             .filter(|o| (1..=14).contains(&o.obj_type))
@@ -1027,6 +1059,7 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             objects,
             render_objects,
             colliders,
+            supports,
             shot_targets,
             ray_targets,
             floor_y,
@@ -1062,7 +1095,7 @@ fn spawn_pair_mesh(
     primary: u8,
     secondary: u8,
     tris: Vec<geom::Tri>,
-    cull_front: bool,
+    cull: Option<bevy::render::render_resource::Face>,
 ) {
     let tex = cache.entry((primary, secondary)).or_insert_with(|| {
         let mut data: Vec<u8> = Vec::with_capacity(16);
@@ -1122,12 +1155,26 @@ fn spawn_pair_mesh(
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color_texture: Some(tex),
             unlit: true,
-            cull_mode: if cull_front { Some(bevy::render::render_resource::Face::Front) } else { None },
+            cull_mode: cull,
             ..default()
         })),
         Transform::from_xyz(0.0, 0.0, 0.0),
         AreaMesh,
     ));
+}
+
+/// Culling for closed solids (cube type 1 + pyramids 4-9), both
+/// outward-wound after the uniform flip (winding_audit). ScummVM uses
+/// tglFrontFace(TGL_CW) + CULL_FACE; Bevy's Front convention differs,
+/// so this is env-tuned: FREESCAPE_CULL_MODE=front|back|none
+/// (default none = measured baseline). Polygons/rectangles stay
+/// unculled (double-sided in both engines).
+fn solid_cull() -> Option<bevy::render::render_resource::Face> {
+    match std::env::var("FREESCAPE_CULL_MODE").as_deref() {
+        Ok("front") => Some(bevy::render::render_resource::Face::Front),
+        Ok("back") => Some(bevy::render::render_resource::Face::Back),
+        _ => None,
+    }
 }
 
 fn build_area_meshes(
@@ -1254,12 +1301,16 @@ fn build_area_meshes(
             }
         }
         for (sec, ptris) in paired {
-            let (ct, ot): (Vec<_>, Vec<_>) = ptris.into_iter().partition(|t| t.cube);
+            let (ct, rest): (Vec<_>, Vec<_>) = ptris.into_iter().partition(|t| t.cube);
+            let (pt, ot): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
             if !ct.is_empty() {
-                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ct, true);
+                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ct, solid_cull());
+            }
+            if !pt.is_empty() {
+                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, pt, solid_cull());
             }
             if !ot.is_empty() {
-                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ot, false);
+                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ot, None);
             }
         }
         // Cube faces have reversed winding after the z-reflection; the
@@ -1268,7 +1319,7 @@ fn build_area_meshes(
         // while the rest render unculled.
         let (cube_tris, rest): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
         let (pyr_tris, other_tris): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
-        for (tris, cull_front) in [(cube_tris, std::env::var("FREESCAPE_CULL_CUBES").is_ok()), (pyr_tris, false), (other_tris, false)] {
+        for (tris, cull) in [(cube_tris, solid_cull()), (pyr_tris, solid_cull()), (other_tris, None)] {
         if tris.is_empty() {
             continue;
         }
@@ -1308,12 +1359,7 @@ fn build_area_meshes(
                 // lit+emissive mix washed the palette out (first real
                 // session saw grey 116/170 where EGA says 83/83/83).
                 unlit: true,
-                // Measured: Face::Front for cubes hides the landing
-                // cyan interior wall, but culling any face type makes
-                // tower/haybarn worse (winding conventions differ per
-                // object type and the coplanar nudge). None everywhere
-                // stays the best measured baseline (goal step 1).
-                cull_mode: if cull_front { Some(bevy::render::render_resource::Face::Front) } else { None },
+                cull_mode: cull,
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
@@ -2511,6 +2557,7 @@ impl AreaData {
             objects: self.objects.clone(),
             render_objects: self.render_objects.clone(),
             colliders: self.colliders.clone(),
+            supports: self.supports.clone(),
             shot_targets: self.shot_targets.clone(),
             ray_targets: self.ray_targets.clone(),
             floor_y: self.floor_y,
@@ -4870,7 +4917,7 @@ fn player_control(
     // Snapshot area data we need (avoids borrowing gs while mutating it).
     // states_snapshot merges default file-flag states with runtime overrides
     // so the shot raycast can pass through invisible/destroyed objects.
-    let (mut colliders, mut shot_targets, mut ray_targets, floor_y, objects_snapshot, states_snapshot) = {
+    let (mut colliders, mut shot_targets, mut ray_targets, floor_y, supports, objects_snapshot, states_snapshot) = {
         let ad = match gs.areas.get(&gs.current_area) {
             Some(ad) => ad,
             None => return,
@@ -4886,6 +4933,7 @@ fn player_control(
             ad.shot_targets.clone(),
             ad.ray_targets.clone(),
             ad.floor_y,
+            ad.supports.clone(),
             ad.objects.clone(),
             states,
         )
@@ -5154,7 +5202,7 @@ fn player_control(
     let feet_y = player.pos.y - EYE_HEIGHT;
     let mut support = floor_y;
     let mut stand_top: Vec<u8> = Vec::new();
-    for (cid, mn, mx) in colliders.iter() {
+    for (cid, mn, mx) in supports.iter() {
         let top = mx[1];
         if top <= feet_y + STEP_UP && top > support && top > floor_y {
             if player.pos.x >= mn[0]
@@ -6308,6 +6356,7 @@ fn smoke() -> i32 {
                     objects: objects.clone(),
                     render_objects: objects.clone(),
                     colliders: Vec::new(),
+                    supports: Vec::new(),
                     shot_targets: Vec::new(),
                     ray_targets: Vec::new(),
                     floor_y: 0.0,
@@ -8208,6 +8257,35 @@ mod tests {
         stub_game_state()
     }
 
+    /// Turn 92: a vertical type-3 plate is not a walkable top. The
+    /// collider AABB inflates zero-thickness axes by ±0.25, so the old
+    /// support loop (over colliders) snapped the player onto plate
+    /// id 7's top edge at entrance 8:2 (feet 0.46 -> 1.29, camera
+    /// above ceiling slab 152). walkable_top_aabb must keep the plate
+    /// at zero x-extent so a player offset from the plane is not
+    /// supported, while a real cube slab still is.
+    #[test]
+    fn walkable_top_excludes_plate_edges() {
+        let plate = FObject {
+            obj_type: 3, flags: 0, id: 7,
+            pos_units: [106, 2, 3], size_units: [0, 7, 7],
+            colors: vec![0, 1], ordinates: Vec::new(), child_ids: Vec::new(),
+            offset1: [0; 3], offset2: [0; 3], group_ops: Vec::new(), fcl_bytes: Vec::new(),
+        };
+        let (mn, mx) = walkable_top_aabb(&plate, 7).expect("plate has a top AABB");
+        assert_eq!(mn[0], mx[0], "plate x-extent must stay zero");
+        // Player at entrance 8:2 (x 15.36) is east of the plane (15.14).
+        assert!(15.36 > mx[0], "player must not be supported by the plate edge");
+        let slab = FObject {
+            obj_type: 1, flags: 0, id: 16,
+            pos_units: [52, 0, 8], size_units: [15, 16, 22],
+            colors: vec![0; 6], ordinates: Vec::new(), child_ids: Vec::new(),
+            offset1: [0; 3], offset2: [0; 3], group_ops: Vec::new(), fcl_bytes: Vec::new(),
+        };
+        let (smn, smx) = walkable_top_aabb(&slab, 2).expect("cube slab has a top AABB");
+        assert!(smx[0] > smn[0] && smx[2] > smn[2], "slab top has real area");
+    }
+
     /// Turn 16: spots round-trip through the text format.
     #[test]
     fn spots_round_trip() {
@@ -8530,6 +8608,7 @@ mod tests {
             objects: objects.clone(),
             render_objects: objects,
             colliders: Vec::new(),
+            supports: Vec::new(),
             shot_targets: Vec::new(),
             ray_targets: Vec::new(),
             floor_y: 0.0,
