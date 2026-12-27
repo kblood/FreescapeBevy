@@ -1704,10 +1704,9 @@ fn spawn_border_meshes(
         }
     };
     let (w, h) = (320usize, 200usize);
-    // Camera-space half extents at distance 1. Calibrated (turn 22 scans):
-    // Bevy Camera3d default vertical fov is 45 deg, not 60 - a 60 deg guess
-    // stretched the overlay ~1.39x vertically.
-    let hh = (45f32.to_radians() / 2.0).tan();
+    // Camera-space half extents at distance 1, from the 75 deg vertical
+    // FOV (ScummVM _fieldOfView; see camera spawn).
+    let hh = (75f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
     // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
@@ -1903,6 +1902,12 @@ fn setup(
     let sky = ad.sky;
     let cam_ent = commands.spawn((
         Camera3d::default(),
+            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271); the
+            // Bevy default (45 deg) made the world look too close.
+            Projection::Perspective(PerspectiveProjection {
+                fov: 75f32.to_radians(),
+                ..default()
+            }),
             Camera {
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
                 ..default()
