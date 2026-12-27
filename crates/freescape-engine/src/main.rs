@@ -1258,7 +1258,7 @@ fn build_area_meshes(
         // cubes can cull Face::Front (hides interiors behind key faces)
         // while the rest render unculled.
         let (cube_tris, other_tris): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
-        for (tris, cull_front) in [(cube_tris, true), (other_tris, false)] {
+        for (tris, cull_front) in [(cube_tris, std::env::var("FREESCAPE_CULL_CUBES").is_ok()), (other_tris, false)] {
         if tris.is_empty() {
             continue;
         }
@@ -2191,7 +2191,11 @@ fn setup(
             // same vertical fov and only narrows the horizontal one.
             Projection::Perspective(PerspectiveProjection {
                 fov: 2.0 * (37.5f32.to_radians().tan() / 1.6).atan(),
-                aspect_ratio: 2.0,
+                // VIEW_RECT is 240/320 of the frame width: horizontal
+                // fov = 2*atan(0.75*tan(37.5deg)) = 59.8deg, so the
+                // effective aspect is tan(29.9deg)/tan(25.6deg) = 1.2,
+                // not the rect's pixel aspect 2.0.
+                aspect_ratio: 0.75 * 1.6,
                 ..default()
             }),
             Camera {
@@ -4664,17 +4668,40 @@ fn player_control(
                             gs.current_area = area;
                             let _ = area_data(&gd, &mut gs, area);
                         }
-                        if let Some(ad) = gs.areas.get(&area) {
+                        let (pos, yaw_deg, inside_seed, stand_seed) = if let Some(ad) = gs.areas.get(&area) {
                             let pos = entrance_spawn(ad, &gd, entrance, (0.0, 0.0));
                             let yaw_deg = std::env::var("FREESCAPE_ENTRANCE_YAW")
                                 .ok()
                                 .and_then(|v| v.parse().ok())
                                 .unwrap_or_else(|| entrance_yaw(&gd, ad, entrance, player.yaw.to_degrees()));
-                            player.pos = pos;
-                            player.yaw = yaw_deg.to_radians();
-                            gs.needs_rebuild = true;
-                            println!("entrance loaded: area {} entrance {}", area, entrance);
-                        }
+                            let pos = push_out_of_solids(ad, pos);
+                            // Arrival seeds (setup parity): volumes under the
+                            // entrance must not fire on the arrival frame.
+                            // STAND-ON is edge-detected against stand_ids, and
+                            // an entrance plate (area 8 obj 7) would otherwise
+                            // fire Collided -> GOTO on the arrival frame.
+                            let cid: HashSet<u8> = ad.colliders.iter().map(|(id, _, _)| *id).collect();
+                            let inside_seed = inside_volumes(
+                                &ad.shot_targets, &cid,
+                                (pos.x, pos.z),
+                                pos.y - EYE_HEIGHT,
+                            );
+                            let stand_seed: HashSet<u8> = ad.colliders.iter()
+                                .filter(|(_, mn, mx)| mx[1] <= pos.y - EYE_HEIGHT + STEP_UP
+                                    && pos.x >= mn[0] && pos.x <= mx[0]
+                                    && pos.z >= mn[2] && pos.z <= mx[2])
+                                .map(|(id, _, _)| *id)
+                                .collect();
+                            (pos, yaw_deg, inside_seed, stand_seed)
+                        } else {
+                            (player.pos, player.yaw.to_degrees(), gs.inside_ids.clone(), gs.stand_ids.clone())
+                        };
+                        player.pos = pos;
+                        player.yaw = yaw_deg.to_radians();
+                        gs.inside_ids = inside_seed;
+                        gs.stand_ids = stand_seed;
+                        gs.needs_rebuild = true;
+                        println!("entrance loaded: area {} entrance {} pos={:?} yaw_deg={}", area, entrance, player.pos, yaw_deg);
                     }
                 }
             } else if let Ok(v) = std::env::var("FREESCAPE_SPOT_LOAD") {
@@ -5299,6 +5326,13 @@ fn player_control(
         t.translation = player.pos;
         t.rotation = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
         cam_t = Some(*t);
+    }
+    #[cfg(debug_assertions)]
+    if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
+        static CAMD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        if CAMD.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 12 {
+            println!("CAMDBG pos={:?} yaw_deg={} pitch={}", player.pos, player.yaw.to_degrees(), player.pitch);
+        }
     }
 
     // ── Under-fire FX (vr-ghosts.js) ──────────────────────────────────
@@ -7939,7 +7973,7 @@ fn main() {
     let window_plugin = WindowPlugin {
         primary_window: Some(Window {
             title: "FreescapeBevy — milestone 2b/3".into(),
-            resolution: WindowResolution::new(1280, 720),
+            resolution: WindowResolution::new(1280, 800),
             // Turn 54: headless capture requests must never pop a window
             // on the user desktop; bevy_winit treats all-invisible as headless.
             visible: !(std::env::var("FREESCAPE_SHOT_QUIT").is_ok()
