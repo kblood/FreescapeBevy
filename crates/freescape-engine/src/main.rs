@@ -1584,10 +1584,14 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
         } else {
             w(o.pos_units[1])
         };
-        let x = nudge_out(ad, x, z);
-        // ScummVM traverseEntrance eye: origin.y + 32*(n+1) - 16/scale
-        // (n=1 default) = 48 ScummVM units = 1.5 posUnits, not EYE_HEIGHT.
-        return Vec3::new(x, y_feet + 1.5, z);
+        // ScummVM traverseEntrance (DOS cell movement): the player is
+        // snapped to the entrance cell centre (+16/scale in x/z) and the
+        // eye sits at origin.y + 32*(n+1) - 16/scale (n=1 default) in
+        // world units. In mesh units (world/32) the eye offset is
+        // 2 - 0.5/scale (scale 1: 1.5, scale 2: 1.75, ...).
+        let half_cell = 0.5 / scale as f32;
+        let x = nudge_out(ad, x + half_cell, z - half_cell);
+        return Vec3::new(x, y_feet + 2.0 - half_cell, z - half_cell);
     }
     // Dead reference → area centre.
     area_start(ad, gd)
@@ -2180,12 +2184,11 @@ fn setup(
         Camera3d::default(),
             // ScummVM gfx_tinygl updateProjectionMatrix: fov is the
             // HORIZONTAL field of view (75 deg, aspect 1.6 for the full
-            // 320x200 frame). The viewport shows only VIEW_RECT
-            // (240x120, aspect 2.0), so the vertical fov is
-            // 2*atan(tan(37.5deg)/2.0) = 42.0 deg. (75 deg vertical
-            // made every view look zoomed out: mountains/walls huge.)
+            // 320x200 frame). Vertical fov = 2*atan(tan(37.5deg)/1.6)
+            // = 51.2 deg; the VIEW_RECT viewport (240x120) keeps the
+            // same vertical fov and only narrows the horizontal one.
             Projection::Perspective(PerspectiveProjection {
-                fov: 2.0 * (37.5f32.to_radians().tan() / 2.0).atan(),
+                fov: 2.0 * (37.5f32.to_radians().tan() / 1.6).atan(),
                 aspect_ratio: 2.0,
                 ..default()
             }),
@@ -4648,7 +4651,28 @@ fn player_control(
         use std::sync::atomic::{AtomicBool, Ordering};
         static SPOTENV: AtomicBool = AtomicBool::new(false);
         if !SPOTENV.swap(true, Ordering::Relaxed) {
-            if let Ok(v) = std::env::var("FREESCAPE_SPOT_LOAD") {
+            // ENTRANCE CAPTURE (turn 81): FREESCAPE_ENTRANCE_LOAD="area:id"
+            // arrives via entrance_spawn + entrance_yaw (traverseEntrance
+            // parity), exactly like gameplay.
+            if let Ok(v) = std::env::var("FREESCAPE_ENTRANCE_LOAD") {
+                let mut it = v.split(':');
+                if let (Some(a), Some(e)) = (it.next(), it.next()) {
+                    if let (Ok(area), Ok(entrance)) = (a.parse::<u8>(), e.parse::<u8>()) {
+                        if gs.current_area != area {
+                            gs.current_area = area;
+                            let _ = area_data(&gd, &mut gs, area);
+                        }
+                        if let Some(ad) = gs.areas.get(&area) {
+                            let pos = entrance_spawn(ad, &gd, entrance, (0.0, 0.0));
+                            let yaw_deg = entrance_yaw(&gd, ad, entrance, player.yaw.to_degrees());
+                            player.pos = pos;
+                            player.yaw = yaw_deg.to_radians();
+                            gs.needs_rebuild = true;
+                            println!("entrance loaded: area {} entrance {}", area, entrance);
+                        }
+                    }
+                }
+            } else if let Ok(v) = std::env::var("FREESCAPE_SPOT_LOAD") {
                 let sp = gs.spots.iter().find(|s| s.name == v).cloned();
                 if let Some(sp) = sp {
                     if gs.current_area != sp.area {
