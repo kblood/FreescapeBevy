@@ -4586,7 +4586,7 @@ fn player_control(
         let base = match area {
             1 => 1.0 / 8.0,
             2 => 1.0 / 32.0,
-            3 => 1.0 / 12.0,
+            3 => 1.0 / 24.0,
             8 => 1.0 / 112.0,
             _ => 32.0 / (sc as f32 * 256.0),
         };
@@ -8111,16 +8111,19 @@ mod tests {
         let ad = &gs.areas[&1];
         let scale = area_scale(&gd, 1);
         let w = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+        // Turn 73: entrance eye height is the ScummVM traverseEntrance
+        // formula (origin.y + 32*(n+1) - 16/scale, n=1 -> +1.5 posUnits),
+        // not the spot-golden EYE_HEIGHT (1.75).
         let p = entrance_spawn(ad, &gd, 34, (0.0, 0.0));
         assert!(
-            (p.y - (w(29) + EYE_HEIGHT)).abs() < 0.01,
+            (p.y - (w(29) + 1.5)).abs() < 0.01,
             "entrance 34 arrival y = {} expected {}",
             p.y,
-            w(29) + EYE_HEIGHT
+            w(29) + 1.5
         );
         let p2 = entrance_spawn(ad, &gd, 32, (0.0, 0.0));
         assert!(
-            (p2.y - (w(7) + EYE_HEIGHT)).abs() < 0.01,
+            (p2.y - (w(7) + 1.5)).abs() < 0.01,
             "entrance 32 arrival y = {}",
             p2.y
         );
