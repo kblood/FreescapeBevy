@@ -36,8 +36,12 @@ struct VertexOutput {
     // @builtin(position) is already in device pixels (origin bottom-left)
     // in this pipeline; parity on (x + y) alternates exactly 1 screen
     // pixel, like ScummVM's tinygl stipple (gfx_tinygl.cpp:480).
+    // ScummVM draws the base colour r1 first, then re-draws with r2
+    // where the 32x32 stipple bit is set - including (0,0). Even
+    // device pixels therefore get the SECONDARY colour (turn 93:
+    // spawn diff was dominated by this inversion).
     let parity = fract((in.position.x + in.position.y) * 0.5);
-    return select(colors.color_b, colors.color_a, parity < 0.5);
+    return select(colors.color_a, colors.color_b, parity < 0.5);
 }
 "#;
 

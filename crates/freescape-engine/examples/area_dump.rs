@@ -8,6 +8,6 @@ fn main() {
     let objs = parse_area_objects(&dec, area.offset, area.object_count, area.scale).unwrap();
     println!("area {} scale={} n={}", area_id, area.scale, objs.len());
     for o in &objs {
-        println!("id={} type={} pos={:?} size={:?} colors={:?}", o.id, o.obj_type, o.pos_units, o.size_units, o.colors);
+        println!("id={} type={} flags={:#04x} pos={:?} size={:?} colors={:?}", o.id, o.obj_type, o.flags, o.pos_units, o.size_units, o.colors);
     }
 }

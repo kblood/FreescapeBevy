@@ -247,9 +247,16 @@ fn rectangle(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
         quad(out, [ox, oy, oz], [ox, oy, z1], [ox, y1, z1], [ox, y1, oz], c0);
         quad(out, [ox, y1, oz], [ox, y1, z1], [ox, oy, z1], [ox, oy, oz], c1);
     } else if sy == 0.0 {
-        // XZ plane (floor/ceiling)
-        quad(out, [ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1], c0);
-        quad(out, [ox, oy, z1], [x1, oy, z1], [x1, oy, oz], [ox, oy, oz], c1);
+        // XZ plane (floor/ceiling). ScummVM renderRectangle draws both
+        // faces coplanar with opposite winding and face-culls, so from
+        // above the i==1 quad (colours[1]) is the visible one - the
+        // area-1 water plate shows blue (colours[1]=14 -> EGA blue),
+        // not black (colours[0]). Our unculled quads resolve by draw
+        // order (first wins at equal depth), and the first quad is the
+        // up-facing one after build_area's flip, so colours[1] must go
+        // on the first quad (turn 93).
+        quad(out, [ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1], c1);
+        quad(out, [ox, oy, z1], [x1, oy, z1], [x1, oy, oz], [ox, oy, z1], c0);
     } else {
         // XY plane
         quad(out, [ox, oy, oz], [ox, y1, oz], [x1, y1, oz], [x1, oy, oz], c0);

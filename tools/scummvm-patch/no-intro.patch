@@ -1,0 +1,25 @@
+diff --git a/engines/freescape/games/castle/castle.cpp b/engines/freescape/games/castle/castle.cpp
+index 73458f3e..897917d3 100644
+--- a/engines/freescape/games/castle/castle.cpp
++++ b/engines/freescape/games/castle/castle.cpp
+@@ -19,6 +19,7 @@
+  *
+  */
+ 
++#define FORBIDDEN_SYMBOL_EXCEPTION_getenv 1
+ #include "common/file.h"
+ #include "common/memstream.h"
+ #include "common/config-manager.h"
+@@ -2317,6 +2318,12 @@ void CastleEngine::updateTimersZX() {
+ }
+ 
+ void CastleEngine::borderScreen() {
++	// Headless capture hook (local parity tooling, not upstream): skip
++	// the title/intro when FREESCAPE_NO_INTRO (or an entrance/spot load)
++	// is requested, so FREESCAPE_ENTRANCE_LOAD / FREESCAPE_SHOT_OUT
++	// runs complete without a keypress.
++	if (getenv("FREESCAPE_NO_INTRO") || getenv("FREESCAPE_ENTRANCE_LOAD") || getenv("FREESCAPE_SPOT_LOAD"))
++		return;
+ 	if (isAmiga() && isDemo())
+ 		return; // Skip character selection
+ 	// The Crypt has no intro of its own, so it drops through to the plain

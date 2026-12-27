@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 92,
+  "turns": 93,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "1) Gate 1:18 water plate: ground fill covers the type-3 water plate (ScummVM addFloor cube is at y=-3). Move fill below plates / skip under type-3 plate and re-measure gate. 2) Hall 2:7 framing: port separateCameraFromWall separation band (nearClip+1, all geometric objects at eye level) into push_out_of_solids. 3) Then spotcap --all, full-frame <5% on all 6, user M7 sign-off.",
   "reason": "Turn 92: tower 8:2 solved (support-snap on plate edge, not culling): view diff 84.9 -> 41.0 (44e0727). Culling front/back both worse - solids stay unculled. Next: gate water plate.",
-  "updatedAt": "2026-12-27T21:00:00Z"
+  "updatedAt": "2026-12-27T19:54:33.408Z"
 }

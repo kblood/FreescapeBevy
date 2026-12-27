@@ -1241,7 +1241,13 @@ fn build_area_meshes(
         // the area centre along the thin axis. Visual only: collision and ray
         // targets still use the un-offset object.
         let lens: Vec<usize> = groups.iter().map(|g| g.len()).collect();
-        let thin = (0..3).find(|&a| o.size_units[a] == 0);
+        // Horizontal (sy == 0) plates are floors/ceilings: their coplanar
+        // partner is the ground fill, handled by placing the fill below
+        // min_y (ScummVM addFloor top == plate level, drawn first). The
+        // nudge pushed the area-1 water plate to y=-0.02, under the fill
+        // at min_y+0.01, hiding it entirely (turn 93). Wall quads keep
+        // the nudge.
+        let thin = (0..3).find(|&a| o.size_units[a] == 0).filter(|&ax| ax != 1);
         geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta, Some(&color_pairs));
         if let Some(ax) = thin {
             let centre: [f32; 3] = {
@@ -1422,7 +1428,10 @@ fn build_area_meshes(
             };
             let [r, g, b] = palette::EGA_PALETTE[idx];
             let [sr, sg, sb] = palette::EGA_PALETTE[sec_ega];
-            let y = if min_y.is_finite() { min_y + 0.01 } else { -0.49 };
+            // Below all geometry (ScummVM addFloor: top at the area's
+            // lowest level, drawn before every object, so flat plates at
+            // that level stay visible - turn 93 gate water plate).
+            let y = if min_y.is_finite() { min_y - 0.01 } else { -0.49 };
             println!(
                 "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
                 ad.area_id, gnib, pair, idx, y, r, g, b
@@ -1480,6 +1489,51 @@ fn support_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f3
         return Some(flip_z(mn, mx));
     }
     collider_aabb(o, scale)
+}
+
+/// Render-only eye separation, ported verbatim from ScummVM
+/// Area::separateCameraFromWall (area.cpp:749): 4 passes over visible
+/// geometric AABBs; only walls at eye level (mn.y < cam.y < mx.y) can
+/// clip the view. Inside a footprint, eject through the nearest side
+/// plus `separation`; in the band, push straight out radially.
+fn separate_camera_from_wall(
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+    mut cam: Vec3,
+    separation: f32,
+) -> Vec3 {
+    for _ in 0..4 {
+        let mut adjusted = false;
+        for &(_, mn, mx) in colliders.iter() {
+            if cam.y <= mn[1] || cam.y >= mx[1] {
+                continue;
+            }
+            let dx = cam.x - mn[0].max(mx[0].min(cam.x));
+            let dz = cam.z - mn[2].max(mx[2].min(cam.z));
+            let dist = (dx * dx + dz * dz).sqrt();
+            if dist >= separation {
+                continue;
+            }
+            if dist > 0.0001 {
+                cam.x += dx / dist * (separation - dist);
+                cam.z += dz / dist * (separation - dist);
+            } else {
+                let left = cam.x - mn[0];
+                let right = mx[0] - cam.x;
+                let back = cam.z - mn[2];
+                let front = mx[2] - cam.z;
+                if left.min(right) <= back.min(front) {
+                    cam.x += if left < right { -(left + separation) } else { right + separation };
+                } else {
+                    cam.z += if back < front { -(back + separation) } else { front + separation };
+                }
+            }
+            adjusted = true;
+        }
+        if !adjusted {
+            break;
+        }
+    }
+    cam
 }
 
 fn nudge_out(ad: &AreaData, mut x: f32, z: f32) -> f32 {
@@ -1770,6 +1824,12 @@ fn sync_main_viewport(
     mut cam_q: Query<(&mut Camera, &mut Projection), With<MainCam>>,
 ) {
     let sz = windows.physical_size();
+    // ScummVM renders the scene into _viewArea only (DOS:
+    // Rect(40, 31, 280, 152) = 240x121 at (40,31); FOVDBG turn 93),
+    // with a 75deg horizontal frustum (aspect 1.6, vertical 51.24deg).
+    // The full-frame render (turn 85) showed only the central 60%
+    // vertically in the view rect, blowing every framing diff up.
+    // Bevy viewport origin is top-left.
     let vp = if fullscreen_mode() {
         bevy::camera::Viewport {
             physical_position: bevy::math::UVec2::new(0, 0),
@@ -1778,16 +1838,13 @@ fn sync_main_viewport(
         }
     } else {
         bevy::camera::Viewport {
-            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
-            physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
+            physical_position: bevy::math::UVec2::new(sz.x * 40 / 320, sz.y * 31 / 200),
+            physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 121 / 200),
             depth: 0.0..1.0,
         }
     };
-    let _ = vp;
     for (mut cam, mut proj) in cam_q.iter_mut() {
-        // Full-frame render (ScummVM parity): no viewport crop; the
-        // border bitmap covers everything outside VIEW_RECT.
-        cam.viewport = None;
+        cam.viewport = Some(vp.clone());
         // Write aspect every frame so camera_system recomputes
         // clip_from_view with the real window size (frame-1 cache had
         // aspect 1.0 before the window existed).
@@ -4933,7 +4990,10 @@ fn player_control(
             ad.shot_targets.clone(),
             ad.ray_targets.clone(),
             ad.floor_y,
-            ad.supports.clone(),
+            // ScummVM prepareCellMovement only sees visible, non-
+            // destroyed objects: the invisible bridge slab id 16 is
+            // not a floor until revealed (turn 93 gate eye 2.75->1.5).
+            visible_colliders(&states, &ad.supports),
             ad.objects.clone(),
             states,
         )
@@ -5169,6 +5229,11 @@ fn player_control(
         if keys.pressed(KeyCode::KeyD) { dir += right; }
     }
 
+    // Eye above the feet: ScummVM _playerHeight = 32*(n+1) - 16/scale
+    // (n=1 standing) in raw units = 2.0 - 0.5/scale mesh units
+    // (scale 1: 1.5, scale 2: 1.75). The old constant 1.75 matched
+    // only scale 2 and put the gate eye 0.25 too high (turn 93).
+    let eye_off = 2.0 - 0.5 / area_scale(&gd, gs.current_area).max(1) as f32;
     let mut moved = false;
     let mut collided_obj: Option<u8> = None;
     if dir.length_squared() > 0.0 {
@@ -5176,7 +5241,7 @@ fn player_control(
         let step = dir.normalize() * speed * time.delta_secs();
         moved = true;
         // Axis-separated movement: slide along walls.
-        let feet_y = player.pos.y - EYE_HEIGHT;
+        let feet_y = player.pos.y - eye_off;
         if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h, feet_y) {
             collided_obj = Some(id);
         } else {
@@ -5199,7 +5264,7 @@ fn player_control(
     // needs elevation (gravity + standing-on-geometry) — milestone work.
     // R2 support: horizontal slab tops within STEP_UP of the feet become
     // walkable (bridge panels); the analytic plane remains the fallback.
-    let feet_y = player.pos.y - EYE_HEIGHT;
+    let feet_y = player.pos.y - eye_off;
     let mut support = floor_y;
     let mut stand_top: Vec<u8> = Vec::new();
     for (cid, mn, mx) in supports.iter() {
@@ -5216,7 +5281,7 @@ fn player_control(
             }
         }
     }
-    player.pos.y = support + if gs.crawling { EYE_CRAWL } else { EYE_HEIGHT };
+    player.pos.y = support + if gs.crawling { EYE_CRAWL } else { eye_off };
 
     // R3 (turn 84): standing on a slab top counts as a Collided entry for
     // that object's FCL — id 16 (SETBIT 17) gates the plaque sequence, and
@@ -5383,9 +5448,17 @@ fn player_control(
     }
 
     // ── Camera transform ──────────────────────────────────────────────
+    // Render-only eye separation (ScummVM area.cpp:749): push the eye at
+    // least nearClip+1 from wall sides at eye level, 4 passes over
+    // visible geometric objects. Player position is untouched.
+    // ScummVM works in raw units (AABB/position space is 32x ours), so
+    // the separation is 3/32 = 0.09375 mesh units outdoor, 1.5/32
+    // indoor - verified against CAMOUTDBG (3024 -> 3043 raw, turn 93).
+    let separation = if matches!(gs.current_area, 1 | 2) { 3.0 / 32.0 } else { 1.5 / 32.0 };
+    let cam_eye = separate_camera_from_wall(&colliders, player.pos, separation);
     let mut cam_t: Option<Transform> = None;
     if let Ok((mut t, _)) = cam_q.single_mut() {
-        t.translation = player.pos;
+        t.translation = cam_eye;
         t.rotation = Quat::from_euler(EulerRot::YXZ, player.yaw, player.pitch, 0.0);
         cam_t = Some(*t);
     }
@@ -5393,7 +5466,7 @@ fn player_control(
     if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
         static CAMD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         if CAMD.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 12 {
-            println!("CAMDBG pos={:?} yaw_deg={} pitch={}", player.pos, player.yaw.to_degrees(), player.pitch);
+            println!("CAMDBG pos={:?} yaw_deg={} pitch={}", cam_eye, player.yaw.to_degrees(), player.pitch);
         }
     }
 
