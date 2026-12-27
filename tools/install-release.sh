@@ -12,4 +12,8 @@ fi
 mkdir -p "$DST/saves"
 cp "$SRC" "$DST/freescape-engine.exe"
 cp "$ROOT/tools/spots.txt" "$DST/saves/spots.txt"
+# Skybox art (turn 56): installed builds have no tests/data fallback, so
+# BG_RAW.bin must ship next to CMEDF/CMLE or the mountains never spawn.
+mkdir -p "$DST/data"
+cp "$ROOT/tests/data/BG_RAW.bin" "$DST/data/BG_RAW.bin"
 echo "installed $( "${SRC}" | wc -c | tr -d ' ' ) bytes to $DST"

@@ -1077,9 +1077,8 @@ fn build_area_meshes(
             .find(|a| a.area_id == ad.area_id)
             .map(|a| a.flags & 0x0F)
             .unwrap_or(0);
-        if o.obj_type == 3 && o.size_units[1] == 0 && sky_nib != 0 {
-            continue;
-        }
+        // Turn 56: water/moat plate restored - the blue horizon band was the
+        // skybox duplicate copy (fixed by ROWS=18), not this plate.
         // Coplanar z-fight fix (turn 86): flat quads (a zero-thickness axis)
         // sitting exactly on a wall face flicker — window quads on castle
         // walls included. Push their freshly built triangles 2 cm away from
@@ -1569,14 +1568,19 @@ struct CamPose(Transform);
 fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<CamPose>) {
     if let Ok(ct) = cam_q.single() {
         cam_pose.0.translation = ct.translation;
+        cam_pose.0.rotation = ct.rotation;
     }
 }
 
 /// Keep the skybox walls centred on the camera (ScummVM translates the cube
 /// by the camera position each frame).
 fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
+    // Turn 56: follow yaw as well - the backdrop is a single quad, so without
+    // rotation it vanishes edge-on whenever the player faces off-axis.
+    let (yaw, _, _) = cam_pose.0.rotation.to_euler(bevy::math::EulerRot::YXZ);
     for mut st in sky_q.iter_mut() {
         st.translation = cam_pose.0.translation;
+        st.rotation = Quat::from_rotation_y(yaw);
     }
 }
 
@@ -1923,7 +1927,8 @@ fn setup(
     if std::env::var("FREESCAPE_SKYBOX").as_deref() != Ok("0") {
         spawn_skybox(&mut commands, &mut meshes, &mut materials);
     }
-    if std::env::var("FREESCAPE_BORDER_OVERLAY").is_ok() {
+    // Turn 56: border is the classic look - ON by default, =0 opts out.
+    if std::env::var("FREESCAPE_BORDER_OVERLAY").map(|v| v != "0").unwrap_or(true) {
         spawn_border_meshes(&mut commands,
         &mut meshes,
         &mut materials,
@@ -4207,7 +4212,8 @@ fn player_control(
 
     // TEMP DIAG (FREESCAPE_DIAG=1): one-shot window-state dump for the
     // grey-screen investigation (N09 "KDE dialog" repro).
-    #[cfg(debug_assertions)]
+    // Turn 56: DIAG un-gated from debug so the RELEASE binary can reproduce
+    // windowed captures headless (env-gated, off by default).
     if std::env::var("FREESCAPE_DIAG").is_ok() {
         use std::sync::atomic::{AtomicBool, Ordering};
         static DONE: AtomicBool = AtomicBool::new(false);
@@ -7465,7 +7471,8 @@ fn main() {
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
     // tooling in the grey/dark-capture investigation.
-    #[cfg(debug_assertions)]
+    // Turn 56: DIAG un-gated from debug so the RELEASE binary can reproduce
+    // windowed captures headless (env-gated, off by default).
     if std::env::var("FREESCAPE_DIAG").is_ok() {
         // ScreenshotPlugin is already added by WindowRenderPlugin.
         app.add_systems(Update, diag_screenshot_trigger);
