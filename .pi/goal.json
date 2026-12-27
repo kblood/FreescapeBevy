@@ -4,7 +4,7 @@
   "turns": 98,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
-  "nextAction": "Full-frame diffs: tower 5.9, gate 7.5, spawn 11.6, hall 18.9, landing 20.3, haybarn 21.2. Wall-top: ours id 10 renders at row 20 (geometry predicts 17); ScummVM row 15 - likely skybox peak above the wall in ScummVM only. Next: compare skybox band top in a wall-free view (FREESCAPE_ONLY_OBJS=999) or check _skyUvs1008 v-flip; then haybarn ghost base position; then spotcap --all + M7 sign-off.",
-  "reason": "Turn 97: full-frame improved (hall 21.7->18.9, landing 23.0->20.3) after quirk fix. Wall geometry verified identical (camera 1.75, FOV 51.24, id 10 top predicted row 17); remaining 5-row top difference suspected skybox UV orientation, not wall geometry.",
-  "updatedAt": "2026-12-27T21:32:54.851Z"
+  "nextAction": "Full-frame: tower 5.1, gate 6.8, spawn 10.9, hall 18.9, landing 20.3, haybarn 21.2. Next: ground stipple is period-4 in y in ScummVM (not 2x2) - reproduce _defaultStippleArray (0xCC/0x33 8-row blocks, 32px period) in CheckerMaterial; then haybarn ghost base position; then spotcap --all + M7 sign-off.",
+  "reason": "Turn 98 (d1755a2): RGB565 palette quantization - tower 5.1, gate 6.8. Ground stipple phase in ScummVM is period-4 in y at fixed x (G,B,B,G), not a 2x2 checker; CheckerMaterial needs the real _defaultStippleArray.",
+  "updatedAt": "2026-12-27T23:55:00Z"
 }
