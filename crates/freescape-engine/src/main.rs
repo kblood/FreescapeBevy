@@ -1857,6 +1857,26 @@ fn sync_main_viewport(
     }
 }
 
+fn force_view_aspect(mut cam_q: Query<(&mut Camera, &mut Projection), With<MainCam>>) {
+    if fullscreen_mode() {
+        return;
+    }
+    for (mut cam, mut proj) in cam_q.iter_mut() {
+        if let Projection::Perspective(p) = &mut *proj {
+            let want: f32 = std::env::var("FREESCAPE_ASPECT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.6);
+            if (p.aspect_ratio - want).abs() > 1e-6 {
+                p.aspect_ratio = want;
+                // camera_system caches clip_from_view; recompute it
+                // from the forced aspect or the render keeps 1.983.
+                cam.computed.clip_from_view = proj.get_clip_from_view();
+            }
+        }
+    }
+}
+
 fn aspect_probe(mut q: Query<&Projection, With<MainCam>>) {
     if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
         if let Ok(Projection::Perspective(p)) = q.single() {
@@ -8180,6 +8200,16 @@ fn main() {
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
         .add_systems(Update, sync_main_viewport)
+        // camera_system (PostUpdate) recomputes aspect_ratio from the
+        // viewport pixel size (240x121 -> 1.983). ScummVM's projection
+        // uses aspect 1.6 into that rect, stretching the image
+        // horizontally by 1.24x - the BMPs we compare against are the
+        // stretched image. Force 1.6 AFTER camera_system so the
+        // projection matches ScummVM's (turn 94, hall pillar spans).
+        .add_systems(
+            PostUpdate,
+            force_view_aspect.after(bevy::camera::CameraUpdateSystems),
+        )
         .add_systems(Update, rebuild_area_meshes.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after

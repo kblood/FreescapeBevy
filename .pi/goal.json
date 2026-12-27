@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 93,
+  "turns": 94,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "1) Hall 2:7 wall face-dither: back wall renders dark grey flat, ScummVM dithers light/dark (colourPair on faces) - audit spawn_pair_mesh grouping vs ScummVM renderCube two-pass. Ground secondary red-vs-green is a documented tinygl stipple-state quirk (code says red, BMP green). 2) Landing 2:37 (57.1) + haybarn 3:1 (38.5) + spawn 1:26 (31.2): visual pairs next. 3) Then spotcap --all, full-frame <5% on all 6, M7 sign-off.",
   "reason": "Turn 93: structural fixes from source (407a0ba): viewport Rect(40,31,240,121), separateCameraFromWall at raw-unit separation, eye 2.0-0.5/scale, visibility-filtered supports. View diffs now: gate 11.3, tower 8.2, spawn 31.2, haybarn 38.5, landing 57.1, hall 64.1. Tests green, gate-walk PASS.",
-  "updatedAt": "2026-12-27T22:00:00Z"
+  "updatedAt": "2026-12-27T20:43:37.025Z"
 }
