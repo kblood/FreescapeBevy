@@ -26,25 +26,29 @@ pub fn stipple_quirk_565(r: f32, g: f32, b: f32) -> [f32; 3] {
     ]
 }
 
-const EGA_LO: f32 = 170.0 / 255.0; // 0xaa
-const EGA_MID: f32 = 85.0 / 255.0; // 0x55
+// RGB565 round-trip on ScummVM's 16-bit surface: r/b 0xaa->172,
+// 0x55->82; g unchanged (0xaa->170, 0x55->85).
+const LO_RB: f32 = 172.0 / 255.0;
+const LO_G: f32 = 170.0 / 255.0;
+const MID_RB: f32 = 82.0 / 255.0;
+const MID_G: f32 = 85.0 / 255.0;
 pub const EGA_PALETTE: [[f32; 3]; 16] = [
-    [0.000, 0.000, 0.000],       //  0 black
-    [0.000, 0.000, EGA_LO],      //  1 blue
-    [0.000, EGA_LO, 0.000],      //  2 green
-    [0.000, EGA_LO, EGA_LO],     //  3 cyan
-    [EGA_LO, 0.000, 0.000],      //  4 red
-    [EGA_LO, 0.000, EGA_LO],     //  5 magenta
-    [EGA_LO, EGA_MID, 0.000],    //  6 brown
-    [EGA_LO, EGA_LO, EGA_LO],    //  7 light grey
-    [EGA_MID, EGA_MID, EGA_MID], //  8 dark grey
-    [EGA_MID, EGA_MID, 1.000],   //  9 bright blue
-    [EGA_MID, 1.000, EGA_MID],   // 10 bright green
-    [EGA_MID, 1.000, 1.000],     // 11 bright cyan
-    [1.000, EGA_MID, EGA_MID],   // 12 bright red
-    [1.000, EGA_MID, 1.000],     // 13 bright magenta
-    [1.000, 1.000, EGA_MID],     // 14 yellow
-    [1.000, 1.000, 1.000],       // 15 white
+    [0.000, 0.000, 0.000],         //  0 black
+    [0.000, 0.000, LO_RB],         //  1 blue
+    [0.000, LO_G, 0.000],          //  2 green
+    [0.000, LO_G, LO_RB],          //  3 cyan
+    [LO_RB, 0.000, 0.000],         //  4 red
+    [LO_RB, 0.000, LO_RB],         //  5 magenta
+    [LO_RB, MID_G, 0.000],         //  6 brown
+    [LO_RB, LO_G, LO_RB],          //  7 light grey
+    [MID_RB, MID_G, MID_RB],       //  8 dark grey
+    [MID_RB, MID_G, 1.000],        //  9 bright blue
+    [MID_RB, 1.000, MID_RB],       // 10 bright green
+    [MID_RB, 1.000, 1.000],        // 11 bright cyan
+    [1.000, MID_G, MID_RB],        // 12 bright red
+    [1.000, MID_G, 1.000],         // 13 bright magenta
+    [1.000, 1.000, MID_RB],        // 14 yellow
+    [1.000, 1.000, 1.000],         // 15 white
 ];
 
 /// Sky colour for an area's flags byte (low nibble).

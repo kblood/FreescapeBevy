@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 97,
+  "turns": 98,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "Full-frame diffs: tower 5.9, gate 7.5, spawn 11.6, hall 18.9, landing 20.3, haybarn 21.2. Wall-top: ours id 10 renders at row 20 (geometry predicts 17); ScummVM row 15 - likely skybox peak above the wall in ScummVM only. Next: compare skybox band top in a wall-free view (FREESCAPE_ONLY_OBJS=999) or check _skyUvs1008 v-flip; then haybarn ghost base position; then spotcap --all + M7 sign-off.",
   "reason": "Turn 97: full-frame improved (hall 21.7->18.9, landing 23.0->20.3) after quirk fix. Wall geometry verified identical (camera 1.75, FOV 51.24, id 10 top predicted row 17); remaining 5-row top difference suspected skybox UV orientation, not wall geometry.",
-  "updatedAt": "2026-12-27T23:45:00Z"
+  "updatedAt": "2026-12-27T21:32:54.851Z"
 }
