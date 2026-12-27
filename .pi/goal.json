@@ -1,20 +1,21 @@
 {
-  "status": "blocked",
-  "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-27T05:32:48Z turn 60: FOV 75 deg (ScummVM _fieldOfView) + border half-extents; diffs spawn 8.4/gate 9.6/landing 15.5/hall 15.4/tower 6.4/haybarn 17.1. Area-name font: ScummVM 90x8x8 planar glyphs in unpacked CME.EXE @0x29696 - kræver unpackEXE-port.",
+  "status": "active",
+  "goal": "Loes alle kendte problemer i FreescapeBevy i prioritetsraekkefoelge: (1) indendoers geometri-framing - landing/hall/haybarn diff 13.5-14.9 pct mod ScummVM (bygninger gengives forkert: pyramide/polygon-geometri, near-plane/separateCameraFromWall, Z-flip winding); (2) tower spejlvending (venstre/hoejre ved yaw 0); (3) P4 sand screen-space dither (tinygl per-pixel checker post-process i stedet for world-space tekstur-approksimation); (4) palette-eksakthed (EGA intensitetsvarianter); (5) hus-doer plate 59 x12 aktivering - verifiser mod ScummVM/JS; (6) brugertest af v0.9.7-poster + M7-godkendelse paa docs/spot-compare.html. Derefter: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
+  "note": "2026-12-27T10:10Z turn 68: viewport er korrekt placeret (y=48 bund-origin); horisonten var for lav fordi skybox HT=56 gav 4 pct baend - nu HT=210 (~15 pct). Diffs (make_compare 160x100): spawn 11.5, gate 12.0, landing 13.5, hall 14.9, tower 7.9, haybarn 14.5. Pose/yaw/k/aspekt er alle scannet flade for landing/hall - problemet er geometri, ikke kamera. Harness goen, release + N09 installeret.",
   "steps": [
-    "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
-    "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
-    "P2: HUD-panel-widgeter data-drevne fra GameState (styrke, noeger, destroyed, areal-navn)",
-    "P3: 2D-baggrunds-kunst (bjerge/maane/skyer) som parallax-baggrundslag efter reference-afkodning",
-    "P4: viewport-detaljer (vandlinje, dithering, palette) med histogram-diff mod ScummVM-dumps",
-    "Afslutning: spotcap --all + compare-page + brugergodkendelse = M7 lukket; derefter startmenu/WebXR/3DCK/Amiga-C64"
+    "1. Indendoers framing: dump area 2/3 geometri mod ScummVM (pyramide/polygon ordinater, winding efter Z-flip, near-clip); maale med upper-view diff; fix indtil landing/hall/haybarn <= 12 pct",
+    "2. Tower spejlvending: verificer om venstre/hoejre stadig er byttet ved nuvaerende k=1/112; fix hvis reel",
+    "3. P4 sand dither: post-process-pass (eller tekstur med screen-space UVs) der gengiver tinygl r1!=r2 checker per pixel paa grund + polygonflader; erstat world-space tekstur",
+    "4. Palette: EGA intensitetsvarianter - mael mod ScummVM-pixel-samples per flade",
+    "5. Hus-doer: verificer plate 59 aktiverings-tallet (12?) mod ScummVM headless + JS-referencen",
+    "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
+    "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 60,
-  "maxTurns": 60,
+  "turns": 68,
+  "maxTurns": 90,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T05:32:48Z",
-  "nextAction": "Port unpackEXE (CME.EXE) + decode 90-glyph font @0x29696; render area name as pixel-art quads. Re-tune landing/hall k under FOV 75. Brugergodkendelse af 6 par.",
-  "reason": "M7-acceptance kraver brugergodkendelse af de 6 spot-par paa docs/spot-compare.html (pixel-diff 6.7-17.4 pct). Teknisk rest: P4 screen-space dither (post-process). Sigtelig alt andet i M7 er goert: P0-P3 done, P4 delvis.",
-  "next": "P0 -> P1 -> ... -> M7-lukket."
+  "updatedAt": "2026-12-27T10:10Z",
+  "nextAction": "Trin 1: indendoers geometri-framing. Start med area 2 (landing): sammenlign vores mesh-vertices mod ScummVMs _boundingBox/ordinater for de bygninger, der fylder for meget (teal mur + graa spids); undersoeg pyramid()-ordinat-orden og winding efter Z-flip.",
+  "reason": "Teknisk arbejde kan fortsaettes uden bruger; trin 6 (godkendelse) er den eneste brugerafhaengige blokering og koeres til sidst.",
+  "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
 }
