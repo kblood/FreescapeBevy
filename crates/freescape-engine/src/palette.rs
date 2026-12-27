@@ -4,6 +4,28 @@
 // ScummVM kEGADefaultPalette (palettes.cpp): bright colours 9-14 carry
 // 0x55 in the non-bright channels (e.g. 12 = (255, 85, 85), not pure
 // red). Pure bright values made every pyramid/bar look too saturated.
+/// ScummVM tinygl two-colour stipple on a 16-bit (RGB565) surface.
+/// `FrameBuffer::setStippleColor` packs (r,g,b) via
+/// `_pbufFormat.ARGBToColor` (565), but `putPixelNoTexture`
+/// (ztriangle.cpp:89-91) unpacks `_stippleColor` as if it were
+/// r<<16|g<<8|b. The packed value's low bytes are then written as
+/// (sr, sg, sb): red 170 -> packed 0xA800 -> stipple pixel (0,168,0)
+/// green. So on 16-bit surfaces the stipple colour is NOT the
+/// secondary colour - it is the 565-packed value reinterpreted.
+/// (On a 32-bit surface the unpacking is correct and this is identity.)
+/// Reproduces the observed brown+green area-2 ground (pair 0x6f,
+/// secondary red) and green+black area-1 ground (pair 0x18).
+pub fn stipple_quirk_565(r: f32, g: f32, b: f32) -> [f32; 3] {
+    let packed: u32 = (((r * 255.0) as u32 >> 3) << 11)
+        | (((g * 255.0) as u32 >> 2) << 5)
+        | ((b * 255.0) as u32 >> 3);
+    [
+        ((packed & 0xFF) as f32) / 255.0,
+        (((packed >> 8) & 0xFF) as f32) / 255.0,
+        (((packed >> 16) & 0xFF) as f32) / 255.0,
+    ]
+}
+
 const EGA_LO: f32 = 170.0 / 255.0; // 0xaa
 const EGA_MID: f32 = 85.0 / 255.0; // 0x55
 pub const EGA_PALETTE: [[f32; 3]; 16] = [

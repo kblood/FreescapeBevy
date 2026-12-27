@@ -1099,9 +1099,16 @@ fn spawn_pair_mesh(
 ) {
     let tex = cache.entry((primary, secondary)).or_insert_with(|| {
         let mut data: Vec<u8> = Vec::with_capacity(16);
-        for c in [primary, secondary, secondary, primary] {
-            let [r, g, b] = palette::EGA_PALETTE[(c as usize) % 16];
-            data.extend_from_slice(&[(r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8, 255]);
+        for (i, c) in [primary, secondary, secondary, primary].iter().enumerate() {
+            // Stipple (odd) cells go through ScummVM's 16-bit stipple
+            // packing quirk (palette::stipple_quirk_565).
+            let rgb = if i % 2 == 1 {
+                let [r, g, b] = palette::EGA_PALETTE[(*c as usize) % 16];
+                palette::stipple_quirk_565(r, g, b)
+            } else {
+                palette::EGA_PALETTE[(*c as usize) % 16]
+            };
+            data.extend_from_slice(&[(rgb[0] * 255.0) as u8, (rgb[1] * 255.0) as u8, (rgb[2] * 255.0) as u8, 255]);
         }
         let mut img = Image::new(
             bevy::render::render_resource::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
@@ -1459,7 +1466,7 @@ fn build_area_meshes(
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 6]);
             commands.spawn((
                 Mesh3d(meshes.add(mesh)),
-                checker::checker_mesh_material(checkers, [r, g, b], [sr, sg, sb]),
+                checker::checker_mesh_material(checkers, [r, g, b], palette::stipple_quirk_565(sr, sg, sb)),
                 Transform::from_xyz(0.0, 0.0, 0.0),
                 AreaMesh,
             ));

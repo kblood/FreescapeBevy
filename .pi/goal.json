@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 95,
+  "turns": 96,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "1) Haybarn 3:1 (41.4): bat/ghost height differs (ScummVM bat higher in frame) - check ghost spawn height vs ScummVM Ghost initial position. 2) Landing 2:37 (43.6): right cyan pillar too far right + black rope line missing on ground. 3) Hall/landing ground secondary: DOCUMENTED tinygl stipple quirk (pair7 stays 0x18 in TOPDBG; BMP shows brown+green; do not fit). 4) Then spotcap --all, full-frame <5%, M7 sign-off.",
   "reason": "Turn 94 (c9674be): aspect 1.6 forced AFTER camera_system + clip_from_view recompute. View diffs: tower 5.4, gate 8.5, spawn 17.8, hall 41.7, landing 43.6, haybarn 41.4. Ground quirk traced: floor top face always pair7=0x18 (green+black) in TOPDBG, yet BMP ground is brown+green - stipple-state bug, documented, not fitted.",
-  "updatedAt": "2026-12-27T21:10:56.763Z"
+  "updatedAt": "2026-12-27T21:17:37.491Z"
 }
