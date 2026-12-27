@@ -1585,7 +1585,9 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
             w(o.pos_units[1])
         };
         let x = nudge_out(ad, x, z);
-        return Vec3::new(x, y_feet + EYE_HEIGHT, z);
+        // ScummVM traverseEntrance eye: origin.y + 32*(n+1) - 16/scale
+        // (n=1 default) = 48 ScummVM units = 1.5 posUnits, not EYE_HEIGHT.
+        return Vec3::new(x, y_feet + 1.5, z);
     }
     // Dead reference → area centre.
     area_start(ad, gd)
