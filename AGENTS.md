@@ -508,3 +508,11 @@ See `GOAL.md` for the current milestone and next steps.
   have the source. Zword's real value is closed-source third-party binaries
   we lack source for — none in this project today (ScummVM + game data have
   sources/ports; the DOS EXEs are handled by our own unpack port).
+
+## Parity debugging rule (user, turn 80)
+
+When a capture does not match ScummVM, diff the CODE first: read the
+corresponding ScummVM C++ (`scummvm-src/engines/freescape/`) and our
+Rust, and find what differs in the algorithm — never fit parameters
+(k, HT, yaw offsets, culling flags) empirically until the code path is
+proven equivalent. Empirical scans only confirm a code-level fix.
