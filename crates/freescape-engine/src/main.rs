@@ -1053,6 +1053,8 @@ fn build_area_meshes(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    dither_area1: bevy::asset::Handle<Image>,
+    dither_area2: bevy::asset::Handle<Image>,
     gd: &GameData,
     gs: &GameState,
 ) {
@@ -1260,72 +1262,32 @@ fn build_area_meshes(
                 [half, y, half],
                 [-half, y, half],
             ];
-            // Turn 35 (P4): ScummVM dithers the ground (tinygl checker on
-            // r1/r2). Approximate with a coarse 64-unit checker of grey quads
-            // over the green plane - one mesh, no texture pipeline needed.
-            let mut checker: Vec<[f32; 3]> = Vec::new();
-            let cell = 8.0;
-            let mut ci = 0;
-            while (ci as f32) * cell < half * 2.0 {
-                let mut cj = 0;
-                while (cj as f32) * cell < half * 2.0 {
-                    if (ci + cj) % 2 == 0 {
-                        let x0 = -half + ci as f32 * cell;
-                        let z0 = -half + cj as f32 * cell;
-                        let x1 = x0 + cell;
-                        let z1 = z0 + cell;
-                        let yy = y + 0.02;
-                        checker.extend_from_slice(&[
-                            [x0, yy, z0],
-                            [x1, yy, z0],
-                            [x1, yy, z1],
-                            [x0, yy, z0],
-                            [x1, yy, z1],
-                            [x0, yy, z1],
-                        ]);
-                    }
-                    cj += 1;
-                }
-                ci += 1;
-            }
-            // Turn 35: world-space checker cannot reproduce ScummVM screen-space
-            // per-pixel dither (8 m cells read as blobs). Kept behind an env gate
-            // for future post-process/texture work.
-            if std::env::var("FREESCAPE_GROUND_CHECKER").is_ok() {
-            // Turn 23 lesson: huge single meshes fail to render in the
-            // headless dummy driver -> chunk like the border overlay.
-            for chunk in checker.chunks(1998) {
-                let checker_mesh = Mesh::new(
-                    bevy::render::render_resource::PrimitiveTopology::TriangleList,
-                    bevy::asset::RenderAssetUsages::RENDER_WORLD,
-                )
-                .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, chunk.to_vec())
-                .with_inserted_attribute(
-                    Mesh::ATTRIBUTE_NORMAL,
-                    vec![[0.0, 1.0, 0.0]; chunk.len() / 3],
-                );
-                commands.spawn((
-                    Mesh3d(meshes.add(checker_mesh)),
-                    MeshMaterial3d(materials.add(StandardMaterial {
-                        base_color: Color::srgb(82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0),
-                        unlit: true,
-                        cull_mode: None,
-                        ..default()
-                    })),
-                    Transform::from_xyz(0.0, 0.0, 0.0),
-                ));
-            }
-            }
+            // P4 dither (turn 66): ScummVM's tinygl dithers the ground
+            // per screen pixel between two colours of the area's colorPair
+            // (gfx_tinygl.cpp:480). A true screen-space pass is future work;
+            // a 2x2 checker texture (built once in setup) with fine
+            // world-space UVs reproduces the look at capture distances
+            // (Nearest + Repeat). Primary = the ground colour above;
+            // secondary = the grey sampled from ScummVM captures
+            // ((82,85,82)).
+            let tex_handle = if ad.area_id == 2 { dither_area2 } else { dither_area1 };
+            // 10 texture tiles per world unit -> 0.05-unit checker cells.
+            let uv_scale = 10.0;
+            let uvs: Vec<[f32; 2]> = positions
+                .iter()
+                .map(|pos| [(pos[0] + half) * uv_scale, (pos[2] + half) * uv_scale])
+                .collect();
             let mesh = Mesh::new(
                 bevy::render::render_resource::PrimitiveTopology::TriangleList,
                 bevy::asset::RenderAssetUsages::RENDER_WORLD,
             )
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 6]);
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 6])
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
             commands.spawn((
                 Mesh3d(meshes.add(mesh)),
                 MeshMaterial3d(materials.add(StandardMaterial {
-                    base_color: Color::srgb(r, g, b),
+                    base_color_texture: Some(tex_handle),
                     unlit: true,
                     cull_mode: None,
                     ..default()
@@ -1415,12 +1377,69 @@ fn area_start(ad: &AreaData, gd: &GameData) -> Vec3 {
 ///   e.g. area 2 entrance 37 has Y=0).
 /// - Dead references (38/275 in CMEDF: the entrance id exists in neither
 ///   source nor target area) fall back to the area centre.
+/// Find an entrance object: local area first, then the global area 255.
+/// ScummVM's Area::addObjectFromArea duplicates global objects (entrances
+/// included) into every area, scaling the origin by the area scale — the
+/// caller converts with the current area's scale, matching that.
+fn find_entrance(gd: &GameData, ad: &AreaData, entrance: u8) -> Option<FObject> {
+    if let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) {
+        return Some(o.clone());
+    }
+    if ad.area_id == 255 {
+        return None;
+    }
+    // Global entrances are not merged into AreaData.objects; parse 255 on
+    // demand (116 objects, only on spawn/GOTO paths).
+    let g = gd.db.areas.iter().find(|a| a.area_id == 255)?;
+    let pool = parse_area_objects(&gd.dec, g.offset, g.object_count, g.scale).ok()?;
+    pool.iter().find(|o| o.obj_type == 0 && o.id == entrance).cloned()
+}
+
+/// Push an eye point out of solid colliders along the min-penetration
+/// axis (ScummVM's separateCameraFromWall, area.cpp). Spot poses use raw
+/// coordinates against 32x-scaled geometry, which lands the camera inside
+/// corner towers (landing: inside tower id 3) — ScummVM pushes it out.
+fn push_out_of_solids(ad: &AreaData, mut pos: Vec3) -> Vec3 {
+    let orig = pos;
+    for _ in 0..4 {
+        let mut pushed = false;
+        for (_, mn, mx) in &ad.colliders {
+            if pos.x > mn[0] && pos.x < mx[0] && pos.y > mn[1] && pos.y < mx[1]
+                && pos.z > mn[2] && pos.z < mx[2] {
+                let dx_lo = pos.x - mn[0];
+                let dx_hi = mx[0] - pos.x;
+                let dz_lo = pos.z - mn[2];
+                let dz_hi = mx[2] - pos.z;
+                let (d, axis) = [
+                    (dx_lo, 0usize), (dx_hi, 1), (dz_lo, 2), (dz_hi, 3),
+                ].into_iter().min_by(|a, b| a.0.partial_cmp(&b.0).unwrap()).unwrap();
+                let _ = d;
+                match axis {
+                    0 => pos.x = mn[0] - 0.094,
+                    1 => pos.x = mx[0] + 0.094,
+                    2 => pos.z = mn[2] - 0.094,
+                    _ => pos.z = mx[2] + 0.094,
+                }
+                pushed = true;
+                break;
+            }
+        }
+        if !pushed {
+            break;
+        }
+    }
+    if std::env::var("FREESCAPE_SPOT_DEBUG").is_ok() && pos != orig {
+        eprintln!("PUSHOUT area {}: {:?} -> {:?}", ad.area_id, orig, pos);
+    }
+    pos
+}
+
 fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)) -> Vec3 {
     if entrance == 0 {
         let x = nudge_out(ad, cur_xz.0, cur_xz.1);
         return Vec3::new(x, ad.floor_y + EYE_HEIGHT, cur_xz.1);
     }
-    if let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) {
+    if let Some(o) = find_entrance(gd, ad, entrance) {
         let scale = area_scale(gd, ad.area_id);
         let w = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
         let x = if o.pos_units[0] == 255 { cur_xz.0 } else { w(o.pos_units[0]) };
@@ -1832,14 +1851,46 @@ fn spawn_border_meshes(
     }
 }
 
+/// 2x2 checker textures for the outdoor ground dither (P4): (primary, grey).
+/// Built once in setup; area 1 = EGA 2 green, area 2 = sampled (82,255,82).
+#[derive(bevy::prelude::Resource, Clone)]
+struct GroundDither(bevy::asset::Handle<Image>, bevy::asset::Handle<Image>);
+
+fn make_dither_texture(images: &mut Assets<Image>, primary: (f32, f32, f32)) -> bevy::asset::Handle<Image> {
+    let sec = (82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0);
+    let px = |c: (f32, f32, f32)| -> [u8; 4] {
+        [(c.0 * 255.0) as u8, (c.1 * 255.0) as u8, (c.2 * 255.0) as u8, 255]
+    };
+    let mut tex_data: Vec<u8> = Vec::with_capacity(16);
+    for c in [primary, sec, sec, primary] {
+        tex_data.extend_from_slice(&px(c));
+    }
+    let mut tex = Image::new(
+        bevy::render::render_resource::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
+        bevy::render::render_resource::TextureDimension::D2,
+        tex_data,
+        bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    );
+    let mut desc = bevy::image::ImageSamplerDescriptor::nearest();
+    desc.address_mode_u = bevy::image::ImageAddressMode::Repeat;
+    desc.address_mode_v = bevy::image::ImageAddressMode::Repeat;
+    tex.sampler = bevy::image::ImageSampler::Descriptor(desc);
+    images.add(tex)
+}
+
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     bot: Res<BotState>,
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
+    let dither1 = make_dither_texture(&mut images, (0.0, 170.0 / 255.0, 0.0));
+    let dither2 = make_dither_texture(&mut images, (82.0 / 255.0, 1.0, 82.0 / 255.0));
+    commands.insert_resource(GroundDither(dither1.clone(), dither2.clone()));
     let font = std::fs::read(data_dir().join("CME.EXE"))
         .ok()
         .and_then(|exe| freescape_data::unpack::load_font_glyphs(&exe));
@@ -1905,7 +1956,7 @@ fn setup(
     // the water plate (obj 3, Collided ADDVAR v29 -128 = instant drowning
     // death), while entrance 26 lands on a benign activatable plate (obj 59).
     let start = entrance_spawn(&ad, &gd, gd.db.start_entrance, (0.0, 0.0));
-    let start_yaw = entrance_yaw(&ad, gd.db.start_entrance, 0.0).to_radians();
+    let start_yaw = entrance_yaw(&gd, &ad, gd.db.start_entrance, 0.0).to_radians();
     // Arrival seed: volumes under the spawn must not fire on the first frame
     // (same rationale as the GOTO handler — the JS port suppresses the
     // arrival frame; bounce-through bug).
@@ -1918,7 +1969,7 @@ fn setup(
     );
 
     // Build meshes BEFORE moving resources into the world.
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, dither1, dither2, &gd, &gs);
 
     commands.insert_resource(gd);
     commands.insert_resource(gs);
@@ -1944,7 +1995,8 @@ fn setup(
     };
     let cam_ent = commands.spawn((
         Camera3d::default(),
-            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271).
+            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271). Window
+            // aspect wins empirically over 1.6/1.4 crops (turn 64/67 scans).
             Projection::Perspective(PerspectiveProjection {
                 fov: 75f32.to_radians(),
                 ..default()
@@ -2900,6 +2952,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         12.0,
     );
     player.yaw = entrance_yaw(
+        &gd,
         gs.areas.get(&gd.db.start_area).expect("start area in cache"),
         gd.db.start_entrance,
         0.0,
@@ -4250,6 +4303,35 @@ fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
 
 /// Move the first recorded GOTO into pending_goto (the area switch happens
 /// in player_control where Commands/assets are available).
+/// Rebuild area meshes after FCL mutated visibility / area change.
+/// Extracted from player_control (Bevy 0.20 caps systems at 16 params).
+fn rebuild_area_meshes(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    dither: Res<GroundDither>,
+    gd: Res<GameData>,
+    mut gs: ResMut<GameState>,
+    mut cam_q: Query<&mut Camera, With<MainCam>>,
+    mesh_entities: Query<Entity, With<AreaMesh>>,
+) {
+    if !gs.needs_rebuild {
+        return;
+    }
+    gs.needs_rebuild = false;
+    for e in mesh_entities.iter() {
+        commands.entity(e).despawn();
+    }
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, dither.0.clone(), dither.1.clone(), &gd, &gs);
+    // Update sky colour for the (possibly new) area.
+    if let Some(ad2) = gs.areas.get(&gs.current_area) {
+        let sky = ad2.sky;
+        for mut cam in cam_q.iter_mut() {
+            cam.clear_color = ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2]));
+        }
+    }
+}
+
 fn apply_goto(gs: &mut GameState) {
     if let Some(g) = gs.fcl.gotos.first().copied() {
         gs.pending_goto = Some(g);
@@ -4361,6 +4443,9 @@ fn player_control(
         }
         let k = spot_k(sp.area);
         player.pos = Vec3::new(sp.x * k, (sp.y + 14.0) * k, sp.z * k); // eye = spot y + 14 in the same units (ScummVM applySpotByName)
+        if let Some(ad) = gs.areas.get(&sp.area) {
+            player.pos = push_out_of_solids(ad, player.pos);
+        }
         player.yaw = sp.yaw_deg.to_radians();
         gs.needs_rebuild = true;
         println!("spot loaded: {} ({})", sp.name, sp.area);
@@ -4379,6 +4464,9 @@ fn player_control(
                     }
                     let k = spot_k(sp.area);
                     player.pos = Vec3::new(sp.x * k, (sp.y + 14.0) * k, sp.z * k); // eye = spot y + 14 in the same units (ScummVM applySpotByName)
+                    if let Some(ad) = gs.areas.get(&sp.area) {
+                        player.pos = push_out_of_solids(ad, player.pos);
+                    }
                     player.yaw = sp.yaw_deg.to_radians();
                     gs.needs_rebuild = true;
                 }
@@ -4953,7 +5041,7 @@ fn player_control(
             let ad2c = ad2.clone_area();
             player.pos = entrance_spawn(&ad2c, &gd, entrance, (player.pos.x, player.pos.z));
             // Arrive facing the entrance direction (JS positionRigForArrival).
-            player.yaw = entrance_yaw(&ad2c, entrance, player.yaw.to_degrees()).to_radians();
+            player.yaw = entrance_yaw(&gd, &ad2c, entrance, player.yaw.to_degrees()).to_radians();
             gs.was_blocked = false;
             // Seed the inside-set at the arrival point: a plate under the
             // spawn must not fire on the next frame (the JS port suppresses
@@ -4980,22 +5068,6 @@ fn player_control(
             let msg = resolve_message(&gd.strings, &gd.riddles, 3);
             println!("  GAME OVER (crushed): {}", msg);
             set_hud(&mut gs, &msg, 5.0);
-        }
-    }
-
-    // ── Rebuild meshes if FCL mutated visibility ──────────────────────
-    if gs.needs_rebuild {
-        gs.needs_rebuild = false;
-        for (e, _) in mesh_entities.iter() {
-            commands.entity(e).despawn();
-        }
-        build_area_meshes(&mut commands, &mut meshes, &mut materials, &gd, &gs);
-        // Update sky colour for the (possibly new) area.
-        if let Some(ad2) = gs.areas.get(&gs.current_area) {
-            let sky = ad2.sky;
-            for (_, mut cam) in cam_q.iter_mut() {
-                cam.clear_color = ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2]));
-            }
         }
     }
 
@@ -6600,8 +6672,8 @@ fn map_castle_yaw(y: f32) -> f32 {
 /// piecewise ScummVM heading. (Pre-flip this engine used θ = −(h + 90);
 /// the flipped-world value is its mirror about 270° — area-1 ent 26
 /// rotY 140 → sv 310 → θ 220, where the old formula gave 320.)
-fn entrance_yaw(ad: &AreaData, entrance: u8, cur_yaw_deg: f32) -> f32 {
-    let Some(o) = ad.objects.iter().find(|o| o.obj_type == 0 && o.id == entrance) else {
+fn entrance_yaw(gd: &GameData, ad: &AreaData, entrance: u8, cur_yaw_deg: f32) -> f32 {
+    let Some(o) = find_entrance(gd, ad, entrance) else {
         return cur_yaw_deg;
     };
     let all255 =
@@ -7701,7 +7773,8 @@ fn main() {
         )
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
-        .add_systems(Update, sync_main_viewport.after(player_control));
+        .add_systems(Update, sync_main_viewport.after(player_control))
+        .add_systems(Update, rebuild_area_meshes.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -8512,7 +8585,7 @@ mod tests {
         let ad1 = gs.areas.get(&gd.db.start_area).unwrap();
         assert_eq!(
             player.yaw.to_degrees(),
-            entrance_yaw(ad1, gd.db.start_entrance, 0.0)
+            entrance_yaw(&gd, ad1, gd.db.start_entrance, 0.0)
         );
         assert_ne!(player.pos, Vec3::ZERO); // placed at the start area
     }
