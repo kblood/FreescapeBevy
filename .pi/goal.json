@@ -11,11 +11,11 @@
     "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
     "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 68,
+  "turns": 69,
   "maxTurns": 90,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T10:10Z",
-  "nextAction": "Trin 1: indendoers geometri-framing. Start med area 2 (landing): sammenlign vores mesh-vertices mod ScummVMs _boundingBox/ordinater for de bygninger, der fylder for meget (teal mur + graa spids); undersoeg pyramid()-ordinat-orden og winding efter Z-flip.",
+  "updatedAt": "2026-12-27T10:40:00Z",
+  "nextAction": "Step 6: user test of current build (viewport top-left fix + colorPair face dither, commit f66b6ea; release installed, --smoke exit 0) and M7 sign-off on docs/spot-compare.html (diffs 11.1/11.7/13.5/14.0/6.6/15.1). House door verified: obj 59 VIS only at var16==12, VM matches ScummVM. Then start menu, WebXR, 3DCK, Amiga/C64.",
   "reason": "Teknisk arbejde kan fortsaettes uden bruger; trin 6 (godkendelse) er den eneste brugerafhaengige blokering og koeres til sidst.",
   "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
 }
