@@ -14,3 +14,6 @@ selftest*.png
 tests/data/CMEDF
 tests/data/CMLE
 shots/
+
+# N09 deploy bundle is generated on demand, never committed
+tools/*.bundle
