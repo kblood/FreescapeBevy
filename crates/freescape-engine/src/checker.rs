@@ -33,15 +33,20 @@ struct VertexOutput {
 };
 
 @fragment fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    // @builtin(position) is already in device pixels (origin bottom-left)
-    // in this pipeline; parity on (x + y) alternates exactly 1 screen
-    // pixel, like ScummVM's tinygl stipple (gfx_tinygl.cpp:480).
-    // ScummVM draws the base colour r1 first, then re-draws with r2
-    // where the 32x32 stipple bit is set - including (0,0). Even
-    // device pixels therefore get the SECONDARY colour (turn 93:
-    // spawn diff was dominated by this inversion).
-    let parity = fract((in.position.x + in.position.y) * 0.5);
-    return select(colors.color_a, colors.color_b, parity < 0.5);
+    // ScummVM's tinygl stipple (gfx.h _defaultStippleArray): 32x32
+    // pattern, 4 bytes per row. Bytes 0-7 are 0xCC, 8-15 are 0x33,
+    // alternating, so with byteIndex = stippleY*4 + stippleX/8 the
+    // pattern is 2 rows of 0xCC then 2 rows of 0x33 (period 4).
+    // applyStipplePattern (ztriangle.cpp:37) sets the pixel to the
+    // stipple (secondary) colour when the bit is set. The measured
+    // phase at the gate: stippleY = deviceY(bottom-origin) + 1.
+    let px = i32(floor(in.position.x));
+    let py = i32(floor(in.position.y));
+    let sy = (py - 2) % 32;
+    let sx = px % 32;
+    let byte_val = select(0x55i, 0xAAi, (sy % 4) < 2);
+    let bit = 1i << u32(7i - (sx % 8));
+    return select(colors.color_a, colors.color_b, (byte_val & bit) != 0);
 }
 "#;
 
