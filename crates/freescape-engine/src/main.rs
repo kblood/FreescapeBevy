@@ -1585,17 +1585,6 @@ fn sync_main_viewport(
     }
 }
 
-/// Border quads are children of the border camera in camera space, so
-/// it must share the main camera's transform.
-fn border_cam_follow(
-    main: Single<&Transform, With<MainCam>>,
-    mut border: Query<&mut Transform, With<BorderCam>>,
-) {
-    if let Ok(mut bt) = border.single_mut() {
-        *bt = **main;
-    }
-}
-
 fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<CamPose>) {
     if let Ok(ct) = cam_q.single() {
         cam_pose.0.translation = ct.translation;
@@ -1997,6 +1986,9 @@ fn setup(
         },
         bevy::camera::visibility::RenderLayers::layer(1),
         BorderCam,
+        // Inherits the main camera's transform (border quads are in
+        // camera space); no follow system needed.
+        bevy::prelude::ChildOf(cam_ent),
     )).id();
     // P1 overlay PARKED again (turn 21): mesh pipeline works (bottom HUD panel
     // + top banner render) but the screen-space mapping is wrong: the border
@@ -4038,16 +4030,21 @@ fn area_name_font_update(
     if std::env::var("FREESCAPE_FONT_DEBUG").is_ok() {
         eprintln!("FONTDBG drawing area name {:?} window={}x{}", name, windows.resolution.width(), windows.resolution.height());
     }
+    if std::env::var("FREESCAPE_FONT_DEBUG").is_ok() {
+        eprintln!("FONTDBG draw {name:?} despawning {} old entities", old.iter().count());
+    }
     for e in old.iter() {
         commands.entity(e).despawn();
     }
     let aspect = windows.resolution.width() / windows.resolution.height();
     let hh = (75f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
+    // Backrect sits in front of the border art (-0.25) so it hides the
+    // bitmap's own bottom strip, and behind the glyphs (-0.24).
     let p = |x: f32, y: f32| {
         let u = (x / 320.0) * 2.0 - 1.0;
         let v = 1.0 - (y / 200.0) * 2.0;
-        [u * hw * 0.25, v * hh * 0.25, -0.25]
+        [u * hw * 0.245, v * hh * 0.245, -0.245]
     };
     // Glyphs sit a hair closer than the backrect (and the border overlay),
     // or the depth test drops them on the shared z=-0.25 plane.
@@ -4080,8 +4077,8 @@ fn area_name_font_update(
     // ScummVM drawBorder backRect (97, 181, 232, 190): black quad in the
     // same 3D layer, under the glyphs (a bevy_ui backing would cover them).
     let bg_verts = vec![
-        p(97.0, 181.0), p(232.0, 181.0), p(232.0, 190.0),
-        p(97.0, 181.0), p(232.0, 190.0), p(97.0, 190.0),
+        p(97.0, 178.0), p(232.0, 178.0), p(232.0, 191.0),
+        p(97.0, 178.0), p(232.0, 191.0), p(97.0, 191.0),
     ];
     let bg_mesh = Mesh::new(
         bevy::render::render_resource::PrimitiveTopology::TriangleList,
@@ -4098,6 +4095,7 @@ fn area_name_font_update(
             cull_mode: None,
             ..default()
         })),
+        bevy::camera::visibility::RenderLayers::layer(1),
         bevy::prelude::ChildOf(*cam),
     ));
     if verts.is_empty() {
@@ -7703,7 +7701,7 @@ fn main() {
         )
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
-        .add_systems(Update, (sync_main_viewport, border_cam_follow));
+        .add_systems(Update, sync_main_viewport.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
