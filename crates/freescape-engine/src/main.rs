@@ -1750,16 +1750,18 @@ fn sync_main_viewport(
             depth: 0.0..1.0,
         }
     };
-    for (mut cam, mut proj) in cam_q.iter_mut() {
-        cam.viewport = Some(vp.clone());
-        // camera_system overwrites aspect_ratio from the viewport's pixel
-        // size (2.0); ScummVM's VIEW_RECT is 240/320 of the frame width,
-        // so its FOV aspect is tan(29.9deg)/tan(25.6deg) = 0.75*1.6 = 1.2.
-        if let Projection::Perspective(p) = &mut *proj {
-            p.aspect_ratio = 0.75 * 1.6;
-            if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
-                println!("ASPECTDBG set aspect_ratio={} fov_deg={}", p.aspect_ratio, p.fov.to_degrees());
-            }
+    let _ = vp;
+    for (mut cam, _proj) in cam_q.iter_mut() {
+        // Full-frame render (ScummVM parity): no viewport crop; the
+        // border bitmap covers everything outside VIEW_RECT.
+        cam.viewport = None;
+    }
+}
+
+fn aspect_probe(mut q: Query<&Projection, With<MainCam>>) {
+    if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
+        if let Ok(Projection::Perspective(p)) = q.single() {
+            println!("ASPECTPROBE aspect_ratio={} fov_deg={}", p.aspect_ratio, p.fov.to_degrees());
         }
     }
 }
@@ -2199,16 +2201,18 @@ fn setup(
             // = 51.2 deg; the VIEW_RECT viewport (240x120) keeps the
             // same vertical fov and only narrows the horizontal one.
             Projection::Perspective(PerspectiveProjection {
+                // ScummVM renders the FULL 320x200 frame (75deg
+                // horizontal, aspect 1.6) and composites the border
+                // bitmap over it; VIEW_RECT (240x120) is just the
+                // transparent window in that bitmap. So the scene
+                // camera fills the window (aspect 1.6, vertical fov
+                // 51.2deg) with NO viewport crop.
                 fov: 2.0 * (37.5f32.to_radians().tan() / 1.6).atan(),
-                // VIEW_RECT is 240/320 of the frame width: horizontal
-                // fov = 2*atan(0.75*tan(37.5deg)) = 59.8deg, so the
-                // effective aspect is tan(29.9deg)/tan(25.6deg) = 1.2,
-                // not the rect's pixel aspect 2.0.
-                aspect_ratio: 0.75 * 1.6,
+                aspect_ratio: 1.6,
                 ..default()
             }),
             Camera {
-                viewport: Some(vp),
+                viewport: None,
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
                 ..default()
             },
@@ -8045,6 +8049,7 @@ fn main() {
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
         .add_systems(PostUpdate, sync_main_viewport.after(bevy::render::camera::camera_system))
+        .add_systems(PostUpdate, aspect_probe.after(sync_main_viewport))
         .add_systems(Update, rebuild_area_meshes.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after

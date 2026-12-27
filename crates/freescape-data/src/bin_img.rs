@@ -270,8 +270,19 @@ pub fn border_rgba(cme_dat: &[u8]) -> Option<(usize, usize, Vec<u8>)> {
             let p = idx[y * SCREEN_W + x];
             let o = (y * SCREEN_W + x) * 4;
             let inside_view = x >= vx0 && x < vx1 && y >= vy0 && y < vy1;
-            if p == 0 || inside_view {
+            if inside_view {
+                // Only the view rect is transparent: the scene renders
+                // into the full frame (ScummVM drawFrame -> drawBorder)
+                // and the border bitmap is composited over it.
                 rgba[o + 3] = 0;
+                continue;
+            }
+            if p == 0 {
+                // Palette-0 border pixels are opaque black in ScummVM.
+                rgba[o] = 0;
+                rgba[o + 1] = 0;
+                rgba[o + 2] = 0;
+                rgba[o + 3] = 255;
                 continue;
             }
             let c = EGA_PALETTE[(p & 0x0f) as usize];
