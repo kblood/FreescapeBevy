@@ -162,6 +162,27 @@ pub fn decode_planar_rows(data: &[u8], offset: usize, rows: usize, wib: usize) -
     Some(out)
 }
 
+/// Title screen (CMLE.DAT offset 0): attempted 8-bit bin-image RLE
+/// decode (same shape as the border). UNSOLVED: the stored stream
+/// covers only ~171 of 200 rows at width 320 and decodes to noise, so
+/// CMLE uses a different layout than CME.DAT. Kept as a documented
+/// starting point; do not use for rendering yet.
+pub fn decode_title_image(data: &[u8]) -> Option<Vec<u8>> {
+    let mut pos = 0usize;
+    let _raw_size = u16::from_be_bytes([*data.get(pos)?, *data.get(pos + 1)?]);
+    pos += 2;
+    let mut out = vec![0u8; SCREEN_W * SCREEN_H];
+    for row in 0..SCREEN_H {
+        if pos >= data.len() {
+            break;
+        }
+        if decode_row(data, &mut pos, &mut out, SCREEN_W, row).is_none() {
+            break;
+        }
+    }
+    Some(out)
+}
+
 /// Castle Master DOS border: CME.DAT at offset 0, EGA palette.
 pub fn decode_castle_border(cme_dat: &[u8]) -> Option<Vec<u8>> {
     decode_8bit_bin_image(cme_dat, 0)
