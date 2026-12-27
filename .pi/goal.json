@@ -11,11 +11,11 @@
     "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
     "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 77,
+  "turns": 78,
   "maxTurns": 90,
   "startedAt": "2026-12-24T21:55:43Z",
   "updatedAt": "2026-12-27T12:45:00Z",
-  "nextAction": "FREESCAPE_FULLSCREEN=1 done. CMLE title decode unsolved (171 rows, noise) - start menu stays JS-parity intro plate for now. Remaining: step 6 user test + M7 sign-off (8.1/8.7/9.3/9.3/3.7/11.6). Then start menu, WebXR, 3DCK, Amiga/C64.",
+  "nextAction": "Haybarn spot fixed to inside-barn (z=-40, k=1/24); diff 22.0% is the weakest spot (ScummVM capture faces north wall). Remaining: user playtest + M7 sign-off. Then start menu, WebXR, 3DCK, Amiga/C64.",
   "reason": "All technical steps done/deferred with evidence. Only remaining: user playtest of the new release (winding fix + Face::Front culling + BorderCam tonemapping + FREESCAPE_FULLSCREEN) and M7 sign-off on docs/spot-compare.html (diffs 8.1/8.7/9.3/9.3/3.7/11.6). Release build in target/rel77 (background); install once the running instance (PID 24588) exits. N09 rebuild with Glimmer delegated.",
   "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
 }
