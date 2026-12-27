@@ -11,11 +11,11 @@
     "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
     "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 73,
+  "turns": 75,
   "maxTurns": 90,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T12:00:00Z",
-  "nextAction": "Start pose verified correct (entrance origin, yaw 220 = ScummVM 310, eye 1.5). Residual start diff 58.4 is EclipseCellMovement entry snap (DOS uses cell movement; spot probes get overridden each frame) - separate system, deferred. Remaining: step 6 user test + M7 sign-off on docs/spot-compare.html (8.1/8.7/9.3/9.3/3.7/11.6). Then start menu, WebXR, 3DCK, Amiga/C64.",
+  "updatedAt": "2026-12-27T12:15:00Z",
+  "nextAction": "FREESCAPE_FULLSCREEN=1 added (full-window viewport, no border/HUD). Title decode: CMLE.DAT first image only 205-byte header; remaining frames unexplained - title screen work deferred. Remaining: step 6 user test + M7 sign-off (8.1/8.7/9.3/9.3/3.7/11.6). Then start menu, WebXR, 3DCK, Amiga/C64. N09 rebuild delegated with Glimmer.",
   "reason": "Teknisk arbejde kan fortsaettes uden bruger; trin 6 (godkendelse) er den eneste brugerafhaengige blokering og koeres til sidst.",
   "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
 }
