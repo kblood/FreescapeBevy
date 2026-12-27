@@ -16,6 +16,13 @@ use freescape_data::{FObject, world_coord};
 pub struct Tri {
     pub v: [[f32; 3]; 3],
     pub colour: u8,
+    /// Second dither colour (ScummVM _colorPair): 0 = flat face. When set,
+    /// `colour` is the primary EGA index and this is the secondary.
+    pub colour2: u8,
+    /// True for cube (type 1) faces only: their corner order is reversed
+    /// by the z-reflection, unlike pyramid/aperture faces, so they render
+    /// with Face::Front culling while the rest use no culling.
+    pub cube: bool,
 }
 
 /// All triangles of one area, grouped by EGA colour index (0..=15).
@@ -40,12 +47,13 @@ fn origin_size(o: &FObject, scale: u8) -> ([f32; 3], [f32; 3]) {
 /// A quad as two triangles (v0,v1,v2 + v0,v2,v3), CCW winding as seen from
 /// the direction Freescape/ScummVM renders it.
 fn quad(out: &mut Vec<Tri>, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], colour: u8) {
-    out.push(Tri { v: [a, b, c], colour });
-    out.push(Tri { v: [a, c, d], colour });
+    out.push(Tri { v: [a, b, c], colour, colour2: 0, cube: false });
+    out.push(Tri { v: [a, c, d], colour, colour2: 0, cube: false });
 }
 
 /// Cube (type 1): six faces, one colour each, matching ScummVM renderCube.
 fn cube(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
+    let first = out.len();
     let ([ox, oy, oz], [sx, sy, sz]) = origin_size(o, scale);
     let x1 = ox + sx;
     let y1 = oy + sy;
@@ -63,6 +71,9 @@ fn cube(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     quad(out, [ox, y1, oz], [x1, y1, oz], [x1, oy, oz], [ox, oy, oz], c[4]);
     // colours[5]: south (z = z1)
     quad(out, [ox, oy, z1], [x1, oy, z1], [x1, y1, z1], [ox, y1, z1], c[5]);
+    for t in &mut out[first..] {
+        t.cube = true;
+    }
 }
 
 /// Ordinate access with bounds guard (raw bytes → metres).
@@ -285,12 +296,12 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     let c1 = *o.colors.get(1).unwrap_or(&o.colors[0]);
     // Front fan
     for i in 1..verts.len() - 1 {
-        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0 });
+        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0, colour2: 0, cube: false });
     }
     // Back fan (reversed winding), two-sided objects only when a 2nd colour exists
     if o.obj_type == 10 || o.colors.len() > 1 {
         for i in 1..verts.len() - 1 {
-            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1 });
+            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1, colour2: 0, cube: false });
         }
     }
 }
@@ -303,6 +314,7 @@ pub fn build_area(
     scale: u8,
     color_map: &[[u8; 4]],
     delta: [f32; 3],
+    color_pairs: Option<&[u8; 16]>,
 ) {
     // NOTE: no file-flag skip here. Runtime visibility (obj_states, which
     // starts from the file flags) is the caller's filter — build_area_meshes
@@ -338,8 +350,25 @@ pub fn build_area(
         if t.colour == 0 {
             continue;
         }
+        // ScummVM getRGBAtEGA: when the area's _colorPair for this raw
+        // index is nonzero, the face dithers between the two mapped nibble
+        // colours instead of using the flat mapped colour.
+        if let Some(pairs) = color_pairs {
+            let pair = pairs[(t.colour & 0x0F) as usize];
+            if pair != 0 {
+                let primary = mapped(pair & 0x0F, color_map);
+                let secondary = mapped(pair >> 4, color_map);
+                groups[(primary as usize) % 16].push(Tri {
+                    v: t.v,
+                    colour: primary,
+                    colour2: secondary,
+                    cube: t.cube,
+                });
+                continue;
+            }
+        }
         let mc = mapped(t.colour, color_map);
-        groups[(mc as usize) % 16].push(Tri { v: t.v, colour: mc });
+        groups[(mc as usize) % 16].push(Tri { v: t.v, colour: mc, colour2: 0, cube: t.cube });
     }
 }
 

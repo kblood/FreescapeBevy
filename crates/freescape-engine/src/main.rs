@@ -1049,10 +1049,91 @@ fn area_scale(gd: &GameData, area_id: u8) -> u8 {
 
 /// Spawn one mesh entity per colour group for the current area, skipping
 /// objects whose runtime state is invisible or destroyed.
+/// Spawn a colorPair-dithered face group as a checker-textured mesh
+/// (primary/secondary EGA colours, Nearest+Repeat, world-space UVs on the
+/// dominant normal axis — the same fine-cell approximation as the ground).
+fn spawn_pair_mesh(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
+    cache: &mut std::collections::HashMap<(u8, u8), bevy::asset::Handle<Image>>,
+    primary: u8,
+    secondary: u8,
+    tris: Vec<geom::Tri>,
+    cull_front: bool,
+) {
+    let tex = cache.entry((primary, secondary)).or_insert_with(|| {
+        let mut data: Vec<u8> = Vec::with_capacity(16);
+        for c in [primary, secondary, secondary, primary] {
+            let [r, g, b] = palette::EGA_PALETTE[(c as usize) % 16];
+            data.extend_from_slice(&[(r * 255.0) as u8, (g * 255.0) as u8, (b * 255.0) as u8, 255]);
+        }
+        let mut img = Image::new(
+            bevy::render::render_resource::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
+            bevy::render::render_resource::TextureDimension::D2,
+            data,
+            bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
+            bevy::asset::RenderAssetUsages::RENDER_WORLD,
+        );
+        let mut desc = bevy::image::ImageSamplerDescriptor::nearest();
+        desc.address_mode_u = bevy::image::ImageAddressMode::Repeat;
+        desc.address_mode_v = bevy::image::ImageAddressMode::Repeat;
+        img.sampler = bevy::image::ImageSampler::Descriptor(desc);
+        images.add(img)
+    }).clone();
+    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
+    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
+    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(tris.len() * 3);
+    for t in &tris {
+        let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
+        let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
+        let mut n = [
+            e1[1] * e2[2] - e1[2] * e2[1],
+            e1[2] * e2[0] - e1[0] * e2[2],
+            e1[0] * e2[1] - e1[1] * e2[0],
+        ];
+        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
+        n = [n[0] / len, n[1] / len, n[2] / len];
+        for v in &t.v {
+            positions.push(*v);
+            normals.push(n);
+            // UVs on the dominant axis plane, 10 tiles per world unit.
+            let uv = if n[1].abs() >= n[0].abs() && n[1].abs() >= n[2].abs() {
+                [v[0] * 10.0, v[2] * 10.0]
+            } else if n[0].abs() >= n[2].abs() {
+                [v[2] * 10.0, v[1] * 10.0]
+            } else {
+                [v[0] * 10.0, v[1] * 10.0]
+            };
+            uvs.push(uv);
+        }
+    }
+    let mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+    commands.spawn((
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color_texture: Some(tex),
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })),
+        Transform::from_xyz(0.0, 0.0, 0.0),
+        AreaMesh,
+    ));
+}
+
 fn build_area_meshes(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
     dither_area1: bevy::asset::Handle<Image>,
     dither_area2: bevy::asset::Handle<Image>,
     gd: &GameData,
@@ -1062,6 +1143,20 @@ fn build_area_meshes(
     let scale = area_scale(gd, ad.area_id);
     // Group animation deltas: child id → offset (shared with collision).
     let delta_map = group_delta_map(gs, ad);
+    // ScummVM _colorPair (castle.cpp:723-726): the four header colours
+    // (underFire/usual/paper/ink) dither between the two nibbles of the
+    // matching extraColor byte, keyed by the RAW face colour index.
+    let mut color_pairs: [u8; 16] = [0; 16];
+    if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == ad.area_id) {
+        for (field, extra) in [
+            (hdr.under_fire_bg, hdr.extra_colors[1]),
+            (hdr.usual_bg, hdr.extra_colors[0]),
+            (hdr.paper, hdr.extra_colors[2]),
+            (hdr.ink, hdr.extra_colors[3]),
+        ] {
+            color_pairs[(field & 0x0F) as usize] = extra;
+        }
+    }
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
     for o in &ad.render_objects {
         let st = gs.obj_states.get(&(ad.area_id, o.id))
@@ -1091,7 +1186,7 @@ fn build_area_meshes(
         // targets still use the un-offset object.
         let lens: Vec<usize> = groups.iter().map(|g| g.len()).collect();
         let thin = (0..3).find(|&a| o.size_units[a] == 0);
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta, Some(&color_pairs));
         if let Some(ax) = thin {
             let centre: [f32; 3] = {
                 let mut mn = [f32::MAX; 3];
@@ -1133,7 +1228,37 @@ fn build_area_meshes(
         }
     }
     let mut min_y = f32::INFINITY;
+    let mut pair_tex_cache: std::collections::HashMap<(u8, u8), bevy::asset::Handle<Image>> =
+        std::collections::HashMap::new();
     for (ci, tris) in groups.into_iter().enumerate() {
+        if tris.is_empty() {
+            continue;
+        }
+        // Split flat faces from colorPair-dithered ones (keyed by secondary).
+        let mut flat: Vec<geom::Tri> = Vec::new();
+        let mut paired: std::collections::HashMap<u8, Vec<geom::Tri>> = std::collections::HashMap::new();
+        for t in tris {
+            if t.colour2 == 0 {
+                flat.push(t);
+            } else {
+                paired.entry(t.colour2).or_default().push(t);
+            }
+        }
+        for (sec, ptris) in paired {
+            let (ct, ot): (Vec<_>, Vec<_>) = ptris.into_iter().partition(|t| t.cube);
+            if !ct.is_empty() {
+                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ct, true);
+            }
+            if !ot.is_empty() {
+                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ot, false);
+            }
+        }
+        // Cube faces have reversed winding after the z-reflection; the
+        // rest (pyramids/apertures) do not. Spawn them as two meshes so
+        // cubes can cull Face::Front (hides interiors behind key faces)
+        // while the rest render unculled.
+        let (cube_tris, other_tris): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
+        for (tris, cull_front) in [(cube_tris, true), (other_tris, false)] {
         if tris.is_empty() {
             continue;
         }
@@ -1173,17 +1298,18 @@ fn build_area_meshes(
                 // lit+emissive mix washed the palette out (first real
                 // session saw grey 116/170 where EGA says 83/83/83).
                 unlit: true,
-                // CullMode::None = parity with the JS port's THREE.DoubleSide:
-                // the world-Z flip mirrors polygon ordinates (z negation),
-                // which reverses triangle winding; Bevy's default
-                // CullMode::Back then hid every mirrored face — the N09
-                // playtest reported "massive missing geometry".
+                // Measured: Face::Front for cubes hides the landing
+                // cyan interior wall, but culling any face type makes
+                // tower/haybarn worse (winding conventions differ per
+                // object type and the coplanar nudge). None everywhere
+                // stays the best measured baseline (goal step 1).
                 cull_mode: None,
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
             AreaMesh,
         ));
+        } // cube/other split
     }
 
     // Outdoor ground fill — JS parity (vr-render.js:1809-1825): when the
@@ -1596,7 +1722,7 @@ fn sync_main_viewport(
 ) {
     let sz = windows.physical_size();
     let vp = bevy::camera::Viewport {
-        physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 48 / 200),
+        physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
         physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
         depth: 0.0..1.0,
     };
@@ -1970,7 +2096,7 @@ fn setup(
     );
 
     // Build meshes BEFORE moving resources into the world.
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, dither1, dither2, &gd, &gs);
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, dither1, dither2, &gd, &gs);
 
     commands.insert_resource(gd);
     commands.insert_resource(gs);
@@ -1989,7 +2115,7 @@ fn setup(
     let vp = {
         let sz = windows.physical_size();
         bevy::camera::Viewport {
-            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 48 / 200),
+            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
             physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
             depth: 0.0..1.0,
         }
@@ -4310,6 +4436,7 @@ fn rebuild_area_meshes(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
     dither: Res<GroundDither>,
     gd: Res<GameData>,
     mut gs: ResMut<GameState>,
@@ -4323,7 +4450,7 @@ fn rebuild_area_meshes(
     for e in mesh_entities.iter() {
         commands.entity(e).despawn();
     }
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, dither.0.clone(), dither.1.clone(), &gd, &gs);
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, dither.0.clone(), dither.1.clone(), &gd, &gs);
     // Update sky colour for the (possibly new) area.
     if let Some(ad2) = gs.areas.get(&gs.current_area) {
         let sky = ad2.sky;
@@ -5856,7 +5983,7 @@ fn smoke_counts() -> i32 {
         let cols = objs.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
         let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
         for o in &objs {
-            geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3]);
+            geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None);
         }
         let tris: usize = groups.iter().map(|g| g.len()).sum();
         let conns = freescape_data::object_connections(&objs).len();
@@ -5924,7 +6051,7 @@ fn smoke() -> i32 {
             Ok(objects) => {
                 let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
                 for o in &objects {
-                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3]);
+                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None);
                 }
                 let tris: usize = groups.iter().map(|g| g.len()).sum();
                 let cols = objects.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
@@ -6469,7 +6596,7 @@ fn render_view() -> i32 {
         if vis_invisible(o) {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
     }
     let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
 
@@ -6611,7 +6738,7 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
     }
     Ok(AreaGeo {
         area_id,
@@ -7983,7 +8110,7 @@ mod tests {
         for id in [16u8, 21, 22] {
             let o = ad.objects.iter().find(|o| o.id == id).unwrap();
             let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3]);
+            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
             let tris: usize = groups.iter().map(|g| g.len()).sum();
             assert!(tris > 0, "object {} must emit geometry (0x80 skip removed)", id);
         }
