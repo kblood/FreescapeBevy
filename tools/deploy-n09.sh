@@ -37,7 +37,9 @@ fi
 
 echo "==> Building release binary (first build takes several minutes)..."
 cd "$REPO"
-cargo build --release -p freescape-engine
+# bevy is default-features=false, so a window backend feature is required
+# (winit: "platform not supported" otherwise); X11 dev libs on Kubuntu.
+cargo build --release -p freescape-engine --features x11
 
 BIN="$REPO/target/release/$BIN_NAME"
 if [ ! -x "$BIN" ]; then

@@ -1,7 +1,7 @@
 {
   "status": "blocked",
   "goal": "Implementer docs/graphics-parity-plan.md (maalstaenke M7 - grafik-paritet): P0 orienterings/pose-paritet (ScummVM headless ignorerer yaw i doe; vor yaw mod originalens aabningsview), P1 border-praesentation (stenpaneler + topbanner + bundpanel), P2 HUD-widgeter (styrkebaelke, noeger/strong/destroyed, areal-navn, eye-ikon), P3 2D-baggrundskunst (bjerge, maane, skyer), P4 viewport-detaljer (vandlinje, dithering, palette-eksakthed). Acceptance: 6/6 spots matcher ScummVM headless-captures side om side (brugergodkendelse paa docs/spot-compare.html), harness goen (29+ tests + --gate-walk PASS). Efter M7: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-27T00:11:51Z turn 56: release capture verificeret i installeret build (border+bjerge+voldgrav). N09: T3-relay besvarer ikke (delegate fejlede: DESKTOP-N09QOSU unreachable) trods LAN/Tailscale-ping; bundle 4615de9 (sha 1d0b2ece...) staged i tools/freescapebevy-n09.bundle + trin i tools/deploy-n09.md. Genvej i Desktop/AI-projekter.",
+  "note": "2026-12-27T03:03:01Z turn 56: N09 deploy FARDIG via Linux-link (0ff366c7): libasound2-dev installeret, deploy-n09.sh patchet med --features x11 (winit), release-build 1m02s, --smoke exit 0 (104 areas, win 74 REACHABLE, portal 6/6), data checksums match, .desktop skrevet. Hostname omdoebt til n09-linux. Deploy-script-fix bragt tilbage til repoet.",
   "steps": [
     "P0: orienterings-paritet - fix yaw i ScummVM headless-vejen + verifisér vor yaw mod originalen; spots.txt faar korrekte yaw per spot",
     "P1: portér border-praesentation (loadBorder/borderScreen/processBorder-semantik) som screen-space-lag i Bevy",
@@ -13,7 +13,7 @@
   "turns": 56,
   "maxTurns": 60,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T00:11:51Z",
+  "updatedAt": "2026-12-27T03:03:01Z",
   "nextAction": "Brugergodkendelse af 6 par; P4 post-process dither; haybarn indvendig framing rest.",
   "reason": "M7-acceptance kraver brugergodkendelse af de 6 spot-par paa docs/spot-compare.html (pixel-diff 6.7-17.4 pct). Teknisk rest: P4 screen-space dither (post-process). Sigtelig alt andet i M7 er goert: P0-P3 done, P4 delvis.",
   "next": "P0 -> P1 -> ... -> M7-lukket."
