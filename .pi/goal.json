@@ -11,11 +11,11 @@
     "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
     "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
   ],
-  "turns": 70,
+  "turns": 71,
   "maxTurns": 90,
   "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T11:05:00Z",
-  "nextAction": "Palette step done (BorderCam tonemapping). Remaining: step 1 residual (cyan interior walls need per-type winding audit; ground screen-space dither is step 3), step 6 user test + M7 sign-off on docs/spot-compare.html (now 8.1/8.7/10.5/11.0/3.6/11.7). Then start menu, WebXR, 3DCK, Amiga/C64.",
+  "updatedAt": "2026-12-27T11:20:00Z",
+  "nextAction": "Winding flip + Face::Front culling in (diffs 8.1/8.7/9.3/9.3/3.7/11.6). Remaining: step 3 screen-space dither post-process (or accept texture approx), step 6 user test + M7 sign-off. Release install blocked while user instance runs (PID 24588). Then start menu, WebXR, 3DCK, Amiga/C64.",
   "reason": "Teknisk arbejde kan fortsaettes uden bruger; trin 6 (godkendelse) er den eneste brugerafhaengige blokering og koeres til sidst.",
   "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
 }
