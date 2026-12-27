@@ -1967,13 +1967,14 @@ fn setup(
     if std::env::var("FREESCAPE_NO_UI").is_ok() {
         return;
     }
-    // Status line: top centre band.
+    // Status line: hidden in play. ScummVM's in-game HUD (drawDOSUI)
+    // draws no keys/score/shield text - only the area name, strength
+    // meter, key icons and spirits meter. The numbers appear only on
+    // the pause/menu screen (castle.cpp:1105). status_line() stays for
+    // that screen; showing it over the view was a turn-23 stand-in.
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
-            // Turn 34 (P2): VIEW_RECT is (40,32,280,152) of 320x200;
-            // at 1280x720 that is y 115..662, x 144..1152. HUD text lives
-            // inside the viewport, not over the border art.
             top: bevy::ui::px(118.0),
             left: bevy::ui::px(0.0),
             right: bevy::ui::px(0.0),
@@ -1986,6 +1987,7 @@ fn setup(
                 TextFont { font_size: FontSize::Px(20.0), ..default() },
                 TextColor(Color::WHITE),
                 TextShadow::default(),
+                Visibility::Hidden,
                 StatusText,
             ));
         });
