@@ -1714,6 +1714,12 @@ fn skybox_outdoor_gate(gs: Res<GameState>, mut q: Query<(&Skybox, &mut Visibilit
 #[derive(Resource, Default)]
 struct CamPose(Transform);
 
+/// FREESCAPE_FULLSCREEN=1: no border, no HUD/intro, scene viewport =
+/// the whole window (the 3D view fills the screen).
+fn fullscreen_mode() -> bool {
+    std::env::var("FREESCAPE_FULLSCREEN").map(|v| v != "0").unwrap_or(false)
+}
+
 /// Mirror the camera transform into CamPose so skybox_follow never needs a
 /// second Transform param in the same system (bevy B0001).
 /// Keep the scene camera's viewport on VIEW_RECT (40,32,280,152 of
@@ -1723,10 +1729,18 @@ fn sync_main_viewport(
     mut cam_q: Query<&mut Camera, With<MainCam>>,
 ) {
     let sz = windows.physical_size();
-    let vp = bevy::camera::Viewport {
-        physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
-        physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
-        depth: 0.0..1.0,
+    let vp = if fullscreen_mode() {
+        bevy::camera::Viewport {
+            physical_position: bevy::math::UVec2::new(0, 0),
+            physical_size: sz,
+            depth: 0.0..1.0,
+        }
+    } else {
+        bevy::camera::Viewport {
+            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
+            physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
+            depth: 0.0..1.0,
+        }
     };
     for mut cam in cam_q.iter_mut() {
         cam.viewport = Some(vp.clone());
@@ -2116,10 +2130,18 @@ fn setup(
     // background camera clears the rest of the window first.
     let vp = {
         let sz = windows.physical_size();
-        bevy::camera::Viewport {
-            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
-            physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
-            depth: 0.0..1.0,
+        if fullscreen_mode() {
+            bevy::camera::Viewport {
+                physical_position: bevy::math::UVec2::new(0, 0),
+                physical_size: sz,
+                depth: 0.0..1.0,
+            }
+        } else {
+            bevy::camera::Viewport {
+                physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 32 / 200),
+                physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
+                depth: 0.0..1.0,
+            }
         }
     };
     let cam_ent = commands.spawn((
@@ -2192,7 +2214,8 @@ fn setup(
         spawn_skybox(&mut commands, &mut meshes, &mut materials);
     }
     // Turn 56: border is the classic look - ON by default, =0 opts out.
-    if std::env::var("FREESCAPE_BORDER_OVERLAY").map(|v| v != "0").unwrap_or(true) {
+    // FREESCAPE_FULLSCREEN=1: no border, viewport fills the window.
+    if !fullscreen_mode() && std::env::var("FREESCAPE_BORDER_OVERLAY").map(|v| v != "0").unwrap_or(true) {
         spawn_border_meshes(&mut commands,
         &mut meshes,
         &mut materials,
@@ -2213,7 +2236,8 @@ fn setup(
     // bevy_ui/bevy_ui_render were not in the Cargo feature list.
     use bevy::ui::{AlignItems, BackgroundColor, FlexDirection, JustifyContent, PositionType};
     // TEMP experiment gate: FREESCAPE_NO_UI=1 skips ALL ui_pass content.
-    if std::env::var("FREESCAPE_NO_UI").is_ok() {
+    // FREESCAPE_FULLSCREEN=1 implies it (no HUD/intro, full-window view).
+    if std::env::var("FREESCAPE_NO_UI").is_ok() || fullscreen_mode() {
         return;
     }
     // Status line: hidden in play. ScummVM's in-game HUD (drawDOSUI)
