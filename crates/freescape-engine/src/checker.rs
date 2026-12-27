@@ -25,6 +25,7 @@ pub const CHECKER_WGSL: &str = r#"
 struct CheckerColors {
     color_a: vec4<f32>,
     color_b: vec4<f32>,
+    viewport: vec2<f32>,
 };
 
 struct VertexOutput {
@@ -32,6 +33,9 @@ struct VertexOutput {
 };
 
 @fragment fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    // @builtin(position) is already in device pixels (origin bottom-left)
+    // in this pipeline; parity on (x + y) alternates exactly 1 screen
+    // pixel, like ScummVM's tinygl stipple (gfx_tinygl.cpp:480).
     let parity = fract((in.position.x + in.position.y) * 0.5);
     return select(colors.color_b, colors.color_a, parity < 0.5);
 }
@@ -41,6 +45,7 @@ struct VertexOutput {
 pub struct CheckerColors {
     pub color_a: Vec4,
     pub color_b: Vec4,
+    pub viewport: bevy::math::Vec2,
 }
 
 #[derive(AsBindGroup, Debug, Clone, Asset, Reflect)]
@@ -71,6 +76,25 @@ impl bevy::app::Plugin for CheckerPlugin {
     fn build(&self, app: &mut bevy::app::App) {
         register_checker_shader(&app.world().resource::<bevy::asset::AssetServer>());
         app.add_plugins(bevy::pbr::MaterialPlugin::<CheckerMaterial>::default());
+        app.add_systems(bevy::app::Last, update_checker_viewports);
+    }
+}
+
+/// Keep every CheckerMaterial's viewport uniform in sync with the
+/// primary window so the fragment shader can map NDC to device pixels.
+fn update_checker_viewports(
+    windows: bevy::prelude::Query<&bevy::prelude::Window, bevy::prelude::With<bevy::window::PrimaryWindow>>,
+    mut materials: bevy::prelude::ResMut<bevy::asset::Assets<CheckerMaterial>>,
+) {
+    let Ok(window) = windows.single() else { return };
+    let size = bevy::math::Vec2::new(window.width(), window.height());
+    if std::env::var("FREESCAPE_CHECKER_DEBUG").is_ok() {
+        eprintln!("CHECKERDBG window {}x{} materials {}", size.x, size.y, materials.len());
+    }
+    for (_, m) in materials.iter_mut() {
+        if m.colors.viewport != size {
+            m.colors.viewport = size;
+        }
     }
 }
 
@@ -102,6 +126,7 @@ pub fn checker_mesh_material(
         colors: CheckerColors {
             color_a: lin(a),
             color_b: lin(b),
+            viewport: bevy::math::Vec2::new(1280.0, 720.0),
         },
     }))
 }

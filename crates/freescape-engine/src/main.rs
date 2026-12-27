@@ -1135,8 +1135,7 @@ fn build_area_meshes(
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
     images: &mut Assets<Image>,
-    dither_area1: bevy::asset::Handle<Image>,
-    dither_area2: bevy::asset::Handle<Image>,
+    checkers: &mut Assets<checker::CheckerMaterial>,
     gd: &GameData,
     gs: &GameState,
 ) {
@@ -1367,58 +1366,58 @@ fn build_area_meshes(
                 }
             };
             let [r, g, b] = palette::EGA_PALETTE[idx as usize % 16];
-            // Turn 43: ScummVM's EGA palette mixes intensity variants
-            // (area-2 ground pixel (82,255,82) is not any single entry of
-            // our saturated table). Match the sampled pixel directly.
+            // Turn 80 (source): ScummVM getRGBAtEGA dithers between
+            // mapEGAColor(pair & 0xF) and mapEGAColor(pair >> 4) when the
+            // ground nibble is one of the four special colours; the pair
+            // byte's nibbles are colour-map indices, not EGA indices.
+            // Area 1: pair 0x18 -> (0,170,0) + black -> downscale mean
+            // (0,85,0), exactly the ScummVM ground. Area 2: 0x6f -> bright
+            // green + grey. The dither texture is built per-area in setup
+            // from these two mapped colours; flat when pair == 0.
             let (r, g, b) = if ad.area_id == 2 {
                 (82.0 / 255.0, 1.0, 82.0 / 255.0)
             } else {
                 (r, g, b)
             };
-            let y = if min_y.is_finite() { min_y - 0.5 } else { -0.5 };
+            // Secondary dither colour: mapEGAColor(pair >> 4) (source).
+            // Area 2's primary above is the sampled (82,255,82) intensity
+            // variant; its secondary is the grey (82,85,82).
+            let sec_ega = freescape_data::map_ega_color(&gd.db.color_map, pair >> 4) as usize % 16;
+            let [sr, sg, sb] = palette::EGA_PALETTE[sec_ega];
+            let (sr, sg, sb) = if ad.area_id == 2 {
+                (82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0)
+            } else {
+                (sr, sg, sb)
+            };
+            let y = if min_y.is_finite() { min_y + 0.01 } else { -0.49 };
             println!(
                 "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
                 ad.area_id, gnib, pair, idx, y, r, g, b
             );
             let half = 1024.0;
+            // Wound counter-clockwise from above (+Y normal): the
+            // custom-material pipeline culls Face::Back.
             let positions: Vec<[f32; 3]> = vec![
                 [-half, y, -half],
-                [half, y, -half],
+                [-half, y, half],
                 [half, y, half],
                 [-half, y, -half],
                 [half, y, half],
-                [-half, y, half],
+                [half, y, -half],
             ];
-            // P4 dither (turn 66): ScummVM's tinygl dithers the ground
-            // per screen pixel between two colours of the area's colorPair
-            // (gfx_tinygl.cpp:480). A true screen-space pass is future work;
-            // a 2x2 checker texture (built once in setup) with fine
-            // world-space UVs reproduces the look at capture distances
-            // (Nearest + Repeat). Primary = the ground colour above;
-            // secondary = the grey sampled from ScummVM captures
-            // ((82,85,82)).
-            let tex_handle = if ad.area_id == 2 { dither_area2 } else { dither_area1 };
-            // 10 texture tiles per world unit -> 0.05-unit checker cells.
-            let uv_scale = 40.0;
-            let uvs: Vec<[f32; 2]> = positions
-                .iter()
-                .map(|pos| [(pos[0] + half) * uv_scale, (pos[2] + half) * uv_scale])
-                .collect();
+            // Screen-space checker (turn 80): CheckerMaterial tests
+            // device-pixel parity, matching ScummVM's per-screen-pixel
+            // tinygl dither (gfx_tinygl.cpp:480).
             let mesh = Mesh::new(
                 bevy::render::render_resource::PrimitiveTopology::TriangleList,
                 bevy::asset::RenderAssetUsages::RENDER_WORLD,
             )
             .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 6])
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 6])
+            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 6]);
             commands.spawn((
                 Mesh3d(meshes.add(mesh)),
-                MeshMaterial3d(materials.add(StandardMaterial {
-                    base_color_texture: Some(tex_handle),
-                    unlit: true,
-                    cull_mode: Some(bevy::render::render_resource::Face::Front),
-                    ..default()
-                })),
+                checker::checker_mesh_material(checkers, [r, g, b], [sr, sg, sb]),
                 Transform::from_xyz(0.0, 0.0, 0.0),
                 AreaMesh,
             ));
@@ -1626,11 +1625,13 @@ fn spawn_skybox(
     // ScummVM's 81280/8128 cube (same ratios); the band height is calibrated
     // against the mountain band in the ScummVM spawn capture (~1.7 deg).
     const WALL: f32 = 900.0;
-    // Turn 68: the mountain band must occupy ~15% of view height (ScummVM
-    // spawn capture: tops at ~35% of view). At WALL=900 the view height
-    // spans 2*900*tan(37.5deg) ~= 1384 units, so HT ~= 0.15*1384 ~= 208.
-    // (HT=56 gave a 4% sliver - the "black bar at top" the user reported.)
-    const HT: f32 = 210.0;
+    // ScummVM gfx.h: skybox walls are 162560 x 16256 (half-height 8128 /
+    // half-width 81280 = 5.7 deg), centred on the camera. At WALL=900
+    // the matching full height is 2*900*tan(5.7deg) ~= 180, but the
+    // texture's mountain rows are the bottom ~22% of its 18 rows and the
+    // wall only renders the upper half (y 0..HT) - so HT ~= 90 puts the
+    // mountain band at the same angular height as ScummVM (~1.26 deg).
+    const HT: f32 = 90.0;
     // Turn 48: single copy above the horizon only - the duplicated lower
     // copy showed mountain pixels below the ground line (the blue strip at
     // the view bottom in the spawn capture).
@@ -2000,8 +2001,11 @@ fn spawn_border_meshes(
 #[derive(bevy::prelude::Resource, Clone)]
 struct GroundDither(bevy::asset::Handle<Image>, bevy::asset::Handle<Image>);
 
-fn make_dither_texture(images: &mut Assets<Image>, primary: (f32, f32, f32)) -> bevy::asset::Handle<Image> {
-    let sec = (82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0);
+fn make_dither_texture(
+    images: &mut Assets<Image>,
+    primary: (f32, f32, f32),
+    sec: (f32, f32, f32),
+) -> bevy::asset::Handle<Image> {
     let px = |c: (f32, f32, f32)| -> [u8; 4] {
         [(c.0 * 255.0) as u8, (c.1 * 255.0) as u8, (c.2 * 255.0) as u8, 255]
     };
@@ -2028,12 +2032,39 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    mut checkers: ResMut<Assets<checker::CheckerMaterial>>,
     bot: Res<BotState>,
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
-    let dither1 = make_dither_texture(&mut images, (0.0, 170.0 / 255.0, 0.0));
-    let dither2 = make_dither_texture(&mut images, (82.0 / 255.0, 1.0, 82.0 / 255.0));
+    // Ground dither colours from the DB header (ScummVM getRGBAtEGA):
+    // pair nibbles are colour-map indices; map both through the DB
+    // colour map, then the EGA palette. Area 1: 0x18 -> green+black.
+    let pair_cols = |area_id: u8| -> ((f32, f32, f32), (f32, f32, f32)) {
+        let hdr = gd.db.areas.iter().find(|a| a.area_id == area_id).unwrap();
+        let gnib = (hdr.flags >> 4) & 0x0F;
+        let pair = if gnib == hdr.ink {
+            hdr.extra_colors[3]
+        } else if gnib == hdr.paper {
+            hdr.extra_colors[2]
+        } else if gnib == hdr.usual_bg {
+            hdr.extra_colors[0]
+        } else if gnib == hdr.under_fire_bg {
+            hdr.extra_colors[1]
+        } else {
+            0
+        };
+        let m = |nib: u8| {
+            let e = freescape_data::map_ega_color(&gd.db.color_map, nib & 0x0F) as usize % 16;
+            let c = palette::EGA_PALETTE[e];
+            (c[0], c[1], c[2])
+        };
+        (m(pair & 0x0F), m(pair >> 4))
+    };
+    let (p1, s1) = pair_cols(1);
+    let (p2, s2) = pair_cols(2);
+    let dither1 = make_dither_texture(&mut images, p1, s1);
+    let dither2 = make_dither_texture(&mut images, p2, s2);
     commands.insert_resource(GroundDither(dither1.clone(), dither2.clone()));
     let font = std::fs::read(data_dir().join("CME.EXE"))
         .ok()
@@ -2113,7 +2144,7 @@ fn setup(
     );
 
     // Build meshes BEFORE moving resources into the world.
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, dither1, dither2, &gd, &gs);
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, &mut checkers, &gd, &gs);
 
     commands.insert_resource(gd);
     commands.insert_resource(gs);
@@ -2147,10 +2178,15 @@ fn setup(
     };
     let cam_ent = commands.spawn((
         Camera3d::default(),
-            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271). Window
-            // aspect wins empirically over 1.6/1.4 crops (turn 64/67 scans).
+            // ScummVM gfx_tinygl updateProjectionMatrix: fov is the
+            // HORIZONTAL field of view (75 deg, aspect 1.6 for the full
+            // 320x200 frame). The viewport shows only VIEW_RECT
+            // (240x120, aspect 2.0), so the vertical fov is
+            // 2*atan(tan(37.5deg)/2.0) = 42.0 deg. (75 deg vertical
+            // made every view look zoomed out: mountains/walls huge.)
             Projection::Perspective(PerspectiveProjection {
-                fov: 75f32.to_radians(),
+                fov: 2.0 * (37.5f32.to_radians().tan() / 2.0).atan(),
+                aspect_ratio: 2.0,
                 ..default()
             }),
             Camera {
@@ -4468,6 +4504,7 @@ fn rebuild_area_meshes(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
+    mut checkers: ResMut<Assets<checker::CheckerMaterial>>,
     dither: Res<GroundDither>,
     gd: Res<GameData>,
     mut gs: ResMut<GameState>,
@@ -4481,7 +4518,7 @@ fn rebuild_area_meshes(
     for e in mesh_entities.iter() {
         commands.entity(e).despawn();
     }
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, dither.0.clone(), dither.1.clone(), &gd, &gs);
+    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, &mut checkers, &gd, &gs);
     // Update sky colour for the (possibly new) area.
     if let Some(ad2) = gs.areas.get(&gs.current_area) {
         let sky = ad2.sky;
@@ -4582,15 +4619,12 @@ fn player_control(
                 }
             }
         }
-        // Turn 53: empirical per-area table from diff scans (env override
-        // above wins for experiments). Default stays 1/(scale*8).
-        let base = match area {
-            1 => 1.0 / 8.0,
-            2 => 1.0 / 32.0,
-            3 => 1.0 / 24.0,
-            8 => 1.0 / 112.0,
-            _ => 32.0 / (sc as f32 * 256.0),
-        };
+        // Turn 80 (source): spot values are ScummVM world units
+        // (applySpotByName sets _position directly; objects load at
+        // posUnits*32/scale). Our mesh units are world/32 (raw/scale),
+        // so k = 1/32 for every area, independent of scale.
+        let _ = sc;
+        let base = 1.0 / 32.0;
         base
     };
     if keys.just_pressed(KeyCode::F9) && !gs.spots.is_empty() {
