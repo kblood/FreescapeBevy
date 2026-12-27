@@ -1158,7 +1158,16 @@ fn build_area_meshes(
         }
     }
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
+    // Diagnostic: FREESCAPE_ONLY_OBJS="18,19" renders only those objects.
+    let only: Option<Vec<u8>> = std::env::var("FREESCAPE_ONLY_OBJS")
+        .ok()
+        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect());
     for o in &ad.render_objects {
+        if let Some(ref only) = only {
+            if !only.contains(&o.id) {
+                continue;
+            }
+        }
         let st = gs.obj_states.get(&(ad.area_id, o.id))
             .copied()
             .unwrap_or_else(|| ad.default_states.get(&o.id).copied().unwrap_or_default());
