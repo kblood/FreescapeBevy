@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 100,
+  "turns": 101,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
   "nextAction": "View diffs: spawn 4.8, gate 2.9, tower 5.2, hall 15.0, landing 18.3, haybarn 35-42 (bat phase). Haybarn bat: ScummVM steps groups by frame count (_ticks%50), shot at frame 30 - ours steps by wall-clock 1 Hz. Next: measure full-frame diffs (spotcap --all) to see if the <5% full-frame threshold is reachable despite view diffs; haybarn bat needs a frame-count group timer in headless mode.",
   "reason": "Turn 100: haybarn bat is a headless capture artifact - ScummVM steps groups on _ticks%50 (frame count), ours on wall-clock. Bat geometry/kids verified (groups 7+8, kids 3-6, 29, 30). Landing top-half (94) is a missing tall structure at cols 100-130 (ours row 55, sc row 17).",
-  "updatedAt": "2026-12-28T01:00:00Z"
+  "updatedAt": "2026-12-27T21:58:54.221Z"
 }
