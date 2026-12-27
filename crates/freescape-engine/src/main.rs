@@ -8009,7 +8009,20 @@ fn main() {
     let window_plugin = WindowPlugin {
         primary_window: Some(Window {
             title: "FreescapeBevy — milestone 2b/3".into(),
-            resolution: WindowResolution::new(1280, 800),
+            resolution: {
+                // FREESCAPE_WINDOW="320,200" renders at ScummVM's native
+                // resolution so dither checks compare like with like.
+                let (mut w, mut h) = (1280u32, 800u32);
+                if let Ok(v) = std::env::var("FREESCAPE_WINDOW") {
+                    if let Some((a, b)) = v.split_once(',') {
+                        if let (Ok(x), Ok(y)) = (a.trim().parse(), b.trim().parse()) {
+                            w = x;
+                            h = y;
+                        }
+                    }
+                }
+                WindowResolution::new(w, h)
+            },
             // Turn 54: headless capture requests must never pop a window
             // on the user desktop; bevy_winit treats all-invisible as headless.
             visible: !(std::env::var("FREESCAPE_SHOT_QUIT").is_ok()
