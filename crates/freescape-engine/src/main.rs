@@ -1575,12 +1575,13 @@ fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<
 /// Keep the skybox walls centred on the camera (ScummVM translates the cube
 /// by the camera position each frame).
 fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
-    // Turn 56: follow yaw as well - the backdrop is a single quad, so without
-    // rotation it vanishes edge-on whenever the player faces off-axis.
-    let (yaw, _, _) = cam_pose.0.rotation.to_euler(bevy::math::EulerRot::YXZ);
+    // Translation only (ScummVM translates the cube by the camera position
+    // each frame; it never rotates). The turn-56 yaw follow made the
+    // mountains rotate with the player (head-locked backdrop) — user
+    // reported it. The backdrop is 4 walls, so off-axis views are covered
+    // without rotation.
     for mut st in sky_q.iter_mut() {
         st.translation = cam_pose.0.translation;
-        st.rotation = Quat::from_rotation_y(yaw);
     }
 }
 
