@@ -1751,10 +1751,19 @@ fn sync_main_viewport(
         }
     };
     let _ = vp;
-    for (mut cam, _proj) in cam_q.iter_mut() {
+    for (mut cam, mut proj) in cam_q.iter_mut() {
         // Full-frame render (ScummVM parity): no viewport crop; the
         // border bitmap covers everything outside VIEW_RECT.
         cam.viewport = None;
+        // Write aspect every frame so camera_system recomputes
+        // clip_from_view with the real window size (frame-1 cache had
+        // aspect 1.0 before the window existed).
+        if let Projection::Perspective(p) = &mut *proj {
+            p.aspect_ratio = std::env::var("FREESCAPE_ASPECT")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(1.6);
+        }
     }
 }
 
@@ -8048,8 +8057,7 @@ fn main() {
         )
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
-        .add_systems(PostUpdate, sync_main_viewport.after(bevy::render::camera::camera_system))
-        .add_systems(PostUpdate, aspect_probe.after(sync_main_viewport))
+        .add_systems(Update, sync_main_viewport)
         .add_systems(Update, rebuild_area_meshes.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
