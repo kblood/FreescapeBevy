@@ -1981,10 +1981,10 @@ fn setup(
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(125.0),
-            left: bevy::ui::px(150.0),
-            width: bevy::ui::px(320.0),
-            height: bevy::ui::px(24.0),
+top: bevy::ui::px(576.0), // Turn 59: bottom panel (measured from scummvm_spawn.png)
+left: bevy::ui::px(544.0),
+width: bevy::ui::px(256.0),
+height: bevy::ui::px(36.0),
             ..default()
         },
         BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
@@ -1993,28 +1993,32 @@ fn setup(
         StrengthFill,
         Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(127.0),
-            left: bevy::ui::px(152.0),
-            width: bevy::ui::px(316.0),
-            height: bevy::ui::px(20.0),
+top: bevy::ui::px(578.0),
+left: bevy::ui::px(546.0),
+width: bevy::ui::px(252.0),
+height: bevy::ui::px(32.0),
             ..default()
         },
         BackgroundColor(Color::srgba(0.0, 0.667, 0.0, 0.9)),
     ));
     commands
-        .spawn(Node {
+        .spawn((Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(630.0),
-            left: bevy::ui::px(0.0),
-            right: bevy::ui::px(0.0),
+            top: bevy::ui::px(628.0), // Turn 59: black backing covers the CASTLE MASTER banner
+            left: bevy::ui::px(360.0),
+            width: bevy::ui::px(560.0),
+            height: bevy::ui::px(40.0),
             justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
             ..default()
-        })
+        },
+        BackgroundColor(Color::BLACK),
+    ))
         .with_children(|p| {
             p.spawn((
                 Text::new(""),
-                TextFont { font_size: FontSize::Px(22.0), ..default() },
-                TextColor(Color::srgba(0.0, 1.0, 0.0, 1.0)),
+                TextFont { font_size: FontSize::Px(24.0), ..default() },
+                TextColor(Color::srgb(82.0 / 255.0, 1.0, 82.0 / 255.0)),
                 TextShadow::default(),
                 AreaNameText,
             ));
@@ -3907,8 +3911,10 @@ fn p2_widgets_update(
     gd: Res<GameData>,
 ) {
     // Strength bar fill proportional to the shield tier (0..24).
-    let ratio = (gs.fcl.vars[61].clamp(0, 24) as f32) / 24.0;
-    let w = 4.0 + 312.0 * ratio;
+    // Strength = shield / max_shield (vars[61] is SCORE, clamped to full).
+    let ratio = (gs.fcl.shield.clamp(0, gs.fcl.max_shield) as f32)
+        / (gs.fcl.max_shield.max(1) as f32);
+    let w = 4.0 + 248.0 * ratio;
     for mut n in fill_q.iter_mut() {
         n.width = bevy::ui::px(w);
     }

@@ -3,7 +3,11 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision: server live (images:true) — afventer pi-session-genstart)
+## Current milestone: M7 graphics parity + UI fine-tuning (turn 59: HUD layout + strength-bar bug + debug shortcut) — afventer bruger-godkendelse af de 6 spot-par
+
+**Status: turn 59 — HUD-fikser verificeret headless (arealnavn med sort baggrund over CASTLE MASTER-banneren, styrkebar i bundpanelet fra shield/max_shield — vars[61] er score, ikke styrke; intro-klik virker allerede). Debug-genvej oprettet (AI-projekter/FreescapeBevy-Debug.lnk -> target/fixbuild/debug). N09 har ScummVM + Bevy. Afventer bruger-godkendelse af spot-par + playtest af UI.**
+
+## (Historisk) Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision: server live (images:true) — afventer pi-session-genstart)
 
 **Status: goal-cyklus turn 10 — deploy #5 (4aed74b: "Miss"/"Hit object N"-feedback, unconditional area/global SHOT, 140 ms crosshair-flash) installeret på N09 og verificeret (binær 39e273f6…, tests 49+6+20, smoke 0 failures, spawn CLEAR); goal blocked: trin (3) er bruger-retest — skyd den gule plade til højre for portalåbningen (~7-8 m op) og gå derefter gennem åbningen. Vision-fix: Server-delen er løst — N09-delegaten tilføjede `"vision": "dynamic"` og genstartede via systemd-user-unit `basalt-n09.service`; /health viser images:true, rød-PNG-test HTTP 200 'red' (uafhængigt verificeret fra 4CE, turn 73); models.json opdateret med 'image'; tilbage: pi-session-genstart (bruger)**
 
@@ -150,6 +154,29 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 59: UI-finetuning — arealnavn over banneren, styrkebar i bundpanelet, debug-genvej (2026-12-27)
+
+Brugeren: arealnavn (WILDERNESS) stod ovenover CASTLE MASTER-banneren i
+stedet for at erstatte den; styrkebar mangler/liv og noegler usikre; klikbar
+UI mangler.
+
+- **Rodarsag styrkebar**: `p2_widgets_update` brugte `vars[61]` (SCORE, jf.
+  VM-mirror `score == vars[61]`), clamp(0,24) -> altid fuld. Nu
+  `shield / max_shield` (max_shield=24). Status-linjen var derimod korrekt
+  (score=vars[61], shield=vars[29], destroyed=vars[28]).
+- **Styrkebar i bundpanelet**: maalt fra scummvm_spawn.png (320x200:
+  x 136..199, y 160..169) -> backing top 576/left 544/256x36, fill 578/546.
+  Verificeret headless: grønne pixels i ny region, ingen bar ved top 127.
+- **Arealnavn**: sort baggrunds-Node (360, 628, 560x40) dækker
+  CASTLE MASTER-banneren; tekst i ScummVMs (82,255,82), 24px. Verificeret:
+  17965 sorte backing-pixels.
+- **Klikbar UI**: intro dismisses allerede paa mousedown (player_control);
+  ingen aendring noedvendig.
+- **Debug-genvej**: `tools/make_debug_lnk.ps1` ->
+  Desktop/AI-projekter/FreescapeBevy-Debug.lnk (target/fixbuild/debug,
+  workdir repo-root). Debug `--smoke` exit 0.
+- **Tests**: freescape-data 54+8 grønne; freescape-engine 31 grønne.
 
 ### Turn 84: Brugerns tre observationer + dødende plate-paritet (Finding B′) (2026-12-25)
 
