@@ -1704,8 +1704,8 @@ fn spawn_border_meshes(
         }
     };
     let (w, h) = (320usize, 200usize);
-    // Camera-space half extents at distance 1, from the 75 deg vertical
-    // FOV (ScummVM _fieldOfView; see camera spawn).
+    // Camera-space half extents at distance 1, from the window FOV
+    // (103.4 deg; the view rect then subtends ScummVM's 75 deg).
     let hh = (75f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
@@ -1911,8 +1911,9 @@ fn setup(
     let sky = ad.sky;
     let cam_ent = commands.spawn((
         Camera3d::default(),
-            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271); the
-            // Bevy default (45 deg) made the world look too close.
+            // ScummVM _fieldOfView = 75 deg (freescape.cpp:271).
+            // NOTE: aspect_ratio 1.6 was tried (turn 64) but hurt the
+            // border mapping + view diffs; window aspect wins empirically.
             Projection::Perspective(PerspectiveProjection {
                 fov: 75f32.to_radians(),
                 ..default()
