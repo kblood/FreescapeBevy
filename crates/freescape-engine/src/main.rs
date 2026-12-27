@@ -1415,7 +1415,7 @@ fn build_area_meshes(
                 MeshMaterial3d(materials.add(StandardMaterial {
                     base_color_texture: Some(tex_handle),
                     unlit: true,
-                    cull_mode: None,
+                    cull_mode: Some(bevy::render::render_resource::Face::Front),
                     ..default()
                 })),
                 Transform::from_xyz(0.0, 0.0, 0.0),
@@ -2163,6 +2163,10 @@ fn setup(
             clear_color: ClearColorConfig::None,
             ..default()
         },
+        // Flat EGA border must reach the screen untonemapped (the scene
+        // camera already sets this; without it the border greys washed
+        // out to 153/86 instead of 170/85).
+        bevy::core_pipeline::tonemapping::Tonemapping::None,
         bevy::camera::visibility::RenderLayers::layer(1),
         BorderCam,
         // Inherits the main camera's transform (border quads are in
