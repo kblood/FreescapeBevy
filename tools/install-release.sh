@@ -17,5 +17,6 @@ cp "$ROOT/tools/spots.txt" "$DST/saves/spots.txt"
 # CME.DAT likewise: the border overlay decodes it and silently skips
 # without it (turn 56, second instance of the same bug).
 mkdir -p "$DST/data"
-cp "$ROOT/tests/data/BG_RAW.bin" "$ROOT/tests/data/CME.DAT" "$DST/data/"
+# CME.EXE too: the area-name font decodes from the unpacked EXE stream.
+cp "$ROOT/tests/data/BG_RAW.bin" "$ROOT/tests/data/CME.DAT" "$ROOT/tests/data/CME.EXE" "$DST/data/"
 echo "installed $( "${SRC}" | wc -c | tr -d ' ' ) bytes to $DST"

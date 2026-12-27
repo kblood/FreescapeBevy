@@ -15,6 +15,7 @@ pub mod fcl_vm;
 pub mod global_fcl;
 pub mod lang;
 pub mod objects;
+pub mod unpack;
 pub mod ghosts;
 pub mod riddles;
 

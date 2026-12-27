@@ -1819,6 +1819,15 @@ fn setup(
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
+    let font = std::fs::read(data_dir().join("CME.EXE"))
+        .ok()
+        .and_then(|exe| freescape_data::unpack::load_font_glyphs(&exe));
+    let font_present = font.is_some();
+    if std::env::var("FREESCAPE_FONT_DEBUG").is_ok() {
+        eprintln!("FONTDBG data_dir={} font_present={}", data_dir().display(), font_present);
+    }
+    commands.insert_resource(GameFont(font));
+    commands.insert_resource(AreaNameShown(String::new()));
     let area_ids: HashSet<u8> = gd.db.areas.iter().map(|a| a.area_id).collect();
 
     let want: u8 = std::env::args().skip(1).next().and_then(|s| s.parse().ok())
@@ -2009,13 +2018,22 @@ height: bevy::ui::px(32.0),
     commands
         .spawn((Node {
             position_type: PositionType::Absolute,
-            top: bevy::ui::px(628.0), // Turn 59: black backing covers the CASTLE MASTER banner
-            left: bevy::ui::px(360.0),
-            width: bevy::ui::px(560.0),
-            height: bevy::ui::px(40.0),
+            // ScummVM drawBorder backRect (97, 181, 232, 190) in 320x200,
+            // scaled to the 1280x720 window.
+            top: bevy::ui::px(651.6),
+            left: bevy::ui::px(388.0),
+            width: bevy::ui::px(540.0),
+            height: bevy::ui::px(32.4),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
+        },
+        // With the game's font present, area_name_font_update draws the
+        // backRect + glyphs as 3D quads; this UI backing would cover them.
+        if font_present {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
         },
         BackgroundColor(Color::BLACK),
     ))
@@ -3419,6 +3437,17 @@ struct StrengthFill;
 #[derive(Component)]
 struct AreaNameText;
 
+/// Spillets egen font: 90 glyffer a 8x8 planer fra den unpackede
+/// CME.EXE (dos.cpp:334). None => falder tilbage til bevy_ui-teksten.
+#[derive(Resource, Default)]
+struct GameFont(pub Option<Vec<Vec<u8>>>);
+
+#[derive(Resource, Default)]
+struct AreaNameShown(pub String);
+
+#[derive(Component)]
+struct AreaNameMesh;
+
 /// Decay the HUD timer and sync the Text2d entity.
 /// Bot decision + telemetry tick (runs before player_control): random-walk
 /// policy with periodic turn, shot/use cadence to exercise those paths, death
@@ -3907,11 +3936,126 @@ fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits
     )
 }
 
+/// Area name in the game's own font (dos.cpp:701): glyphs drawn at
+/// (97, 182) in 320x200, 9 px advance, colour (82, 255, 82), as
+/// camera-space quads like the border overlay. Rebuilt only when the
+/// area changes; falls back to the bevy_ui AreaNameText when CME.EXE
+/// is unavailable (GameFont = None).
+fn area_name_font_update(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    font: Res<GameFont>,
+    mut shown: ResMut<AreaNameShown>,
+    gs: Res<GameState>,
+    gd: Res<GameData>,
+    cam: Single<Entity, With<MainCam>>,
+    old: Query<Entity, With<AreaNameMesh>>,
+    windows: Single<&Window, With<PrimaryWindow>>,
+) {
+    let Some(glyphs) = font.0.as_ref() else { return };
+    let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) else { return };
+    let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
+        .unwrap_or_default();
+    if name == shown.0 {
+        return;
+    }
+    shown.0 = name.clone();
+    if std::env::var("FREESCAPE_FONT_DEBUG").is_ok() {
+        eprintln!("FONTDBG drawing area name {:?} window={}x{}", name, windows.resolution.width(), windows.resolution.height());
+    }
+    for e in old.iter() {
+        commands.entity(e).despawn();
+    }
+    let aspect = windows.resolution.width() / windows.resolution.height();
+    let hh = (75f32.to_radians() / 2.0).tan();
+    let hw = hh * aspect;
+    let p = |x: f32, y: f32| {
+        let u = (x / 320.0) * 2.0 - 1.0;
+        let v = 1.0 - (y / 200.0) * 2.0;
+        [u * hw * 0.25, v * hh * 0.25, -0.25]
+    };
+    // Glyphs sit a hair closer than the backrect (and the border overlay),
+    // or the depth test drops them on the shared z=-0.25 plane.
+    let pg = |x: f32, y: f32| {
+        let u = (x / 320.0) * 2.0 - 1.0;
+        let v = 1.0 - (y / 200.0) * 2.0;
+        [u * hw * 0.24, v * hh * 0.24, -0.24]
+    };
+    let mut verts: Vec<[f32; 3]> = Vec::new();
+    for (ci, ch) in name.chars().enumerate() {
+        let idx = (ch as usize).wrapping_sub(32);
+        let Some(g) = glyphs.get(idx) else { continue };
+        let x0 = 97.0 + ci as f32 * 9.0;
+        for r in 0..8u32 {
+            for c in 0..9u32 {
+                if g[r as usize * 16 + c as usize] != 0 {
+                    let (x, y) = (x0 + c as f32, 182.0 + r as f32);
+                    verts.extend_from_slice(&[
+                        pg(x, y),
+                        pg(x + 1.0, y),
+                        pg(x + 1.0, y + 1.0),
+                        pg(x, y),
+                        pg(x + 1.0, y + 1.0),
+                        pg(x, y + 1.0),
+                    ]);
+                }
+            }
+        }
+    }
+    // ScummVM drawBorder backRect (97, 181, 232, 190): black quad in the
+    // same 3D layer, under the glyphs (a bevy_ui backing would cover them).
+    let bg_verts = vec![
+        p(97.0, 181.0), p(232.0, 181.0), p(232.0, 190.0),
+        p(97.0, 181.0), p(232.0, 190.0), p(97.0, 190.0),
+    ];
+    let bg_mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, bg_verts)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 6]);
+    commands.spawn((
+        AreaNameMesh,
+        Mesh3d(meshes.add(bg_mesh)),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: Color::BLACK,
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })),
+        bevy::prelude::ChildOf(*cam),
+    ));
+    if verts.is_empty() {
+        return;
+    }
+    let nv = verts.len();
+    let mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; nv]);
+    let mat = StandardMaterial {
+        base_color: Color::srgb(82.0 / 255.0, 1.0, 82.0 / 255.0),
+        unlit: true,
+        cull_mode: None,
+        ..default()
+    };
+    commands.spawn((
+        AreaNameMesh,
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(materials.add(mat)),
+        bevy::prelude::ChildOf(*cam),
+    ));
+}
+
 /// P2 (turn 23): strength-bar fill + area name in their own system, so no
 /// system ever holds two &mut Text params (bevy B0001 conflict).
 fn p2_widgets_update(
     mut fill_q: Query<&mut Node, With<StrengthFill>>,
     mut name_q: Query<&mut Text, With<AreaNameText>>,
+    font: Res<GameFont>,
     gs: Res<GameState>,
     gd: Res<GameData>,
 ) {
@@ -3924,13 +4068,17 @@ fn p2_widgets_update(
         n.width = bevy::ui::px(w);
     }
     // Area name from the game text table (AreaHeader::name_index).
-    if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
+    // area_name_font_update handles it with the game's own font when
+    // CME.EXE is available; the bevy_ui text is only the fallback.
+    if font.0.is_none() {
+        if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
         let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
             .unwrap_or_default();
         for mut t in name_q.iter_mut() {
             if t.0 != name {
                 t.0 = name.clone();
             }
+        }
         }
     }
 }
@@ -7475,6 +7623,7 @@ fn main() {
                 hud_message_update,
                 status_update,
                 p2_widgets_update,
+                area_name_font_update,
             ),
         )
                 .add_systems(Update, player_control)
