@@ -608,6 +608,9 @@ fn inside_volumes(
 #[derive(Component)]
 struct MainCam;
 
+#[derive(Component)]
+struct BorderCam;
+
 /// Tags mesh entities so they can be despawned + rebuilt on state change.
 #[derive(Component)]
 struct AreaMesh;
@@ -1565,6 +1568,34 @@ struct CamPose(Transform);
 
 /// Mirror the camera transform into CamPose so skybox_follow never needs a
 /// second Transform param in the same system (bevy B0001).
+/// Keep the scene camera's viewport on VIEW_RECT (40,32,280,152 of
+/// 320x200) as the window resizes.
+fn sync_main_viewport(
+    windows: Single<&Window, With<PrimaryWindow>>,
+    mut cam_q: Query<&mut Camera, With<MainCam>>,
+) {
+    let sz = windows.physical_size();
+    let vp = bevy::camera::Viewport {
+        physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 48 / 200),
+        physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
+        depth: 0.0..1.0,
+    };
+    for mut cam in cam_q.iter_mut() {
+        cam.viewport = Some(vp.clone());
+    }
+}
+
+/// Border quads are children of the border camera in camera space, so
+/// it must share the main camera's transform.
+fn border_cam_follow(
+    main: Single<&Transform, With<MainCam>>,
+    mut border: Query<&mut Transform, With<BorderCam>>,
+) {
+    if let Ok(mut bt) = border.single_mut() {
+        *bt = **main;
+    }
+}
+
 fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<CamPose>) {
     if let Ok(ct) = cam_q.single() {
         cam_pose.0.translation = ct.translation;
@@ -1805,6 +1836,7 @@ fn spawn_border_meshes(
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
             MeshMaterial3d(materials.add(mat)),
+            bevy::camera::visibility::RenderLayers::layer(1),
             bevy::prelude::ChildOf(cam),
         ));
         }
@@ -1909,23 +1941,62 @@ fn setup(
 
 
     let sky = ad.sky;
+    // Scene camera: renders ONLY the view rect (40,32,280,152 of the
+    // 320x200 frame), like ScummVM's border-composited frame. The
+    // border lives on a separate camera/layer (BorderCam); a black
+    // background camera clears the rest of the window first.
+    let vp = {
+        let sz = windows.physical_size();
+        bevy::camera::Viewport {
+            physical_position: bevy::math::UVec2::new(sz.x / 320 * 40, sz.y * 48 / 200),
+            physical_size: bevy::math::UVec2::new(sz.x * 240 / 320, sz.y * 120 / 200),
+            depth: 0.0..1.0,
+        }
+    };
     let cam_ent = commands.spawn((
         Camera3d::default(),
             // ScummVM _fieldOfView = 75 deg (freescape.cpp:271).
-            // NOTE: aspect_ratio 1.6 was tried (turn 64) but hurt the
-            // border mapping + view diffs; window aspect wins empirically.
             Projection::Perspective(PerspectiveProjection {
                 fov: 75f32.to_radians(),
                 ..default()
             }),
             Camera {
+                viewport: Some(vp),
                 clear_color: ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2])),
                 ..default()
             },
             // Flat-shaded EGA palette must reach the screen untonemapped.
             bevy::core_pipeline::tonemapping::Tonemapping::None,
+            bevy::camera::visibility::RenderLayers::layer(0),
+            bevy::ui::IsDefaultUiCamera,
         MainCam,
         Transform::from_translation(start),
+    )).id();
+    // Background camera: clears the whole window black before the scene.
+    commands.spawn((
+        Camera3d::default(),
+        Camera {
+            order: -1,
+            clear_color: ClearColorConfig::Custom(Color::BLACK),
+            ..default()
+        },
+        bevy::camera::visibility::RenderLayers::layer(2),
+    ));
+    // Border camera: full window, layer 1 only, draws over the scene
+    // with no clear. Border quads are children of this camera.
+    let border_cam = commands.spawn((
+        Camera3d::default(),
+        Projection::Perspective(PerspectiveProjection {
+            fov: 75f32.to_radians(),
+            ..default()
+        }),
+        Camera {
+            order: 1,
+            clear_color: ClearColorConfig::None,
+            ..default()
+        },
+        bevy::camera::visibility::RenderLayers::layer(1),
+        BorderCam,
     )).id();
     // P1 overlay PARKED again (turn 21): mesh pipeline works (bottom HUD panel
     // + top banner render) but the screen-space mapping is wrong: the border
@@ -1948,7 +2019,7 @@ fn setup(
         spawn_border_meshes(&mut commands,
         &mut meshes,
         &mut materials,
-            cam_ent,
+            border_cam,
             windows.width() / windows.height().max(1.0),
         );
     }
@@ -3952,7 +4023,7 @@ fn area_name_font_update(
     mut shown: ResMut<AreaNameShown>,
     gs: Res<GameState>,
     gd: Res<GameData>,
-    cam: Single<Entity, With<MainCam>>,
+    cam: Single<Entity, With<BorderCam>>,
     old: Query<Entity, With<AreaNameMesh>>,
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
@@ -4049,6 +4120,7 @@ fn area_name_font_update(
         AreaNameMesh,
         Mesh3d(meshes.add(mesh)),
         MeshMaterial3d(materials.add(mat)),
+        bevy::camera::visibility::RenderLayers::layer(1),
         bevy::prelude::ChildOf(*cam),
     ));
 }
@@ -4290,7 +4362,7 @@ fn player_control(
             let _ = area_data(&gd, &mut gs, sp.area);
         }
         let k = spot_k(sp.area);
-        player.pos = Vec3::new(sp.x * k, sp.y * k + EYE_HEIGHT, sp.z * k);
+        player.pos = Vec3::new(sp.x * k, (sp.y + 14.0) * k, sp.z * k); // eye = spot y + 14 in the same units (ScummVM applySpotByName)
         player.yaw = sp.yaw_deg.to_radians();
         gs.needs_rebuild = true;
         println!("spot loaded: {} ({})", sp.name, sp.area);
@@ -4308,7 +4380,7 @@ fn player_control(
                         let _ = area_data(&gd, &mut gs, sp.area);
                     }
                     let k = spot_k(sp.area);
-                    player.pos = Vec3::new(sp.x * k, sp.y * k + EYE_HEIGHT, sp.z * k);
+                    player.pos = Vec3::new(sp.x * k, (sp.y + 14.0) * k, sp.z * k); // eye = spot y + 14 in the same units (ScummVM applySpotByName)
                     player.yaw = sp.yaw_deg.to_radians();
                     gs.needs_rebuild = true;
                 }
@@ -7630,7 +7702,8 @@ fn main() {
             ),
         )
                 .add_systems(Update, player_control)
-        .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain());
+        .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
+        .add_systems(Update, (sync_main_viewport, border_cam_follow));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
