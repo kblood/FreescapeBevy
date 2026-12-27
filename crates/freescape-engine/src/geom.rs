@@ -359,7 +359,10 @@ pub fn build_area(
                 let primary = mapped(pair & 0x0F, color_map);
                 let secondary = mapped(pair >> 4, color_map);
                 groups[(primary as usize) % 16].push(Tri {
-                    v: t.v,
+                    // Uniform winding flip: the z-reflection in
+                    // origin_size reverses every face relative to
+                    // ScummVM's CW-front convention.
+                    v: [t.v[0], t.v[2], t.v[1]],
                     colour: primary,
                     colour2: secondary,
                     cube: t.cube,
@@ -368,11 +371,77 @@ pub fn build_area(
             }
         }
         let mc = mapped(t.colour, color_map);
-        groups[(mc as usize) % 16].push(Tri { v: t.v, colour: mc, colour2: 0, cube: t.cube });
+        groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: 0, cube: t.cube });
     }
 }
 
 /// Map a face colour index through the area's DB colour map into 0..=15.
 pub fn mapped(colour: u8, color_map: &[[u8; 4]]) -> u8 {
     freescape_data::map_ega_color(color_map, colour & 0x0F)
+}
+#[cfg(test)]
+mod winding_audit {
+    use super::*;
+    use freescape_data::objects::FObject;
+
+    fn mk(t: u8, pos: [u8; 3], size: [u8; 3], colors: Vec<u8>, ords: Vec<u8>) -> FObject {
+        FObject {
+            obj_type: t,
+            flags: 0,
+            id: 1,
+            pos_units: pos,
+            size_units: size,
+            colors,
+            ordinates: ords,
+            child_ids: Vec::new(),
+            offset1: [0; 3],
+            offset2: [0; 3],
+            group_ops: Vec::new(),
+            fcl_bytes: Vec::new(),
+        }
+    }
+
+    // Count tris whose winding normal points away from the tri centroid
+    // relative to the object centre (outward) vs into it (inward).
+    fn counts(o: &FObject) -> (usize, usize) {
+        let color_map: [[u8; 4]; 15] = [[0, 0, 0, 0]; 15];
+        let mut groups: Vec<Vec<Tri>> = vec![Vec::new(); 16];
+        build_area(&mut groups, o, 1, &color_map, [0.0; 3], None);
+        let mut all: Vec<&Tri> = groups.iter().flat_map(|g| g.iter()).collect();
+        if all.is_empty() {
+            return (0, 0);
+        }
+        // Reference centre: mean of all tri centroids (flip-invariant).
+        let mut oc = [0.0; 3];
+        for t in &all {
+            oc[0] += (t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3.0;
+            oc[1] += (t.v[0][1] + t.v[1][1] + t.v[2][1]) / 3.0;
+            oc[2] += (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3.0;
+        }
+        let n_all = all.len() as f32;
+        oc = [oc[0] / n_all, oc[1] / n_all, oc[2] / n_all];
+        let (mut out, mut inn) = (0, 0);
+        for t in &all {
+            let c = [(t.v[0][0] + t.v[1][0] + t.v[2][0]) / 3.0,
+                     (t.v[0][1] + t.v[1][1] + t.v[2][1]) / 3.0,
+                     (t.v[0][2] + t.v[1][2] + t.v[2][2]) / 3.0];
+            let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
+            let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
+            let n = [e1[1] * e2[2] - e1[2] * e2[1],
+                     e1[2] * e2[0] - e1[0] * e2[2],
+                     e1[0] * e2[1] - e1[1] * e2[0]];
+            let dot = n[0] * (c[0] - oc[0]) + n[1] * (c[1] - oc[1]) + n[2] * (c[2] - oc[2]);
+            if dot > 0.0 { out += 1; } else if dot < 0.0 { inn += 1; }
+        }
+        (out, inn)
+    }
+
+    #[test]
+    fn winding_audit_report() {
+        println!("cube {:?}", counts(&mk(1, [10, 10, 10], [4, 4, 4], vec![1, 2, 3, 4, 5, 6], vec![])));
+        println!("rect {:?}", counts(&mk(3, [10, 10, 10], [4, 4, 4], vec![1, 1], vec![])));
+        println!("pyr4 {:?}", counts(&mk(4, [10, 10, 10], [4, 4, 4], vec![1, 2, 3, 4, 5, 6], vec![1, 1, 2, 2])));
+        println!("pyr8 {:?}", counts(&mk(8, [10, 10, 10], [4, 4, 4], vec![1, 2, 3, 4, 5, 6], vec![1, 1, 2, 2])));
+        println!("poly10 {:?}", counts(&mk(10, [0, 0, 0], [0, 0, 0], vec![1, 2], vec![32, 32, 32, 96, 32, 32, 96, 96, 32, 32, 96, 32])));
+    }
 }

@@ -1121,7 +1121,7 @@ fn spawn_pair_mesh(
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color_texture: Some(tex),
             unlit: true,
-            cull_mode: None,
+            cull_mode: Some(bevy::render::render_resource::Face::Front),
             ..default()
         })),
         Transform::from_xyz(0.0, 0.0, 0.0),
@@ -1303,7 +1303,7 @@ fn build_area_meshes(
                 // tower/haybarn worse (winding conventions differ per
                 // object type and the coplanar nudge). None everywhere
                 // stays the best measured baseline (goal step 1).
-                cull_mode: None,
+                cull_mode: Some(bevy::render::render_resource::Face::Front),
                 ..default()
             })),
             Transform::from_xyz(0.0, 0.0, 0.0),
