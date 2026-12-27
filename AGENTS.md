@@ -509,10 +509,87 @@ See `GOAL.md` for the current milestone and next steps.
   we lack source for — none in this project today (ScummVM + game data have
   sources/ports; the DOS EXEs are handled by our own unpack port).
 
-## Parity debugging rule (user, turn 80)
+## Parity debugging method (user, turns 80-91) — follow this order
 
-When a capture does not match ScummVM, diff the CODE first: read the
-corresponding ScummVM C++ (`scummvm-src/engines/freescape/`) and our
-Rust, and find what differs in the algorithm — never fit parameters
-(k, HT, yaw offsets, culling flags) empirically until the code path is
-proven equivalent. Empirical scans only confirm a code-level fix.
+When a capture does not match ScummVM, work through these steps in
+order. Do NOT fit parameters empirically until the code path is proven
+equivalent. (Turn 91: this method found the hard-coded area-2 ground
+pair, disproved the aspect-1.2 and pyramid-culling hypotheses, and
+traced a tinygl stipple-colour quirk through ScummVM's own source.)
+
+### 1. Measure first, name the dominant surface
+- Capture both engines at the same entrance (`FREESCAPE_ENTRANCE_LOAD`,
+  `tools/spotcap.sh --spot <name>`). Compute view-crop diff (240x120)
+  AND full-frame diff (160x100) — they disagree when the border or a
+  stretch is involved; trust full-frame for the <5% threshold.
+- Count pixels per colour in the differing region (PIL/numpy). "Wall is
+  bigger" is vague; "bottom 24 rows: ScummVM 50/50 (172,85,0)/(0,170,0),
+  ours (170,84,0)/(170,0,0)" points at the ground pair. Look at the
+  pair side-by-side before theorizing.
+- Beware measurement bias: our 1px checker averages out when downscaled
+  from 960x480; ScummVM's native 320x200 checker survives. Colour-
+  threshold bboxes under-measure dithered surfaces. Use
+  `FREESCAPE_ONLY_OBJS="18,19"` single-object tests for geometry.
+
+### 2. Read the ScummVM C++ path, then port it verbatim
+- Anchor points: `engines/freescape/gfx.cpp` (renderCube/renderPyramid/
+  renderPolygon, getRGBAt/getRGBAtEGA, mapEGAColor, _colorPair),
+  `gfx_tinygl.cpp` (updateProjectionMatrix, tglFrontFace(TGL_CW)),
+  `area.cpp` (addFloor, separateCameraFromWall, isOutside),
+  `movement.cpp` (traverseEntrance cell snap: +16/scale raw in x/z,
+  eye = origin.y + 32*(n+1) - 16/scale), `loaders/8bitBinaryLoader.cpp`
+  (header: groundColor = areaFlags>>4, colour map at offset+0xa),
+  `games/castle/castle.cpp` (addFloor for areas 1|2 only; _colorPair
+  indexed by usual/underFire/paper/ink).
+- When our guess disagrees with a measured pixel, port the C++ function
+  verbatim (turn 31: decode_planar_rows from loadFrameFromPlanesInternal).
+  A wrong port decodes to plausible noise, not errors.
+- Unit bridge: mesh = posUnits/scale (world/32). ScummVM halfCell is
+  16/scale RAW units = 0.5/scale mesh units — check every snap in the
+  right unit system before "fixing" it (turn 91: entrance_spawn was
+  already correct).
+
+### 3. Instrument ScummVM headless when the source alone is ambiguous
+- `debugC` NEVER prints in headless runs (channels are console-only).
+  Use `g_system->logMessage(LogMessageType::kWarning,
+  Common::String::format(...).c_str())` — it reaches stderr headless.
+- `getenv`/`fprintf` are FORBIDDEN in engines: add
+  `#define FORBIDDEN_SYMBOL_EXCEPTION_getenv 1` before the includes
+  (freescape.cpp already does this for the spot hooks).
+- Edit C++ with the `edit` tool, never python heredoc: `\n` inside a
+  C string becomes a literal newline and breaks the build (turn 91).
+- Rebuild incrementally (`mingw32-make -j8 SHELL=sh`, ~1.5-2 min) and
+  `cp scummvm.exe` into `scummvm-install/bin` — make alone does not
+  update the installed binary. Run headless:
+  `SDL_VIDEODRIVER=dummy FREESCAPE_NO_INTRO=1 FREESCAPE_ENTRANCE_LOAD="2:7"
+  FREESCAPE_SHOT_OUT=... scummvm.exe --path=... castlemaster`.
+- After debugging, `git checkout` the ScummVM files back and rebuild
+  the clean binary. Save reusable patches in `tools/scummvm-patch/`.
+
+### 4. Instrument ours with env diagnostics, one variable at a time
+- `FREESCAPE_CAM_DEBUG=1` (pos/yaw/pitch), `FREESCAPE_ENTRANCE_YAW`,
+  `FREESCAPE_ENTRANCE_DZ`, `FREESCAPE_ONLY_OBJS`, `FREESCAPE_WINDOW="320,200"`,
+  `FREESCAPE_ASPECT`, `FREESCAPE_SPOT_DEBUG` (PUSHOUT). Scan one knob
+  at a time (DZ 0/-1/-2/+1/+2) and record the metric for each.
+- A/B test hypotheses (culling flags, FOV/aspect, winding flips) and
+  REVERT what does not improve the metric. Turn 91: pyramid-Front and
+  cube-Front both measured worse; aspect 1.2 improved the view-crop
+  but worsened full-frame — a measurement artifact, reverted.
+
+### 5. Source-derived fixes only
+- No empirical hardcodes (k tables, fixed RGBs) once the source path
+  is known. Turn 91: area 1|2 ground fill now derives primary/secondary
+  from the header pair via map_ega_color (gfx.cpp getRGBAtEGA).
+- Known residual quirk (turn 91, documented, not "fixed" by fitting):
+  ScummVM's BMP shows the area-2 floor secondary as green (0,170,0),
+  but getRGBAtEGA(7) returns red (mapEGAColor(6)=4) and renderCube
+  uses red — the green appears somewhere in tinygl's stipple-colour
+  path (R/B swap in graphics/tinygl/ztriangle.cpp:89-91). Reproduce
+  the source behaviour; if the BMP still differs, document the quirk
+  instead of fitting the colour.
+
+### 6. Gate every step
+- `cargo test --target-dir target/fixbuild` green + `--gate-walk` PASS
+  before committing. Commit and push (`master`) every finished step.
+- Update GOAL.md (status, Danish session log) and `.pi/goal.json`
+  (`nextAction` = the next concrete coding action, no open questions).

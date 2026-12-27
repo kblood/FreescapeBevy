@@ -3,9 +3,9 @@
 > **This file is the session handover.** Read it first, update it last.
 > One milestone per working session.
 
-## Current milestone: M7 graphics parity + UI fine-tuning (turn 59: HUD layout + strength-bar bug + debug shortcut) — afventer bruger-godkendelse af de 6 spot-par
+## Current milestone: M7 graphics parity from source (turn 91: parity-metoden kodificeret i AGENTS.md; ground-pair source-afledt)
 
-**Status: turn 59 — HUD-fikser verificeret headless (arealnavn med sort baggrund over CASTLE MASTER-banneren, styrkebar i bundpanelet fra shield/max_shield — vars[61] er score, ikke styrke; intro-klik virker allerede). Debug-genvej oprettet (AI-projekter/FreescapeBevy-Debug.lnk -> target/fixbuild/debug). N09 har ScummVM + Bevy. Afventer bruger-godkendelse af spot-par + playtest af UI.**
+**Status: turn 91 — Metoden (mål først → læs ScummVM-C++ → instrumentér begge headless → A/B-test én variabel → source-afledte fixes) er skrevet ind i AGENTS.md. Fund: area 1|2 ground-pair var hardcodet (turn 43) — nu afledt af header-pair via map_ega_color (fed2991); primær brun matcher, sekundær rød vs grøn i BMP'en er en tinygl stipple-fælde (ztriangle.cpp R/B-swap), dokumenteret. Pyramide-/kubus-Front culling målt værre → unculled. Aspect 1.2 var måle-artefakt → 1.6/51.24° bekræftet. Åbne: (1) tower 8:2 bagflader (per-type winding vs renderCube/renderPyramid), (2) gate 1:18 vandplade dækkes af ground-fill (ScummVM addFloor ved y=-3), (3) hall 2:7 framing (mistanke: separateCameraFromWall-separation-bånd vs vores collider-eject), (4) ground secondary-quirk (reproducer source-adfærd, fit ikke farven). Tests grønne, --gate-walk PASS.**
 
 ## (Historisk) Current milestone: parity-tuning — shot-feedback-paritet komplet (tracer + ray-parity + sigtekort + feedback) — N09-deploy #5 installeret og verificeret — afventer bruger-retest (plade-instruktion) + Basalt-vision: server live (images:true) — afventer pi-session-genstart)
 
