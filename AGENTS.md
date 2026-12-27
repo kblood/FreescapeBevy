@@ -496,3 +496,15 @@ Launching".
 | 6 | Amiga backend (`retro-machine`), then C64 |
 
 See `GOAL.md` for the current milestone and next steps.
+## Zword (reverse-engineering engine, tested turn 62)
+- Zword v0.2.6 (github.com/sai2fast/zword) is installed at
+  `C:\Devstuff\Tools\portable\zword\zword-v0.2.6-x86_64-pc-windows-msvc\`
+  (`zword.exe` CLI + `zword-mcp.exe`). Supports PE/PE32+ x86-64, 16-bit x86,
+  Rust demangling, Windows/macOS/Linux. Reads our 87 MB debug exe instantly.
+- TESTED on `target/fixbuild/debug/freescape-engine.exe`: `inspect` works
+  (0.1 s), but the function index is PARTIAL (6.99 MB unreached executable
+  bytes) and name lookup for our Rust functions (`unpack_exe`) fails even
+  with `--budget-ms 120000`. Decompiling OUR exe is pointless anyway: we
+  have the source. Zword's real value is closed-source third-party binaries
+  we lack source for — none in this project today (ScummVM + game data have
+  sources/ports; the DOS EXEs are handled by our own unpack port).
