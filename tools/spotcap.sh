@@ -38,7 +38,7 @@ esac
 done
 [ -f "$SPOTS" ] || { echo "spotcap: missing $SPOTS" >&2; exit 1; }
 
-names="$(awk '{print $1}' "$SPOTS")"
+names="$(awk '!/^#/ && NF {print $1}' "$SPOTS")"
 if [ -n "$SPOT" ]; then
   names="$SPOT"
 fi
@@ -59,6 +59,40 @@ for name in $names; do
   line="$(awk -v s="$name" '$1==s' "$SPOTS")"
   if [ -z "$line" ]; then
     echo "spotcap: no spot named '$name' in $SPOTS" >&2
+    continue
+  fi
+  # Entrance-derived spots (turn 86): "name entrance area:id" arrives via
+  # gotoArea/traverseEntrance in BOTH engines (no fitted coordinates).
+  set -- $line
+  if [ "$2" = "entrance" ]; then
+    ent="$3"
+    if [ "$ENGINE" = "scummvm" ] || [ "$ENGINE" = "both" ]; then
+      ( cd "$SCUMMVM_CWD" \
+        && SDL_VIDEODRIVER=dummy \
+           FREESCAPE_NO_INTRO=1 FREESCAPE_ENTRANCE_LOAD="$ent" \
+           FREESCAPE_SHOT_OUT="$OUT/scummvm_$name.bmp" \
+           "$SCUMMVM_EXE" --path="C:\Modding\CastleMaster\CastMa" castlemaster \
+           > /tmp/spotcap_scummvm.log 2>&1 )
+      if [ -f "$OUT/scummvm_$name.bmp" ]; then
+        bmp2png "$OUT/scummvm_$name.bmp" "$OUT/scummvm_$name.png"
+        echo "spotcap: scummvm $name (entrance $ent) -> $OUT/scummvm_$name.png"
+      else
+        echo "spotcap: scummvm $name FAILED (see /tmp/spotcap_scummvm.log)" >&2
+      fi
+    fi
+    if [ "$ENGINE" = "ours" ] || [ "$ENGINE" = "both" ]; then
+      ( cd "$ROOT" \
+        && FREESCAPE_NO_INTRO=1 FREESCAPE_DIAG=1 FREESCAPE_SHOT_QUIT=1 \
+           FREESCAPE_ENTRANCE_LOAD="$ent" \
+           "$OURS_EXE" > /tmp/spotcap_ours.log 2>&1 )
+      if [ -f "$ROOT/shots/diag.bmp" ]; then
+        mv "$ROOT/shots/diag.bmp" "$OUT/ours_$name.bmp"
+        bmp2png "$OUT/ours_$name.bmp" "$OUT/ours_$name.png"
+        echo "spotcap: ours $name (entrance $ent) -> $OUT/ours_$name.png"
+      else
+        echo "spotcap: ours $name FAILED (see /tmp/spotcap_ours.log)" >&2
+      fi
+    fi
     continue
   fi
   read -r _ area x y z yaw <<< "$line"
