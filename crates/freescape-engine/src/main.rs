@@ -7484,7 +7484,7 @@ fn main() {
 }
 
 /// One-shot: request a primary-window screenshot at t>5 s (FREESCAPE_DIAG).
-#[cfg(debug_assertions)]
+/// Turn 56: un-gated so release builds can capture headless too.
 fn diag_screenshot_trigger(
     mut commands: Commands,
     time: Res<Time>,
@@ -7520,7 +7520,7 @@ fn diag_screenshot_trigger(
 
 /// Dump a captured screenshot image as a 24-bit BMP (the `image` crate in
 /// this feature diet has no PNG encoder, so save_to_disk cannot work).
-#[cfg(debug_assertions)]
+/// Turn 56: un-gated (see diag_screenshot_trigger).
 fn diag_save_bmp(
     ev: On<'_, '_, bevy::render::view::window::screenshot::ScreenshotCaptured>,
 ) {
