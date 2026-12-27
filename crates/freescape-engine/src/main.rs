@@ -1497,10 +1497,11 @@ fn spawn_skybox(
     // ScummVM's 81280/8128 cube (same ratios); the band height is calibrated
     // against the mountain band in the ScummVM spawn capture (~1.7 deg).
     const WALL: f32 = 900.0;
-    // Turn 31 (P3): 18 art rows must cover ~10% of screen height above the
-    // horizon (ScummVM spawn capture): row ~3 px at 720p => ~3.1 world units
-    // per row at WALL=900 => HT = 36 rows * 3.1 / 2 ~= 56.
-    const HT: f32 = 56.0;
+    // Turn 68: the mountain band must occupy ~15% of view height (ScummVM
+    // spawn capture: tops at ~35% of view). At WALL=900 the view height
+    // spans 2*900*tan(37.5deg) ~= 1384 units, so HT ~= 0.15*1384 ~= 208.
+    // (HT=56 gave a 4% sliver - the "black bar at top" the user reported.)
+    const HT: f32 = 210.0;
     // Turn 48: single copy above the horizon only - the duplicated lower
     // copy showed mountain pixels below the ground line (the blue strip at
     // the view bottom in the spawn capture).
