@@ -4,6 +4,7 @@
 Usage: python tools/make_compare.py [outdir]
 Each spot in tools/spots.txt becomes one row: ScummVM left, ours right.
 """
+import base64
 import os
 import sys
 
@@ -36,6 +37,13 @@ def main() -> None:
                 tot += abs(ca[0] - cb[0]) + abs(ca[1] - cb[1]) + abs(ca[2] - cb[2])
         return tot / (160 * 100 * 3) * 100.0 / 255.0
 
+    def data_uri(path: str) -> str:
+        # Self-contained page: images are embedded as base64 data URIs, so
+        # the single HTML file renders on any machine (no repo, no server,
+        # no relative ../shots/ paths).
+        with open(path, "rb") as fh:
+            return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+
     rows = []
     for name in spots:
         a = os.path.join(outdir, f"scummvm_{name}.png")
@@ -49,8 +57,8 @@ def main() -> None:
     <section>
       <h2>{name} — pixel-diff {d:.1f}%</h2>
       <div class="pair">
-        <figure><figcaption>ScummVM</figcaption><img src="../shots/scummvm_{name}.png" alt="scummvm {name}"></figure>
-        <figure><figcaption>FreescapeBevy</figcaption><img src="../shots/ours_{name}.png" alt="ours {name}"></figure>
+        <figure><figcaption>ScummVM</figcaption><img src="{data_uri(a)}" alt="scummvm {name}"></figure>
+        <figure><figcaption>FreescapeBevy</figcaption><img src="{data_uri(b)}" alt="ours {name}"></figure>
       </div>
     </section>"""
         )
