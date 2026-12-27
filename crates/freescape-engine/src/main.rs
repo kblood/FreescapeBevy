@@ -7495,9 +7495,12 @@ fn diag_screenshot_trigger(
     use std::sync::atomic::{AtomicBool, Ordering};
     static DONE: AtomicBool = AtomicBool::new(false);
     if time.elapsed_secs() > 5.0 && !DONE.swap(true, Ordering::Relaxed) {
-        // Test hook: a long-lived tracer 10 m ahead of the camera so the
-        // GPU readback can prove the streak renders (pixel check for a
-        // 0xffeecc-ish warm white).
+        // Test hook (opt-in, turn 57): a long-lived tracer 10 m ahead of
+        // the camera so the GPU readback can prove the streak renders
+        // (pixel check for a 0xffeecc-ish warm white). It used to fire on
+        // every DIAG capture, painting a cream square dead centre in all
+        // spot comparisons; spotcap does not set FREESCAPE_DIAG_TRACER.
+        if std::env::var("FREESCAPE_DIAG_TRACER").is_ok() {
         if let Ok(cam) = cam_q.single() {
             let fwd = cam.rotation * (-Vec3::Z);
             spawn_shot_tracer(
@@ -7510,6 +7513,7 @@ fn diag_screenshot_trigger(
                 10.0,
             );
             println!("DIAG tracer spawned (test hook)");
+        }
         }
         commands.spawn(
             bevy::render::view::window::screenshot::Screenshot::primary_window(),
