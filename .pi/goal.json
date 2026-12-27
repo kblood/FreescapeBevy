@@ -1,21 +1,9 @@
 {
-  "status": "blocked",
-  "goal": "Loes alle kendte problemer i FreescapeBevy i prioritetsraekkefoelge: (1) indendoers geometri-framing - landing/hall/haybarn diff 13.5-14.9 pct mod ScummVM (bygninger gengives forkert: pyramide/polygon-geometri, near-plane/separateCameraFromWall, Z-flip winding); (2) tower spejlvending (venstre/hoejre ved yaw 0); (3) P4 sand screen-space dither (tinygl per-pixel checker post-process i stedet for world-space tekstur-approksimation); (4) palette-eksakthed (EGA intensitetsvarianter); (5) hus-doer plate 59 x12 aktivering - verifiser mod ScummVM/JS; (6) brugertest af v0.9.7-poster + M7-godkendelse paa docs/spot-compare.html. Derefter: startmenu, WebXR-milepael 4, 3DCK-loader (5), Amiga/C64 (6).",
-  "note": "2026-12-27T10:10Z turn 68: viewport er korrekt placeret (y=48 bund-origin); horisonten var for lav fordi skybox HT=56 gav 4 pct baend - nu HT=210 (~15 pct). Diffs (make_compare 160x100): spawn 11.5, gate 12.0, landing 13.5, hall 14.9, tower 7.9, haybarn 14.5. Pose/yaw/k/aspekt er alle scannet flade for landing/hall - problemet er geometri, ikke kamera. Harness goen, release + N09 installeret.",
-  "steps": [
-    "1. Indendoers framing: dump area 2/3 geometri mod ScummVM (pyramide/polygon ordinater, winding efter Z-flip, near-clip); maale med upper-view diff; fix indtil landing/hall/haybarn <= 12 pct",
-    "2. Tower spejlvending: verificer om venstre/hoejre stadig er byttet ved nuvaerende k=1/112; fix hvis reel",
-    "3. P4 sand dither: post-process-pass (eller tekstur med screen-space UVs) der gengiver tinygl r1!=r2 checker per pixel paa grund + polygonflader; erstat world-space tekstur",
-    "4. Palette: EGA intensitetsvarianter - mael mod ScummVM-pixel-samples per flade",
-    "5. Hus-doer: verificer plate 59 aktiverings-tallet (12?) mod ScummVM headless + JS-referencen",
-    "6. Brugertest: v0.9.7-poster (drawbridge-kæder, hoejde, vinduer/doere, fly-over landing) + godkendelse af 6 spot-par = M7 lukket",
-    "7. Startmenu, derefter WebXR-milepael 4 (headset-test), 3DCK-loader (5), Amiga/C64 (6)"
-  ],
-  "turns": 78,
+  "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
+  "status": "active",
+  "turns": 80,
+  "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 90,
-  "startedAt": "2026-12-24T21:55:43Z",
-  "updatedAt": "2026-12-27T12:45:00Z",
-  "nextAction": "Haybarn spot fixed to inside-barn (z=-40, k=1/24); diff 22.0% is the weakest spot (ScummVM capture faces north wall). Remaining: user playtest + M7 sign-off. Then start menu, WebXR, 3DCK, Amiga/C64.",
-  "reason": "All technical steps done/deferred with evidence. Only remaining: user playtest of the new release (winding fix + Face::Front culling + BorderCam tonemapping + FREESCAPE_FULLSCREEN) and M7 sign-off on docs/spot-compare.html (diffs 8.1/8.7/9.3/9.3/3.7/11.6). Release build in target/rel77 (background); install once the running instance (PID 24588) exits. N09 rebuild with Glimmer delegated.",
-  "next": "Trin 1 (geometri) -> 2 (tower) -> 3 (dither) -> 4 (palette) -> 5 (hus-doer) -> 6 (brugertest/godkendelse) -> 7 (milepaeler)."
+  "nextAction": "1) Per-type winding/culling audit vs ScummVM renderCube/renderPyramid/renderPolygon (Face::Front vs Back per type). 2) Re-derive all spots from entrances (walkable only): tower area 8 (entrances x~110,z~2-8), landing/hall area 2 (entrances 7/37/38/39). 3) Screen-space dither via viewport-size uniform (not @builtin(position)). 4) Skybox/horizon calibration from drawBackground. Then spotcap --all + make_compare vs <5% threshold, then user M7 sign-off.",
+  "reason": ""
 }
