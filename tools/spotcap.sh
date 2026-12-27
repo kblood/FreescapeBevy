@@ -70,7 +70,10 @@ for name in $names; do
   # directly as eye height in raw units (14 raw = 1.75 m), so add the eye
   # offset in raw units; x/z pass through unchanged.
   sey=$(awk 'BEGIN{printf "%.4f", '"$y"' + 14}')
-  sdata="$x,$sey,$z,$sheader"
+  # spots.txt z is OUR (flipped) convention; ScummVM's applySpotByName
+  # flips z again, so pass the negated value.
+  sz=$(awk 'BEGIN{printf "%.4f", -1 * '"$z"'}')
+  sdata="$x,$sey,$sz,$sheader"
   if [ "$ENGINE" = "scummvm" ] || [ "$ENGINE" = "both" ]; then
     ( cd "$SCUMMVM_CWD" \
       && SDL_VIDEODRIVER=dummy \
