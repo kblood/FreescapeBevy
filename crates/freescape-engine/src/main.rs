@@ -1398,7 +1398,7 @@ fn build_area_meshes(
             // ((82,85,82)).
             let tex_handle = if ad.area_id == 2 { dither_area2 } else { dither_area1 };
             // 10 texture tiles per world unit -> 0.05-unit checker cells.
-            let uv_scale = 10.0;
+            let uv_scale = 40.0;
             let uvs: Vec<[f32; 2]> = positions
                 .iter()
                 .map(|pos| [(pos[0] + half) * uv_scale, (pos[2] + half) * uv_scale])
