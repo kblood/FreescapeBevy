@@ -70,10 +70,14 @@ fn cube(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     quad(out, [x1, oy, oz], [x1, oy, z1], [ox, oy, z1], [ox, oy, oz], c[2]);
     // colours[3]: top (y = y1)
     quad(out, [ox, y1, oz], [ox, y1, z1], [x1, y1, z1], [x1, y1, oz], c[3]);
-    // colours[4]: north (z = oz)
-    quad(out, [ox, y1, oz], [x1, y1, oz], [x1, oy, oz], [ox, oy, oz], c[4]);
-    // colours[5]: south (z = z1)
-    quad(out, [ox, oy, z1], [x1, oy, z1], [x1, y1, z1], [ox, y1, z1], c[5]);
+    // colours[4]/[5] swap under the z-flip: ScummVM face 4 sits at the
+    // raw-z origin (our z1, the near face) and face 5 at raw-z+size
+    // (our oz, the far face). Verified turn 101: the wall id 10 rendered
+    // its far face (row 21) instead of the near face (row 17).
+    // colours[4]: raw north (z = z1)
+    quad(out, [ox, y1, z1], [x1, y1, z1], [x1, oy, z1], [ox, oy, z1], c[4]);
+    // colours[5]: raw south (z = oz)
+    quad(out, [ox, oy, oz], [x1, oy, oz], [x1, y1, oz], [ox, y1, oz], c[5]);
     for t in &mut out[first..] {
         t.cube = true;
     }
