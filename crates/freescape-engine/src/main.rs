@@ -3590,7 +3590,10 @@ fn tick_group_anims(
     if gs.game_over || gs.game_won {
         return;
     }
-    gs.anim_acc += time.delta_secs();
+    // Clamp the first-frame startup spike: Bevy's initial delta can be
+    // seconds long, which would step every group before the entrance
+    // load - ScummVM steps on _ticks%50 (frame count), never on boot.
+    gs.anim_acc += time.delta_secs().min(0.1);
     let mut changed = false;
     while gs.anim_acc >= GROUP_STEP_SECS {
         gs.anim_acc -= GROUP_STEP_SECS;
