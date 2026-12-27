@@ -19,10 +19,13 @@ pub struct Tri {
     /// Second dither colour (ScummVM _colorPair): 0 = flat face. When set,
     /// `colour` is the primary EGA index and this is the secondary.
     pub colour2: u8,
-    /// True for cube (type 1) faces only: their corner order is reversed
-    /// by the z-reflection, unlike pyramid/aperture faces, so they render
-    /// with Face::Front culling while the rest use no culling.
+    /// True for cube (type 1) faces: after the uniform winding flip they
+    /// are outward and render with Face::Front culling.
     pub cube: bool,
+    /// True for pyramid (types 4-9) faces: also outward after the flip
+    /// (winding_audit), so they cull Face::Front too; polygons and
+    /// rectangles are double-sided in both engines and stay unculled.
+    pub pyramid: bool,
 }
 
 /// All triangles of one area, grouped by EGA colour index (0..=15).
@@ -47,8 +50,8 @@ fn origin_size(o: &FObject, scale: u8) -> ([f32; 3], [f32; 3]) {
 /// A quad as two triangles (v0,v1,v2 + v0,v2,v3), CCW winding as seen from
 /// the direction Freescape/ScummVM renders it.
 fn quad(out: &mut Vec<Tri>, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], colour: u8) {
-    out.push(Tri { v: [a, b, c], colour, colour2: 0, cube: false });
-    out.push(Tri { v: [a, c, d], colour, colour2: 0, cube: false });
+    out.push(Tri { v: [a, b, c], colour, colour2: 0, cube: false, pyramid: false });
+    out.push(Tri { v: [a, c, d], colour, colour2: 0, cube: false, pyramid: false });
 }
 
 /// Cube (type 1): six faces, one colour each, matching ScummVM renderCube.
@@ -88,6 +91,7 @@ fn ord(o: &FObject, i: usize, scale: u8) -> f32 {
 /// NOTE: ordinate interpretation per ScummVM renderPyramid. The ordinate
 /// bytes are raw units in the plane perpendicular to the pyramid direction.
 fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
+    let first = out.len();
     let ([ox, oy, oz], [sx, sy, sz]) = origin_size(o, scale);
     let x1 = ox + sx;
     let y1 = oy + sy;
@@ -225,6 +229,9 @@ fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     quad(out, b[0], b[1], b[2], b[3], c[4]);
     // colours[5]: apex quad
     quad(out, a[3], a[2], a[1], a[0], c[5]);
+    for t in &mut out[first..] {
+        t.pyramid = true;
+    }
 }
 
 /// Rectangle (type 3): a flat plane. The zero-size axis picks the plane.
@@ -296,12 +303,12 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     let c1 = *o.colors.get(1).unwrap_or(&o.colors[0]);
     // Front fan
     for i in 1..verts.len() - 1 {
-        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0, colour2: 0, cube: false });
+        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0, colour2: 0, cube: false, pyramid: false });
     }
     // Back fan (reversed winding), two-sided objects only when a 2nd colour exists
     if o.obj_type == 10 || o.colors.len() > 1 {
         for i in 1..verts.len() - 1 {
-            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1, colour2: 0, cube: false });
+            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1, colour2: 0, cube: false, pyramid: false });
         }
     }
 }
@@ -366,12 +373,13 @@ pub fn build_area(
                     colour: primary,
                     colour2: secondary,
                     cube: t.cube,
+                    pyramid: t.pyramid,
                 });
                 continue;
             }
         }
         let mc = mapped(t.colour, color_map);
-        groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: 0, cube: t.cube });
+        groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: 0, cube: t.cube, pyramid: t.pyramid });
     }
 }
 

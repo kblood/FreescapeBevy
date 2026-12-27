@@ -1266,8 +1266,9 @@ fn build_area_meshes(
         // rest (pyramids/apertures) do not. Spawn them as two meshes so
         // cubes can cull Face::Front (hides interiors behind key faces)
         // while the rest render unculled.
-        let (cube_tris, other_tris): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
-        for (tris, cull_front) in [(cube_tris, std::env::var("FREESCAPE_CULL_CUBES").is_ok()), (other_tris, false)] {
+        let (cube_tris, rest): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
+        let (pyr_tris, other_tris): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
+        for (tris, cull_front) in [(cube_tris, std::env::var("FREESCAPE_CULL_CUBES").is_ok()), (pyr_tris, false), (other_tris, false)] {
         if tris.is_empty() {
             continue;
         }
@@ -1360,44 +1361,21 @@ fn build_area_meshes(
             // only runs for CPC/CGA/C64 render modes, so in EGA mode the
             // ground is the area's ground colour directly. Table wins until
             // the render-mode question is settled.
-            let idx = match ad.area_id {
-                1 => 2u8,
-                // Turn 43: area 2 ground pixels in ScummVM are dominated by
-                // bright green (82,255,82) = EGA 10 (dithered with grey);
-                // flat bright green is the closest single colour.
-                2 => 10u8,
-                _ => {
-                    if pair > 0 {
-                        freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F)
-                    } else {
-                        freescape_data::map_ega_color(&gd.db.color_map, gnib)
-                    }
-                }
-            };
-            let [r, g, b] = palette::EGA_PALETTE[idx as usize % 16];
-            // Turn 80 (source): ScummVM getRGBAtEGA dithers between
-            // mapEGAColor(pair & 0xF) and mapEGAColor(pair >> 4) when the
-            // ground nibble is one of the four special colours; the pair
-            // byte's nibbles are colour-map indices, not EGA indices.
-            // Area 1: pair 0x18 -> (0,170,0) + black -> downscale mean
-            // (0,85,0), exactly the ScummVM ground. Area 2: 0x6f -> bright
-            // green + grey. The dither texture is built per-area in setup
-            // from these two mapped colours; flat when pair == 0.
-            let (r, g, b) = if ad.area_id == 2 {
-                (82.0 / 255.0, 1.0, 82.0 / 255.0)
+            // Source (gfx.cpp getRGBAtEGA): when the ground nibble has a
+            // _colorPair, dither between mapEGAColor(pair & 0xF) (primary)
+            // and mapEGAColor(pair >> 4) (secondary). No empirical table:
+            // area 1 pair 0x18 -> green + black; area 2 pair 0x6f ->
+            // brown (map 15) + green (map 6), as sampled at entrance 2:7.
+            let (idx, sec_ega) = if pair > 0 {
+                (
+                    freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F) as usize % 16,
+                    freescape_data::map_ega_color(&gd.db.color_map, pair >> 4) as usize % 16,
+                )
             } else {
-                (r, g, b)
+                (freescape_data::map_ega_color(&gd.db.color_map, gnib) as usize % 16, 0usize)
             };
-            // Secondary dither colour: mapEGAColor(pair >> 4) (source).
-            // Area 2's primary above is the sampled (82,255,82) intensity
-            // variant; its secondary is the grey (82,85,82).
-            let sec_ega = freescape_data::map_ega_color(&gd.db.color_map, pair >> 4) as usize % 16;
+            let [r, g, b] = palette::EGA_PALETTE[idx];
             let [sr, sg, sb] = palette::EGA_PALETTE[sec_ega];
-            let (sr, sg, sb) = if ad.area_id == 2 {
-                (82.0 / 255.0, 85.0 / 255.0, 82.0 / 255.0)
-            } else {
-                (sr, sg, sb)
-            };
             let y = if min_y.is_finite() { min_y + 0.01 } else { -0.49 };
             println!(
                 "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
