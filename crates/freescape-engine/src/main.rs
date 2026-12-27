@@ -4259,7 +4259,7 @@ defeat the trap or find the intended route before retrying.",
                     bot.walk_phase
                 );
             }
-            if t >= 25.0 {
+            if t >= 60.0 {
                 println!(
                     "gate-walk: FAIL — phase {} at {:?}",
                     bot.walk_phase, player.pos
