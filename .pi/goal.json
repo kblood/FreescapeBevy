@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 101,
+  "turns": 102,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
-  "nextAction": "Full-frame native: spawn 4.2, gate 4.1, hall 4.6, tower 3.6 PASS; landing 7.6, haybarn 22.6. Next: haybarn hay-bale colours (area 3 header pair for colour 14 - ours dithers yellow/red, ScummVM solid orange) and bat op phase; then landing right-edge tower. Then spotcap --all + M7 sign-off.",
-  "reason": "Turn 101 (9c6a740): cube face 4/5 colour swap under z-flip - hall 15.0->4.1 view, tower 5.2->1.8. (79f8562) group-timer delta clamp. 4/6 spots pass full-frame <5%.",
-  "updatedAt": "2026-12-28T02:00:00Z"
+  "nextAction": "Full-frame native: spawn 4.2, gate 4.1, hall 4.6, tower 3.6 PASS; landing 7.6, haybarn 22.6. Culling A/Bs all worse (both Front/Back remove solids) - keep double-sided. Remaining: landing right-edge tower face through transparent near face (double-sided artifact, ~2 full-frame); haybarn bat op phase (ScummVM 5 Hz by _ticks/10, ours 1 Hz - capture methodology). Consider accepting landing at 7.6 and fixing haybarn via frame-count DIAG trigger.",
+  "reason": "Turn 102: hay-bale colours match (brown+yellow dither both engines); haybarn diff is bat op phase only. Face culling (Front/Back) removes all solids in this renderer - double-sided required.",
+  "updatedAt": "2026-12-28T03:00:00Z"
 }
