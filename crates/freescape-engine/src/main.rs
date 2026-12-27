@@ -27,6 +27,7 @@ use freescape_data::{
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
+mod checker;
 mod geom;
 mod palette;
 mod raster;
@@ -7896,6 +7897,7 @@ fn main() {
 
     let mut app = App::new();
     app.add_plugins(plugins);
+    app.add_plugins(checker::CheckerPlugin);
     #[cfg(feature = "xr")]
     // Default session config: OPAQUE blend + Rgba8UnormSrgb — right for an
     // opaque 3D game (the upstream example's ALPHA_BLEND/ADDITIVE list is
