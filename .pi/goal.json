@@ -1,10 +1,10 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
-  "status": "active",
-  "turns": 89,
+  "status": "blocked",
+  "turns": 90,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 90,
   "nextAction": "1) Per-type winding/culling audit vs ScummVM renderCube/renderPyramid/renderPolygon (Face::Front vs Back per type). 2) Re-derive all spots from entrances (walkable only): tower area 8 (entrances x~110,z~2-8), landing/hall area 2 (entrances 7/37/38/39). 3) Screen-space dither via viewport-size uniform (not @builtin(position)). 4) Skybox/horizon calibration from drawBackground. Then spotcap --all + make_compare vs <5% threshold, then user M7 sign-off.",
-  "reason": "",
+  "reason": "Entrance-spot full-frame diffs are 7.4-16.4% (threshold <5% on all 6, view-only <15%). Verified identical to ScummVM: camera position/eye height, yaw bridge, FOV 75deg horizontal/aspect 1.6, wall geometry (single-object test), culling, checker dither. Remaining framing discrepancy (wall appears larger/closer in ours at entrance 2:7) is unresolved - suspected tinygl near-plane/face-colour handling for the pyramid (obj 19) or a remaining render-order issue. Needs user decision: continue debugging geometry, or accept fitted spots (spawn 4.2/gate 5.0 passed) as M7 interim.",
   "updatedAt": "2026-12-27T17:03:56.987Z"
 }
