@@ -1590,8 +1590,10 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
         // world units. In mesh units (world/32) the eye offset is
         // 2 - 0.5/scale (scale 1: 1.5, scale 2: 1.75, ...).
         let half_cell = 0.5 / scale as f32;
-        let x = nudge_out(ad, x + half_cell, z - half_cell);
-        return Vec3::new(x, y_feet + 2.0 - half_cell, z - half_cell);
+        // No nudge_out: ScummVM traverseEntrance places the player at the
+        // entrance origin + halfCell exactly; separateCameraFromWall only
+        // offsets 3 world units at render time (push_out_of_solids).
+        return Vec3::new(x + half_cell, y_feet + 2.0 - half_cell, z - half_cell);
     }
     // Dead reference → area centre.
     area_start(ad, gd)
@@ -4664,7 +4666,10 @@ fn player_control(
                         }
                         if let Some(ad) = gs.areas.get(&area) {
                             let pos = entrance_spawn(ad, &gd, entrance, (0.0, 0.0));
-                            let yaw_deg = entrance_yaw(&gd, ad, entrance, player.yaw.to_degrees());
+                            let yaw_deg = std::env::var("FREESCAPE_ENTRANCE_YAW")
+                                .ok()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or_else(|| entrance_yaw(&gd, ad, entrance, player.yaw.to_degrees()));
                             player.pos = pos;
                             player.yaw = yaw_deg.to_radians();
                             gs.needs_rebuild = true;
