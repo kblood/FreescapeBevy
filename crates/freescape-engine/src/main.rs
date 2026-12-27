@@ -1734,7 +1734,7 @@ fn fullscreen_mode() -> bool {
 /// 320x200) as the window resizes.
 fn sync_main_viewport(
     windows: Single<&Window, With<PrimaryWindow>>,
-    mut cam_q: Query<&mut Camera, With<MainCam>>,
+    mut cam_q: Query<(&mut Camera, &mut Projection), With<MainCam>>,
 ) {
     let sz = windows.physical_size();
     let vp = if fullscreen_mode() {
@@ -1750,8 +1750,17 @@ fn sync_main_viewport(
             depth: 0.0..1.0,
         }
     };
-    for mut cam in cam_q.iter_mut() {
+    for (mut cam, mut proj) in cam_q.iter_mut() {
         cam.viewport = Some(vp.clone());
+        // camera_system overwrites aspect_ratio from the viewport's pixel
+        // size (2.0); ScummVM's VIEW_RECT is 240/320 of the frame width,
+        // so its FOV aspect is tan(29.9deg)/tan(25.6deg) = 0.75*1.6 = 1.2.
+        if let Projection::Perspective(p) = &mut *proj {
+            p.aspect_ratio = 0.75 * 1.6;
+            if std::env::var("FREESCAPE_CAM_DEBUG").is_ok() {
+                println!("ASPECTDBG set aspect_ratio={} fov_deg={}", p.aspect_ratio, p.fov.to_degrees());
+            }
+        }
     }
 }
 
@@ -4697,6 +4706,11 @@ fn player_control(
                             (player.pos, player.yaw.to_degrees(), gs.inside_ids.clone(), gs.stand_ids.clone())
                         };
                         player.pos = pos;
+                        if let Ok(dz) = std::env::var("FREESCAPE_ENTRANCE_DZ") {
+                            if let Ok(dz) = dz.parse::<f32>() {
+                                player.pos.z += dz;
+                            }
+                        }
                         player.yaw = yaw_deg.to_radians();
                         gs.inside_ids = inside_seed;
                         gs.stand_ids = stand_seed;
@@ -8030,7 +8044,7 @@ fn main() {
         )
                 .add_systems(Update, player_control)
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
-        .add_systems(Update, sync_main_viewport.after(player_control))
+        .add_systems(PostUpdate, sync_main_viewport.after(bevy::render::camera::camera_system))
         .add_systems(Update, rebuild_area_meshes.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
