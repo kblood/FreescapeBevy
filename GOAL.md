@@ -141,6 +141,10 @@
    wiring them into gameplay colliders (solid) is a later, verified step.
 3. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
    handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
+   - [x] Riddle resolution in data crate: `resolve_print` (riddles.rs) maps
+     PRINT id ≥129 → riddle (id-129), None if out of range; 3 unit tests.
+     Engine wiring of the riddle overlay still open (VM only records ids).
+   - [ ] Engine-side: SOUND/SPFX + cinematic GOTO pacing + riddle overlay.
 4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
 5. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
@@ -154,6 +158,15 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 92 (2026-12-28) — scheduled task: riddle-resolver i freescape-data
+
+Repo flyttet til `C:\Modding\CastleMaster\FreescapeBevy` (tidligere GameDev). Scheduled-task-prompt pegede stadig på den gamle sti.
+
+- Valgt opgave: Next steps 3 (riddle text resolution), eneste afgrænsede delpunkt i datacraten.
+- Ny `resolve_print(msg, riddles) -> Option<PrintTarget>` i `riddles.rs`, eksporteret fra `lib.rs`. msgIdx < 129 → `Message`, ≥ 129 → `Riddle[id-129]`, ellers `None`.
+- Tests: 3 nye (plain, indeks = id-129, out-of-range). `cargo test` i `crates/freescape-data`: 58 unit + alle integrationstests grønne.
+- Ikke gjort: engine-overlay for riddles, SOUND/SPFX-pacing, cinematic GOTO i engine (VM registrerer kun data).
 
 ### Turn 59: UI-finetuning — arealnavn over banneren, styrkebar i bundpanelet, debug-genvej (2026-12-27)
 

@@ -32,4 +32,4 @@ pub use fcl_vm::{execute_stream, FclState, FclEffects, AreaView, ObjState, Cinem
     VAR_SCORE, VAR_ENERGY, VAR_SHIELD};
 pub use connections::{ObjectConnection, parse_area_conditions, object_connections, parse_connection_blob};
 pub use apertures::{is_aperture, area_apertures};
-pub use riddles::{parse_castle_riddles, Riddle, RiddleLine, RIDDLE_OFFSET, RIDDLE_COUNT};
+pub use riddles::{parse_castle_riddles, resolve_print, PrintTarget, Riddle, RiddleLine, RIDDLE_MSG_BASE, RIDDLE_OFFSET, RIDDLE_COUNT};

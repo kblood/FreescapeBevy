@@ -128,3 +128,64 @@ mod tests {
         assert_eq!(r[1].lines.len(), 0);
     }
 }
+
+/// Where a PRINT message id resolves to: a plain message (id < 129) or a
+/// fullscreen riddle (id >= 129, riddle = id - 129).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrintTarget<'a> {
+    Message(u8),
+    Riddle(&'a Riddle),
+}
+
+/// First PRINT msgIdx that means "riddle" (ScummVM castle.cpp).
+pub const RIDDLE_MSG_BASE: u8 = 129;
+
+/// Resolve a PRINT message id. Ids >= 129 with no matching riddle (index
+/// beyond `riddles`) return None rather than silently falling back.
+pub fn resolve_print(msg: u8, riddles: &[Riddle]) -> Option<PrintTarget<'_>> {
+    if msg < RIDDLE_MSG_BASE {
+        return Some(PrintTarget::Message(msg));
+    }
+    let idx = (msg - RIDDLE_MSG_BASE) as usize;
+    riddles.get(idx).map(PrintTarget::Riddle)
+}
+
+#[cfg(test)]
+mod print_tests {
+    use super::*;
+
+    fn riddles(n: usize) -> Vec<Riddle> {
+        (0..n)
+            .map(|i| Riddle { origin: (0, 0), lines: vec![RiddleLine { dx: 0, dy: 0, text: format!("r{i}") }] })
+            .collect()
+    }
+
+    #[test]
+    fn plain_message_below_129() {
+        let r = riddles(RIDDLE_COUNT);
+        assert_eq!(resolve_print(0, &r), Some(PrintTarget::Message(0)));
+        assert_eq!(resolve_print(127, &r), Some(PrintTarget::Message(127))); // "RECUPERATION"
+        assert_eq!(resolve_print(128, &r), Some(PrintTarget::Message(128)));
+    }
+
+    #[test]
+    fn riddle_index_is_id_minus_129() {
+        let r = riddles(RIDDLE_COUNT);
+        match resolve_print(129, &r) {
+            Some(PrintTarget::Riddle(x)) => assert_eq!(x.lines[0].text, "r0"),
+            other => panic!("expected riddle 0, got {other:?}"),
+        }
+        match resolve_print(129 + 21, &r) {
+            Some(PrintTarget::Riddle(x)) => assert_eq!(x.lines[0].text, "r21"),
+            other => panic!("expected riddle 21, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn riddle_out_of_range_is_none() {
+        let r = riddles(RIDDLE_COUNT);
+        assert_eq!(resolve_print(129 + 22, &r), None);
+        assert_eq!(resolve_print(255, &r), None);
+        assert_eq!(resolve_print(200, &[]), None);
+    }
+}
