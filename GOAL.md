@@ -158,6 +158,11 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 94 (2026-12-28) — goal genstartet + group-step cadence 5 Hz
+
+- Goal var blocked efter maxTurns 120 (kontekstproblemer, nu løst). .pi/goal.json sat til active, turns 0, maxTurns 120; goal.ts findGoalDir udvidet til 2 niveauer ned, saa loopen finder CastleMaster/FreescapeBevy fra C:\Modding (kræver /reload for at træde i kraft).
+- Fund: GROUP_STEP_SECS var 1.0 (forkert kommentar blandede animation med _ticks % 50-betingelsesgenkørsel). ScummVM: freescape.cpp:448 _ticks/10 + area.cpp:238 = 5 steps/s. Ret til 0.2. Tests grønne (33).
+
 ### Turn 93 (2026-12-28) — SPFX colour remaps (opcode 25)
 
 - Data: FclEffects.spfx optager (src,dst)-nibbles fra opcode 25; ny ren apply_spfx/spfx_lookup (vr-fcl.js executeSpfx): (0,1) usual->under-fire, (0,0)/(15,15) fjerner, ellers generisk remap; key 0 aldrig remappet paa lookup. 3 nye VM-tests.

@@ -3328,12 +3328,12 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     );
 }
 
-/// ScummVM group-step cadence: 50 Hz _ticks / 10 (freescape.cpp:448,
-/// area.cpp:238) = 5 steps per second of wall clock.
-// ScummVM: group movement conditions execute when _ticks % 50 == 0
-// (freescape.cpp:884) - once per second at 50 Hz. The JS port's 5 Hz
-// cadence made ghosts fly 5x too fast (haybarn bat phase drift).
-const GROUP_STEP_SECS: f32 = 1.0;
+/// ScummVM group-step cadence: freescape.cpp:448 passes `_ticks / 10`
+/// as animationTicks and area.cpp:238 steps a group whenever that quotient
+/// changes. _ticks advances once per 50 Hz frame, so groups step 5x/s.
+/// (The `_ticks % 50 == 0` check at freescape.cpp:451 is the separate
+/// movement-conditions re-check, not the animation cadence.)
+const GROUP_STEP_SECS: f32 = 0.2;
 
 /// Runtime state of one type-15 group animation. File data is never mutated:
 /// `deltas` are per-child position offsets (metres) applied at mesh build,
