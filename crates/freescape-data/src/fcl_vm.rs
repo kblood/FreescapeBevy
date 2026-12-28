@@ -141,6 +141,40 @@ pub struct FclEffects {
     /// LOOP (41) / AGAIN (42) are tokenised by the parser but implemented by
     /// neither ScummVM nor the JS port — inert, correctly so.
     pub anims: Vec<u8>,
+    /// SPFX colour-remap requests: (src, dst) EGA indices. Opcode 25 —
+    /// ScummVM executeSPFX (instruction.cpp:380-447, DOS branch): a
+    /// persistent, stateful remap on the current area, applied by the
+    /// engine via `apply_spfx`.
+    pub spfx: Vec<(u8, u8)>,
+}
+
+/// Apply one SPFX request to an area's persistent colour-remap table.
+/// Mirrors the JS reference (`executeSpfx` in vr-fcl.js):
+/// SPFX(0,1) points the area's usual background at its under-fire one;
+/// SPFX(0,0) / SPFX(15,15) removes that entry; any other (src,dst) pair
+/// is a generic persistent remap. Key colour 0 is never remapped on
+/// lookup (see `spfx_lookup`).
+pub fn apply_spfx(remaps: &mut Vec<(u8, u8)>, usual_bg: u8, under_fire_bg: u8, src: u8, dst: u8) {
+    let (src, dst) = (src & 0x0F, dst & 0x0F);
+    let set = |remaps: &mut Vec<(u8, u8)>, from: u8, to: u8| {
+        remaps.retain(|&(f, _)| f != from);
+        remaps.push((from, to));
+    };
+    if src == 0 && dst == 1 {
+        set(remaps, usual_bg, under_fire_bg);
+    } else if (src == 0 && dst == 0) || (src == 15 && dst == 15) {
+        remaps.retain(|&(f, _)| f != usual_bg);
+    } else {
+        set(remaps, src, dst);
+    }
+}
+
+/// Look up a remapped EGA index; key colour 0 is never remapped.
+pub fn spfx_lookup(remaps: &[(u8, u8)], idx: u8) -> u8 {
+    if idx == 0 {
+        return 0;
+    }
+    remaps.iter().rev().find(|&&(f, _)| f == idx).map(|&(_, t)| t).unwrap_or(idx)
 }
 
 /// Signed int8 comparison helper (ScummVM casts both sides to int8).
@@ -465,7 +499,12 @@ fn execute_effect(
             // id — the engine resolves it to the group, ScummVM-style).
             fx.anims.push(instr.source as u8);
         }
-        // 25 SPFX, 26 REDRAW, 27 DELAY, 35 SCREEN,
+        25 => {
+            // SPFX: persistent area colour remap — record (src, dst)
+            // nibbles for the engine (apply_spfx).
+            fx.spfx.push((instr.source as u8, instr.destination as u8));
+        }
+        // 26 REDRAW, 27 DELAY, 35 SCREEN,
         // 36 SETFLAGS, 41 LOOP, 42 AGAIN, 48 EXECUTE:
         // engine-side or animation-system concerns; recorded as executed
         // but no state mutation here (milestone 2b scope: state + GOTO).
@@ -861,6 +900,39 @@ mod tests {
         let ins2 = parse_fcl(&[0x02, 250]); // -6 → clamp to 0
         execute_stream(&ins2, Condition::Collided, &mut view, &mut st);
         assert_eq!(st.energy, 0);
+    }
+
+    #[test]
+    fn test_spfx_recorded() {
+        // opcode 25: one byte packs src (high nibble) + dst (low nibble)
+        let ins = parse_fcl(&[0x00, 25, 0x01]); // SPFX(0,1)
+        let mut view = TestView::new();
+        let mut st = FclState::default();
+        let fx = execute_stream(&ins, Condition::Collided, &mut view, &mut st);
+        assert_eq!(fx.spfx, vec![(0, 1)]);
+    }
+
+    #[test]
+    fn test_apply_spfx_under_fire_toggle() {
+        let mut remaps = Vec::new();
+        apply_spfx(&mut remaps, 5, 9, 0, 1); // usual 5 -> under-fire 9
+        assert_eq!(spfx_lookup(&remaps, 5), 9);
+        apply_spfx(&mut remaps, 5, 9, 0, 0); // reverses
+        assert_eq!(spfx_lookup(&remaps, 5), 5);
+        apply_spfx(&mut remaps, 5, 9, 15, 15); // also reverses (no-op here)
+        assert_eq!(spfx_lookup(&remaps, 5), 5);
+    }
+
+    #[test]
+    fn test_apply_spfx_generic_and_key_guard() {
+        let mut remaps = Vec::new();
+        apply_spfx(&mut remaps, 5, 9, 3, 7);
+        assert_eq!(spfx_lookup(&remaps, 3), 7);
+        apply_spfx(&mut remaps, 5, 9, 3, 2); // overwrite, not duplicate
+        assert_eq!(remaps.len(), 1);
+        assert_eq!(spfx_lookup(&remaps, 3), 2);
+        apply_spfx(&mut remaps, 5, 9, 0, 4); // generic remap of 0 stored...
+        assert_eq!(spfx_lookup(&remaps, 0), 0); // ...but key colour never remapped
     }
 
     #[test]

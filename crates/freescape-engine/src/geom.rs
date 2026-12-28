@@ -333,6 +333,7 @@ pub fn build_area(
     color_map: &[[u8; 4]],
     delta: [f32; 3],
     color_pairs: Option<&[u8; 16]>,
+    remaps: &[(u8, u8)],
 ) {
     // NOTE: no file-flag skip here. Runtime visibility (obj_states, which
     // starts from the file flags) is the caller's filter — build_area_meshes
@@ -374,8 +375,8 @@ pub fn build_area(
         if let Some(pairs) = color_pairs {
             let pair = pairs[(t.colour & 0x0F) as usize];
             if pair != 0 {
-                let primary = mapped(pair & 0x0F, color_map);
-                let secondary = mapped(pair >> 4, color_map);
+                let primary = freescape_data::spfx_lookup(remaps, mapped(pair & 0x0F, color_map));
+                let secondary = freescape_data::spfx_lookup(remaps, mapped(pair >> 4, color_map));
                 groups[(primary as usize) % 16].push(Tri {
                     // Uniform winding flip: the z-reflection in
                     // origin_size reverses every face relative to
@@ -389,7 +390,7 @@ pub fn build_area(
                 continue;
             }
         }
-        let mc = mapped(t.colour, color_map);
+        let mc = freescape_data::spfx_lookup(remaps, mapped(t.colour, color_map));
         groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: 0, cube: t.cube, pyramid: t.pyramid });
     }
 }
@@ -425,7 +426,7 @@ mod winding_audit {
     fn counts(o: &FObject) -> (usize, usize) {
         let color_map: [[u8; 4]; 15] = [[0, 0, 0, 0]; 15];
         let mut groups: Vec<Vec<Tri>> = vec![Vec::new(); 16];
-        build_area(&mut groups, o, 1, &color_map, [0.0; 3], None);
+        build_area(&mut groups, o, 1, &color_map, [0.0; 3], None, &[]);
         let mut all: Vec<&Tri> = groups.iter().flat_map(|g| g.iter()).collect();
         if all.is_empty() {
             return (0, 0);

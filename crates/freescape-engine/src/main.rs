@@ -693,6 +693,10 @@ struct AreaData {
     object_ids: HashSet<u8>,
     /// Default runtime state per object id, from the file flag bits.
     default_states: HashMap<u8, ObjState>,
+    /// Persistent SPFX colour remaps (EGA idx -> EGA idx), per area.
+    /// Applied in geom::build_area; cleared only on fresh area load
+    /// (area_data), matching ScummVM's area-owned _colorRemaps.
+    color_remaps: Vec<(u8, u8)>,
 }
 
 /// Launch cinematic: a multi-hop GOTO chain paced at CINEMATIC_STEP_SECS
@@ -1069,6 +1073,7 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
             condition_blocks,
             object_ids,
             default_states,
+            color_remaps: Vec::new(),
         };
         init_group_anims(gs, &ad_new);
         gs.areas.insert(area_id, ad_new);
@@ -1255,7 +1260,7 @@ fn build_area_meshes(
         // at min_y+0.01, hiding it entirely (turn 93). Wall quads keep
         // the nudge.
         let thin = (0..3).find(|&a| o.size_units[a] == 0).filter(|&ax| ax != 1);
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta, Some(&color_pairs));
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta, Some(&color_pairs), &ad.color_remaps);
         if let Some(ax) = thin {
             let centre: [f32; 3] = {
                 let mut mn = [f32::MAX; 3];
@@ -2651,6 +2656,7 @@ impl AreaData {
             condition_blocks: self.condition_blocks.clone(),
             object_ids: self.object_ids.clone(),
             default_states: self.default_states.clone(),
+            color_remaps: self.color_remaps.clone(),
         }
     }
 }
@@ -3124,6 +3130,20 @@ fn run_stream(
     let cinematic = fcl.cinematic.take();
     let has_goto = !fcl.gotos.is_empty();
     let anim_targets = std::mem::take(&mut fx.anims);
+    let spfx = std::mem::take(&mut fx.spfx);
+    // SPFX: persistent per-area colour remap (ScummVM executeSPFX).
+    // Applies to the area the stream ran in; rebuild so faces re-map.
+    if !spfx.is_empty() {
+        if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == *current_area) {
+            if let Some(ad) = areas.get_mut(current_area) {
+                for (src, dst) in &spfx {
+                    println!("    SPFX [{}:{}] on area {}", src, dst, *current_area);
+                    freescape_data::apply_spfx(&mut ad.color_remaps, hdr.usual_bg, hdr.under_fire_bg, *src, *dst);
+                }
+            }
+            *needs_rebuild = true;
+        }
+    }
     if let Some(p) = printed_last {
         set_hud(gs, &resolve_message(&gd.strings, &gd.riddles, p), 5.0);
     }
@@ -6113,21 +6133,21 @@ fn smoke_messages() -> i32 {
 fn smoke_fcl_coverage() -> i32 {
     // Explicit arms in fcl_vm.rs (single + grouped match arms).
     const VM_HANDLED: &[u8] = &[
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 28, 29, 30, 31,
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25, 28, 29, 30, 31,
         32, 33, 34, 37, 44, 45, 46, 47,
     ];
     // Documented non-VM handling, each verified against ScummVM's
     // 8bitDetokeniser.cpp and the JS reference (fcl_parser.js / vr-fcl.js):
     //   0  NOP · 21 SWAPJET (jet mode, not in CM) · 22 UNUSED (ScummVM marks
     //      22-24 unused; CM data still carries 14 — both references ignore)
-    //   25 SPFX (side channel) · 26 REDRAW (engine rebuild) · 27 DELAY (jiffy
+    //   26 REDRAW (engine rebuild) · 27 DELAY (jiffy
     //      block in the original; state applies instantly here, VR port only
     //      refreshes) · 35 SCREEN (TODO/no-op in ScummVM 8-bit interpreter)
     //   41 LOOP / 42 AGAIN (inert) · 48 EXECUTE (delegated)
     //   39, 40, 43 — present in no reference decoder; data noise, ignored
     //      by both ScummVM and the JS port.
     // Anything else landing in a `_ => {}` wildcard is a parity gap.
-    const ELSEWHERE: &[u8] = &[0, 21, 22, 25, 26, 27, 35, 39, 40, 41, 42, 43, 48];
+    const ELSEWHERE: &[u8] = &[0, 21, 22, 26, 27, 35, 39, 40, 41, 42, 43, 48];
 
     let gd = load_game_data();
     let mut hist: Vec<u32> = vec![0; 64];
@@ -6279,7 +6299,7 @@ fn smoke_counts() -> i32 {
         let cols = objs.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
         let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
         for o in &objs {
-            geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None);
+            geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None, &[]);
         }
         let tris: usize = groups.iter().map(|g| g.len()).sum();
         let conns = freescape_data::object_connections(&objs).len();
@@ -6347,7 +6367,7 @@ fn smoke() -> i32 {
             Ok(objects) => {
                 let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
                 for o in &objects {
-                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None);
+                    geom::build_area(&mut groups, o, area.scale, &gd.db.color_map, [0.0; 3], None, &[]);
                 }
                 let tris: usize = groups.iter().map(|g| g.len()).sum();
                 let cols = objects.iter().filter_map(|o| collider_aabb(o, area.scale)).count();
@@ -6472,6 +6492,7 @@ fn smoke() -> i32 {
                     condition_blocks: Vec::new(),
                     object_ids,
                     default_states,
+                    color_remaps: Vec::new(),
                 });
 
                 let blocks = parse_area_conditions(&gd.dec, area.offset, area.c_ptr);
@@ -6893,7 +6914,7 @@ fn render_view() -> i32 {
         if vis_invisible(o) {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
     }
     let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
 
@@ -7035,7 +7056,7 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
             continue;
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
+        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
     }
     Ok(AreaGeo {
         area_id,
@@ -8467,7 +8488,7 @@ mod tests {
         for id in [16u8, 21, 22] {
             let o = ad.objects.iter().find(|o| o.id == id).unwrap();
             let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None);
+            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
             let tris: usize = groups.iter().map(|g| g.len()).sum();
             assert!(tris > 0, "object {} must emit geometry (0x80 skip removed)", id);
         }
@@ -8737,6 +8758,7 @@ mod tests {
             under_fire_bg: [0.0, 0.0, 0.0],
             condition_blocks: Vec::new(),
             default_states: HashMap::new(),
+            color_remaps: Vec::new(),
         }
     }
 

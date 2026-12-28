@@ -144,7 +144,7 @@
    - [x] Riddle resolution in data crate: `resolve_print` (riddles.rs) maps
      PRINT id ≥129 → riddle (id-129), None if out of range; 3 unit tests.
      Engine wiring of the riddle overlay still open (VM only records ids).
-   - [ ] Engine-side: SOUND/SPFX + cinematic GOTO pacing + riddle overlay.
+   - [x] Engine-side: SOUND (fx.sounds, stream-first cut) + SPFX (fx.spfx -> AreaData.color_remaps, rebuild) + cinematic GOTO pacing (CinematicState, 150 ms/hop) + riddle overlay (resolve_message multi-line HUD).
 4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
 5. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
@@ -158,6 +158,12 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 93 (2026-12-28) — SPFX colour remaps (opcode 25)
+
+- Data: FclEffects.spfx optager (src,dst)-nibbles fra opcode 25; ny ren apply_spfx/spfx_lookup (vr-fcl.js executeSpfx): (0,1) usual->under-fire, (0,0)/(15,15) fjerner, ellers generisk remap; key 0 aldrig remappet paa lookup. 3 nye VM-tests.
+- Engine: AreaData.color_remaps anvendes i geom::build_area paa final mapped EGA-index (ogsaa colorPair primary/secondary); run_stream anvender fx.spfx paa current area og sætter needs_rebuild. Coverage-audit: opcode 25 flyttet fra ELSEWHERE til VM_HANDLED.
+- Verificeret: cargo test -p freescape-data (61) + -p freescape-engine (33) grønne; --smoke-fcl-coverage: op 25 x4 vm, 0 unknown.
+
 
 ### Turn 92 (2026-12-28) — scheduled task: riddle-resolver i freescape-data
 
