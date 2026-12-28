@@ -1,9 +1,9 @@
 {
-  "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
-  "status": "done",
-  "turns": 5,
-  "startedAt": "2026-12-27T16:00:00Z",
+  "goal": "Bot completes Castle Master: --bot-complete reaches GAME WON (area 74) and exits 0 within 900 s, reproducible in 2 consecutive runs; timeout exits 1. Follow BOT_PLAN.md milestones M1-M5 (diagnose shifted-collider wedge in area 2, tabu + phase-aware replanning, portal progress guard, full completion, hardening).",
+  "status": "active",
+  "turns": 0,
+  "startedAt": "2026-12-28T13:30:00Z",
   "maxTurns": 120,
-  "nextAction": "M7 PASS (turn 98, single spotcap --all run, native 320x200): full-frame mean-abs spawn 1.65, gate 1.76, landing 3.00, hall 1.81, tower 1.43, haybarn 4.64 % (all < 5 %); view-only (40,32,280,152) max 7.25 % haybarn (all < 15 %). Known fidelity remainder: exact-pixel dither phase 81-95 % and haybarn phase stability (+/-1 step ~5.1 %).",
-  "updatedAt": "2026-12-28T09:10:12.905Z"
+  "nextAction": "M1: add examples/bot_diag.rs for area 2 (group 50 children, objs 27/28/41/43), instrument waypoint-timeout group-phase logging, verify 13->2 bounce source, fix max_secs exit code to 1 on timeout.",
+  "updatedAt": "2026-12-28T13:30:00Z"
 }
