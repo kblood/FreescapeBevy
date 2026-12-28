@@ -33,13 +33,13 @@ struct VertexOutput {
 };
 
 @fragment fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    // ScummVM's tinygl stipple (gfx.h _defaultStippleArray): 32x32
-    // pattern, 4 bytes per row. Bytes 0-7 are 0xCC, 8-15 are 0x33,
-    // alternating, so with byteIndex = stippleY*4 + stippleX/8 the
-    // pattern is 2 rows of 0xCC then 2 rows of 0x33 (period 4).
-    // applyStipplePattern (ztriangle.cpp:37) sets the pixel to the
-    // stipple (secondary) colour when the bit is set. The measured
-    // phase at the gate: stippleY = deviceY(bottom-origin) + 1.
+    // 1-pixel checker (turn 80, gate-measured). NOTE (turn 97): the
+    // literal _defaultStippleArray (0xCC rows 0-7 / 0x33 rows 8-15,
+    // ztriangle.cpp:37) was tried verbatim and measured WORSE on hall
+    // (5.14 % vs 1.82 % mean-abs) - the installed build evidently uses
+    // the accelerated scaleStipplePattern path (gfx.cpp:287) or a
+    // different y origin. Keep the measured checker until the backend
+    // path is proven; do not fit further without that proof.
     let px = i32(floor(in.position.x));
     let py = i32(floor(in.position.y));
     let sy = (py - 2) % 32;
