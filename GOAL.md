@@ -158,6 +158,11 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 96 (2026-12-28) — alle 6 spots under 5 % (native 320x200)
+
+- Landing var ikke 7.6 %: det var 1280x800-downscale-artefakt. Med FREESCAPE_WINDOW=320,200 (like-with-like) + DIAG_STEPS: spawn 1.65, gate 1.76, landing 3.00, hall 1.82, tower 1.43, haybarn 4.64 % (exact 81-95 %). Haybarn er fasefoelsom (+/-1 step = ~5.1 %); deterministisk step-trigger (GROUP_STEPS_DONE, spotcap STEPS=12) i stedet for wall-clock/frames.
+- Verificeret: cargo test -p freescape-engine 33 grønne; spotcap --all (begge engines, entrance-pose).
+
 ### Turn 95 (2026-12-28) — haybarn PASS: 22.6 -> 4.83 %
 
 - 5 Hz-fixen (turn 94) var dominerende; resten var capture-fase: ScummVM dumper ved frame 30 (~3 group-steps), vores DIAG efter 5 s (~25 steps). spotcap ours bruger nu FREESCAPE_DIAG_DELAY=1.0 (sweep 1.0/2.0/3.0: 4.60/6.41/6.36 % paa raa diag.bmp; spotcap-PNG 4.83 %).

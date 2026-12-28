@@ -3334,6 +3334,10 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
 /// (The `_ticks % 50 == 0` check at freescape.cpp:451 is the separate
 /// movement-conditions re-check, not the animation cadence.)
 const GROUP_STEP_SECS: f32 = 0.2;
+/// Executed group-step ticks since boot (DIAG capture determinism:
+/// FREESCAPE_DIAG_STEPS triggers on this, not on wall clock / frames).
+static GROUP_STEPS_DONE: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
 
 /// Runtime state of one type-15 group animation. File data is never mutated:
 /// `deltas` are per-child position offsets (metres) applied at mesh build,
@@ -3619,6 +3623,7 @@ fn tick_group_anims(
         gs.anim_acc -= GROUP_STEP_SECS;
         if step_area_groups(&mut gs, &gd, &mut sfx) {
             changed = true;
+            GROUP_STEPS_DONE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
     if changed {
@@ -8313,13 +8318,27 @@ fn diag_screenshot_trigger(
     mut materials: ResMut<Assets<StandardMaterial>>,
     cam_q: Query<&Transform, With<MainCam>>,
 ) {
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     static DONE: AtomicBool = AtomicBool::new(false);
-    let delay: f32 = std::env::var("FREESCAPE_DIAG_DELAY")
+    // Step-based capture (spotcap): wall-clock delay and frame counts are
+    // both non-deterministic in group-step count (shader-compile eats
+    // variable startup time), so FREESCAPE_DIAG_STEPS=N triggers after N
+    // executed group-step ticks — matching ScummVM's frame-30 dump
+    // (_ticks/10 = 3 steps).
+    let due = match std::env::var("FREESCAPE_DIAG_STEPS")
         .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(5.0);
-    if time.elapsed_secs() > delay && !DONE.swap(true, Ordering::Relaxed) {
+        .and_then(|v| v.parse::<usize>().ok())
+    {
+        Some(n) => GROUP_STEPS_DONE.load(std::sync::atomic::Ordering::Relaxed) >= n,
+        None => {
+            let delay: f32 = std::env::var("FREESCAPE_DIAG_DELAY")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(5.0);
+            time.elapsed_secs() > delay
+        }
+    };
+    if due && !DONE.swap(true, Ordering::Relaxed) {
         // Test hook (opt-in, turn 57): a long-lived tracer 10 m ahead of
         // the camera so the GPU readback can prove the streak renders
         // (pixel check for a 0xffeecc-ish warm white). It used to fire on

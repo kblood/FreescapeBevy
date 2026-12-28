@@ -1,9 +1,9 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
   "status": "active",
-  "turns": 2,
+  "turns": 3,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
-  "nextAction": "Full-frame native: spawn 4.2, gate 4.1, hall 4.6, tower 3.6 PASS; landing 7.6, haybarn 22.6. Culling A/Bs all worse (both Front/Back remove solids) - keep double-sided. Remaining: landing right-edge tower face through transparent near face (double-sided artifact, ~2 full-frame); haybarn bat op phase FIXED turn 94 (GROUP_STEP_SECS 1.0 -> 0.2, ScummVM _ticks/10 = 5 Hz). Re-capture haybarn to confirm 22.6 -> <5. Consider accepting landing at 7.6.",
-  "updatedAt": "2026-12-28T08:43:19.632Z"
+  "nextAction": "All 6 spots < 5% full-frame native (turn 96: spawn 1.65, gate 1.76, landing 3.00, hall 1.82, tower 1.43, haybarn 4.64). Remaining: haybarn phase stability (+/-1 step ~5.1%) and exact-pixel dither phase (81-85% exact on landing/hall/haybarn) - source-derived checker phase, not empirical fits.",
+  "updatedAt": "2026-12-28T08:48:07.867Z"
 }
