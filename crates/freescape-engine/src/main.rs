@@ -3848,6 +3848,47 @@ struct BotState {
     walk_armed: bool,
     walk_sec: u32,
     walk_phase: u8,
+    /// --bot-complete: BFS plan to the win area, steered physically.
+    complete: bool,
+    plan: Vec<WinEdge>,
+    plan_idx: usize,
+    edge_time: f32,
+    blocked_edges: std::collections::HashSet<(u8, u8)>,
+    /// Current grid-A* waypoints (x, z) for the active edge.
+    path: Vec<(f32, f32)>,
+    path_idx: usize,
+    waypoint_time: f32,
+    /// Seconds left to keep aiming at + firing `shot_target` (gate
+    /// toggle objects hide blockers when shot).
+    shot_hold: f32,
+    shot_target: Option<(f32, f32, f32)>,
+    /// Seconds left to flee straight ahead from a fresh entrance
+    /// (group crushers sweep spawn points; pathing takes frames).
+    dodge_time: f32,
+    /// Consecutive waypoint timeouts on this edge (drives strafe).
+    timeout_streak: usize,
+    strafe_time: f32,
+    backoff_time: f32,
+    wait_time: f32,
+    /// Escape-probe state: direction index (0..4, 4=done) and timer.
+    probe_dir: usize,
+    probe_time: f32,
+    probe_start: (f32, f32),
+    path_failures: usize,
+    /// Seconds left to walk out of a trigger volume at the spawn.
+    escape_time: f32,
+    settle_time: f32,
+    prev_area: u8,
+}
+
+/// One physical step toward the win: walk into `obj_id` in `from`;
+/// its COLLIDED FCL GOTO's to `to` at `entrance`.
+#[derive(Debug, Clone, Copy)]
+struct WinEdge {
+    from: u8,
+    obj_id: u8,
+    to: u8,
+    entrance: u8,
 }
 
 impl BotState {
@@ -3860,15 +3901,32 @@ impl BotState {
             shots_fired: 0, uses_fired: 0, areas_seen: Vec::new(),
             gate: 0, gate_init: [false; 4],
             walk_armed: false, walk_sec: 0, walk_phase: 0,
+            complete: false, plan: Vec::new(), plan_idx: 0, edge_time: 0.0,
+            blocked_edges: std::collections::HashSet::new(),
+            path: Vec::new(), path_idx: 0, waypoint_time: 0.0,
+            shot_hold: 0.0, shot_target: None, dodge_time: 0.0,
+            timeout_streak: 0, strafe_time: 0.0, backoff_time: 0.0, wait_time: 0.0,
+            probe_dir: 0, probe_time: 0.0, probe_start: (0.0, 0.0), path_failures: 0, escape_time: 0.0, prev_area: 0, settle_time: 0.0,
         }
     }
     fn from_args() -> Option<BotState> {
         let args: Vec<String> = std::env::args().collect();
         let gate = args.iter().any(|a| a == "--gate-test");
         let walk = args.iter().any(|a| a == "--gate-walk");
+        let complete_pos = args.iter().position(|a| a == "--bot-complete");
         let bot_pos = args.iter().position(|a| a == "--bot");
-        if !gate && !walk && bot_pos.is_none() {
+        if !gate && !walk && bot_pos.is_none() && complete_pos.is_none() {
             return None;
+        }
+        if let Some(p) = complete_pos {
+            let max_secs: f32 = args
+                .get(p + 1)
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(600.0);
+            return Some(BotState {
+                complete: true,
+                ..BotState::new(true, max_secs)
+            });
         }
         if walk {
             // Foot-reproduction of the manual gate test: no teleports, no
@@ -3973,6 +4031,10 @@ fn bot_tick(
         println!("bot: areas seen: {:?}", bot.areas_seen);
         std::process::exit(0);
     }
+    if bot.complete {
+        complete_tick(&mut bot, &mut gs, &mut player, &gd, dt);
+        return;
+    }
     if bot.gate > 0 {
         gate_tick(&mut bot, &mut gs, &mut player, &gd);
         return;
@@ -3987,6 +4049,7 @@ fn bot_tick(
             bot.areas_seen.push(gs.current_area);
         }
         println!("bot: area {} -> {}", bot.last_area, gs.current_area);
+        bot.prev_area = bot.last_area;
         bot.last_area = gs.current_area;
     }
     // Death → restart (keeps exercising the engine, JS BOT_MAX_RETRY).
@@ -4024,6 +4087,601 @@ fn bot_tick(
     if bot.use_now {
         bot.use_cd = 7.0;
         bot.uses_fired += 1;
+    }
+}
+
+/// BFS over COLLIDED-triggered GOTO edges only (the physical walk-in
+/// path a player takes; SHOT/TIMEOUT edges are excluded). Returns the
+/// edge list from `start` to the win area, or None when no COLLIDED
+/// path exists with `blocked` edges removed.
+fn plan_to_win(
+    gd: &GameData,
+    start: u8,
+    blocked: &std::collections::HashSet<(u8, u8)>,
+    // Area the bot just came from: forbid the first hop back to it,
+    // which ping-pongs on reversible portal volumes.
+    no_back: Option<u8>,
+) -> Option<Vec<WinEdge>> {
+    use std::collections::{HashMap, HashSet, VecDeque};
+    let mut parent: HashMap<u8, WinEdge> = HashMap::new();
+    let mut seen: HashSet<u8> = HashSet::new();
+    let mut queue: VecDeque<u8> = VecDeque::new();
+    seen.insert(start);
+    queue.push_back(start);
+    while let Some(area) = queue.pop_front() {
+        if area == CASTLE_WIN_AREA {
+            break;
+        }
+        let Ok(geo) = area_geo(gd, area) else { continue };
+        for o in &geo.objects {
+            if o.obj_type == 0 || o.obj_type == 15 || o.fcl_bytes.is_empty() {
+                continue;
+            }
+            for i in freescape_data::parse_fcl(&o.fcl_bytes) {
+                if i.opcode != 18 || i.condition != Condition::Collided {
+                    continue;
+                }
+                if blocked.contains(&(area, o.id)) {
+                    continue;
+                }
+                let to = i.source as u8;
+                if area == start && Some(to) == no_back {
+                    continue;
+                }
+                if seen.insert(to) {
+                    parent.insert(
+                        to,
+                        WinEdge { from: area, obj_id: o.id, to, entrance: i.destination as u8 },
+                    );
+                    queue.push_back(to);
+                }
+            }
+        }
+    }
+    if !seen.contains(&CASTLE_WIN_AREA) {
+        return None;
+    }
+    let mut plan = Vec::new();
+    let mut cur = CASTLE_WIN_AREA;
+    while cur != start {
+        let e = *parent.get(&cur)?;
+        plan.push(e);
+        cur = e.from;
+    }
+    plan.reverse();
+    Some(plan)
+}
+
+/// A* over a 0.5 m XZ grid of free cells (colliders inflated by the
+/// player radius). Goal = nearest free cell to `target` (the target
+/// AABB centre usually sits inside a solid, so the last leg is a
+/// straight walk-in). Returns waypoints thinned to ~2 m spacing.
+fn grid_path(
+    ad: &AreaData,
+    colliders: &[(u8, [f32; 3], [f32; 3])],
+    avoid: &[(u8, [f32; 3], [f32; 3])],
+    start: (f32, f32),
+    target: (f32, f32),
+) -> Option<Vec<(f32, f32)>> {
+    use std::collections::{BinaryHeap, HashMap, HashSet};
+    const CELL: f32 = 0.5;
+    const RADIUS: f32 = 0.45;
+    let (mut x0, mut z0) = (f32::INFINITY, f32::INFINITY);
+    let (mut x1, mut z1) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    for (_, mn, mx) in colliders {
+        x0 = x0.min(mn[0]);
+        z0 = z0.min(mn[2]);
+        x1 = x1.max(mx[0]);
+        z1 = z1.max(mx[2]);
+    }
+    x0 = x0.min(start.0).min(target.0) - 2.0;
+    z0 = z0.min(start.1).min(target.1) - 2.0;
+    x1 = x1.max(start.0).max(target.0) + 2.0;
+    z1 = z1.max(start.1).max(target.1) + 2.0;
+    let blocked = |cx: f32, cz: f32| {
+        if avoid.iter().any(|(_, mn, mx)| {
+            mx[1] > 0.0 && mn[1] < 2.5
+                && cx > mn[0] - 0.35 && cx < mx[0] + 0.35 && cz > mn[2] - 0.35 && cz < mx[2] + 0.35
+        }) {
+            return true;
+        }
+        colliders.iter().any(|(_, mn, mx)| {
+            cx > mn[0] - RADIUS && cx < mx[0] + RADIUS && cz > mn[2] - RADIUS && cz < mx[2] + RADIUS
+        })
+    };
+    let to_cell = |x: f32, z: f32| (((x - x0) / CELL).floor() as i32, ((z - z0) / CELL).floor() as i32);
+    let to_world = |c: (i32, i32)| (x0 + (c.0 as f32 + 0.5) * CELL, z0 + (c.1 as f32 + 0.5) * CELL);
+    // Nearest free cell to a point (spiral out up to 8 cells).
+    let nearest_free = |p: (f32, f32)| -> Option<(i32, i32)> {
+        let c0 = to_cell(p.0, p.1);
+        for r in 0..=8i32 {
+            for dx in -r..=r {
+                for dz in -r..=r {
+                    if dx.abs() != r && dz.abs() != r {
+                        continue;
+                    }
+                    let c = (c0.0 + dx, c0.1 + dz);
+                    let (wx, wz) = to_world(c);
+                    if !blocked(wx, wz) {
+                        return Some(c);
+                    }
+                }
+            }
+        }
+        None
+    };
+    let start_c = nearest_free(start)?;
+    let goal_c = nearest_free(target)?;
+    if start_c == goal_c {
+        return Some(vec![target]);
+    }
+    // A* with binary heap (max-heap on Reverse cost).
+    struct Node {
+        f: f32,
+        g: f32,
+        c: (i32, i32),
+    }
+    impl PartialEq for Node {
+        fn eq(&self, other: &Self) -> bool {
+            self.f.total_cmp(&other.f) == std::cmp::Ordering::Equal && self.c == other.c
+        }
+    }
+    impl Eq for Node {}
+    impl Ord for Node {
+        fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+            other.f.total_cmp(&self.f) // min-heap by f
+        }
+    }
+    impl PartialOrd for Node {
+        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+    let heur = |c: (i32, i32)| {
+        let dx = (c.0 - goal_c.0) as f32;
+        let dz = (c.1 - goal_c.1) as f32;
+        (dx.abs().max(dz.abs()) + (dx.abs() - dz.abs()).abs().min(dx.abs() + dz.abs()) * 0.0
+            + (dx.abs() + dz.abs() - dx.abs().max(dz.abs())) * 0.4142)
+    };
+    let mut open = BinaryHeap::new();
+    let mut came: HashMap<(i32, i32), (i32, i32)> = HashMap::new();
+    let mut gscore: HashMap<(i32, i32), f32> = HashMap::new();
+    let mut closed: HashSet<(i32, i32)> = HashSet::new();
+    gscore.insert(start_c, 0.0);
+    open.push(Node { f: heur(start_c), g: 0.0, c: start_c });
+    while let Some(cur) = open.pop() {
+        if cur.c == goal_c {
+            let mut cells = vec![cur.c];
+            while let Some(&prev) = came.get(&cells.last().unwrap()) {
+                cells.push(prev);
+                if prev == start_c {
+                    break;
+                }
+            }
+            cells.reverse();
+            let mut out: Vec<(f32, f32)> = Vec::new();
+            for (i, &c) in cells.iter().enumerate() {
+                if true {
+                    out.push(to_world(c));
+                }
+            }
+            out.push(target);
+            return Some(out);
+        }
+        if !closed.insert(cur.c) {
+            continue;
+        }
+        for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)] {
+            let n = (cur.c.0 + dx, cur.c.1 + dz);
+            let (wx, wz) = to_world(n);
+            if blocked(wx, wz) {
+                continue;
+            }
+            if dx != 0 && dz != 0 {
+                // No corner cutting through blocked orthogonal neighbours.
+                if blocked(to_world((cur.c.0 + dx, cur.c.1)).0, to_world((cur.c.0 + dx, cur.c.1)).1)
+                    || blocked(to_world((cur.c.0, cur.c.1 + dz)).0, to_world((cur.c.0, cur.c.1 + dz)).1)
+                {
+                    continue;
+                }
+            }
+            let step = if dx != 0 && dz != 0 { 1.4142 } else { 1.0 };
+            let ng = cur.g + step;
+            if ng < *gscore.get(&n).unwrap_or(&f32::INFINITY) {
+                gscore.insert(n, ng);
+                came.insert(n, cur.c);
+                open.push(Node { f: ng + heur(n), g: ng, c: n });
+            }
+        }
+    }
+    None
+}
+
+/// `--bot-complete`: steer the player into each planned connection
+/// object's AABB (shot_targets, or pos/size fallback). COLLIDED fires
+/// on entry (walk-through) or on the blocked edge (colliders) — the
+/// same paths a human uses. Edge timeouts block that edge and replan.
+fn complete_tick(
+    bot: &mut BotState,
+    gs: &mut GameState,
+    player: &mut Player,
+    gd: &GameData,
+    dt: f32,
+) {
+    if gs.game_won {
+        println!(
+            "bot-complete: WIN in {:.0}s — {} transitions, {} deaths, areas {:?}",
+            bot.t,
+            bot.transitions.len(),
+            bot.deaths,
+            bot.areas_seen
+        );
+        std::process::exit(0);
+    }
+    if gs.game_over {
+        bot.deaths += 1;
+        println!("bot-complete: died in area {} — restarting (#{})", gs.current_area, bot.deaths);
+        restart_game(gs, gd, player);
+        bot.plan.clear();
+        bot.edge_time = 0.0;
+        return;
+    }
+    if gs.current_area != bot.last_area {
+        if bot.last_area != 0 {
+            bot.transitions.push((bot.last_area, gs.current_area));
+        }
+        if !bot.areas_seen.contains(&gs.current_area) {
+            bot.areas_seen.push(gs.current_area);
+        }
+        println!("bot-complete: area {} -> {} (t={:.0}s)", bot.last_area, gs.current_area, bot.t);
+        // Only flee on arrival in areas with animated groups (crushers
+        // sweep spawn points); elsewhere pathing immediately is safer
+        // than walking blindly into trigger volumes.
+        bot.dodge_time = if gs.areas.get(&gs.current_area).map(|ad| ad.objects.iter().any(|o| o.obj_type == 15)).unwrap_or(false) { 2.0 } else { 0.0 };
+        bot.timeout_streak = 0;
+        bot.wait_time = 0.0; bot.probe_time = 0.0;
+        bot.escape_time = 2.0;
+        bot.settle_time = 1.0;
+        bot.strafe_time = 0.0; bot.backoff_time = 0.0; bot.shot_hold = 0.0;
+        bot.last_area = gs.current_area;
+        bot.edge_time = 0.0;
+        // Advance past completed edges; replan if the plan no longer fits.
+        while bot.plan_idx < bot.plan.len() && bot.plan[bot.plan_idx].to != gs.current_area {
+            bot.plan_idx += 1;
+        }
+        if bot.plan_idx >= bot.plan.len() || bot.plan[bot.plan_idx].from != gs.current_area {
+            bot.plan.clear();
+            bot.plan_idx = 0;
+        }
+    }
+    if bot.settle_time > 0.0 {
+        bot.settle_time -= dt;
+        bot.fwd = false; bot.back = false; bot.left = false; bot.right = false;
+        bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.escape_time > 0.0 {
+        bot.escape_time -= dt;
+        // Find a Collided-GOTO volume containing the player (other than
+        // the current plan target) and walk away from its centre.
+        let inside: Option<(f32, f32)> = gs.areas.get(&gs.current_area).and_then(|ad| {
+            let tgt = bot.plan.get(bot.plan_idx).map(|e| e.obj_id);
+            ad.objects.iter()
+                .filter(|o| Some(o.id) != tgt && !o.fcl_bytes.is_empty())
+                .filter(|o| parse_fcl(&o.fcl_bytes).iter().any(|i| i.condition == Condition::Collided && i.opcode == 18))
+                .filter_map(|o| ad.shot_targets.iter().find(|(id, _, _)| *id == o.id).copied())
+                .find(|(_, mn, mx)| player.pos.x > mn[0] && player.pos.x < mx[0] && player.pos.z > mn[2] && player.pos.z < mx[2])
+                .map(|(_, mn, mx)| ((mn[0] + mx[0]) * 0.5, (mn[2] + mx[2]) * 0.5))
+        });
+        match inside {
+            Some((cx, cz)) => {
+                player.yaw = (player.pos.x - cx).atan2(player.pos.z - cz);
+                // Forward = (-sin yaw, -cos yaw); we want away from centre:
+                // yaw such that forward points from centre to player.
+                player.yaw = (-(player.pos.x - cx)).atan2(-(player.pos.z - cz));
+                bot.fwd = true; bot.back = false; bot.left = false; bot.right = false;
+            }
+            None => {
+                bot.escape_time = 0.0;
+                bot.fwd = false; bot.back = false; bot.left = false; bot.right = false;
+            }
+        }
+        bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.probe_time > 0.0 {
+        bot.probe_time -= dt;
+        let yaws = [0.0, std::f32::consts::FRAC_PI_2, std::f32::consts::PI, -std::f32::consts::FRAC_PI_2];
+        player.yaw = yaws[bot.probe_dir % 4];
+        bot.fwd = true; bot.back = false; bot.left = false; bot.right = false;
+        bot.shoot_now = false; bot.use_now = false;
+        let travelled = (player.pos.x - bot.probe_start.0).hypot(player.pos.z - bot.probe_start.1);
+        if travelled > 3.0 {
+            // Escaped far enough: replan from here instead of
+            // blindly walking across the area.
+            println!("bot-complete: probe escaped {:.1} m — replanning", travelled);
+            bot.probe_time = 0.0;
+            bot.probe_dir = 0;
+            return;
+        }
+        if bot.probe_time <= 0.0 {
+            let moved = travelled;
+            println!("bot-complete: probe dir {} moved {:.2} m", bot.probe_dir, moved);
+            bot.probe_dir += 1;
+            if moved > 1.0 && bot.probe_dir < 4 {
+                bot.probe_time = 2.0; // keep going the way that works
+                bot.probe_start = (player.pos.x, player.pos.z);
+            } else if bot.probe_dir < 4 {
+                bot.probe_time = 1.5; // try the next direction
+                bot.probe_start = (player.pos.x, player.pos.z);
+            } else {
+                bot.probe_dir = 0;
+            }
+        }
+        return;
+    }
+    if bot.wait_time > 0.0 {
+        bot.wait_time -= dt;
+        bot.fwd = false; bot.back = false; bot.left = false; bot.right = false;
+        bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.backoff_time > 0.0 {
+        bot.backoff_time -= dt;
+        bot.back = true; bot.fwd = false; bot.left = false; bot.right = false;
+        bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.strafe_time > 0.0 {
+        bot.strafe_time -= dt;
+        if bot.timeout_streak % 2 == 0 { bot.left = true; bot.right = false; }
+        else { bot.left = false; bot.right = true; }
+        bot.fwd = false; bot.back = false; bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.dodge_time > 0.0 {
+        bot.dodge_time -= dt;
+        // Only flee while actually inside a group child's sweep (the
+        // crusher risk); walking blindly otherwise derails into GOTO
+        // volumes. Reuse the crush test against the current area.
+        let in_sweep = gs.areas.get(&gs.current_area).map(|ad| {
+            let mut states = ad.default_states.clone();
+            for id in ad.default_states.keys() {
+                if let Some(st) = gs.obj_states.get(&(ad.area_id, *id)) {
+                    states.insert(*id, *st);
+                }
+            }
+            let mut dm = group_delta_map(gs, ad);
+            let _ = &mut dm;
+            let shifted: Vec<(u8, [f32; 3], [f32; 3])> = shift_aabbs(&ad.shot_targets, &dm);
+            crushed_by_groups(&ad.objects, &states, &shifted,
+                [player.pos.x - 0.9, ad.floor_y, player.pos.z - 0.9],
+                [player.pos.x + 0.9, ad.floor_y + 5.0, player.pos.z + 0.9])
+        }).unwrap_or(false);
+        if in_sweep {
+            bot.fwd = true; bot.back = false; bot.left = false; bot.right = false;
+        } else {
+            // Wait (don't walk blindly into triggers) until the sweep
+            // arrives or the window expires.
+            bot.fwd = false; bot.back = false; bot.left = false; bot.right = false;
+        }
+        bot.shoot_now = false; bot.use_now = false;
+        return;
+    }
+    if bot.plan.is_empty() {
+        match plan_to_win(gd, gs.current_area, &bot.blocked_edges, Some(bot.prev_area)) {
+            Some(plan) => {
+                println!("bot-complete: plan from {}: {} edges", gs.current_area, plan.len());
+                for e in &plan {
+                    println!("bot-complete:   {} obj {} -> {} (ent {})", e.from, e.obj_id, e.to, e.entrance);
+                }
+                bot.plan = plan;
+                bot.plan_idx = 0;
+                bot.edge_time = 0.0;
+            }
+            None => {
+                println!("bot-complete: NO COLLIDED PATH from area {}", gs.current_area);
+                std::process::exit(1);
+            }
+        }
+    }
+    let edge = bot.plan[bot.plan_idx];
+    if edge.from != gs.current_area {
+        bot.plan.clear();
+        return;
+    }
+    // Target: shot_targets AABB centre (world coords, z-flipped), else
+    // derive from the object's raw pos/size.
+    let target = gs.areas.get(&edge.from).and_then(|ad| {
+        ad.shot_targets
+            .iter()
+            .find(|(id, _, _)| *id == edge.obj_id)
+            .map(|(_, mn, mx)| ((mn[0] + mx[0]) / 2.0, (mn[2] + mx[2]) / 2.0))
+            .or_else(|| {
+                ad.objects.iter().find(|o| o.id == edge.obj_id).map(|o| {
+                    let scale = area_scale(gd, edge.from).max(1);
+                    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
+                    ((wc(o.pos_units[0]) + wc(o.size_units[0])) / 2.0, -(wc(o.pos_units[2]) + wc(o.size_units[2])) / 2.0)
+                })
+            })
+    });
+    let Some((tx, tz)) = target else {
+        println!("bot-complete: object {} not found in area {} — blocking", edge.obj_id, edge.from);
+        bot.blocked_edges.insert((edge.from, edge.obj_id));
+        bot.plan.clear();
+        return;
+    };
+    if bot.path.is_empty() {
+        match gs.areas.get(&edge.from) {
+            Some(ad) => {
+                let mut coll = ad.colliders.clone();
+                let dm = group_delta_map(gs, ad);
+                if !dm.is_empty() {
+                    coll = shift_aabbs(&coll, &dm);
+                }
+                // Avoid every other Collided-GOTO volume in this area:
+                // walking through one fires its GOTO and derails the plan.
+                let avoid: Vec<(u8, [f32; 3], [f32; 3])> = ad
+                    .objects
+                    .iter()
+                    .filter(|o| o.id != edge.obj_id && !o.fcl_bytes.is_empty())
+                    .filter(|o| {
+                        parse_fcl(&o.fcl_bytes).iter().any(|i| {
+                            i.condition == Condition::Collided && i.opcode == 18
+                        })
+                    })
+                    .filter_map(|o| {
+                        ad.shot_targets.iter().find(|(id, _, _)| *id == o.id).copied()
+                    })
+                    .collect();
+                match grid_path(ad, &coll, &avoid, (player.pos.x, player.pos.z), (tx, tz)) {
+                    Some(pth) => {
+                        bot.path_failures = 0;
+                        bot.path = pth;
+                    }
+                    None => {
+                        // No route with the current group phase / avoid
+                        // set: wait and retry instead of walking a
+                        // straight line through trigger volumes.
+                        bot.path_failures += 1;
+                        println!("bot-complete: no grid path to obj {} (retry {})", edge.obj_id, bot.path_failures);
+                        if bot.path_failures >= 3 {
+                            bot.blocked_edges.insert((edge.from, edge.obj_id));
+                            bot.plan.clear();
+                            bot.path_failures = 0;
+                        } else {
+                            bot.wait_time = 2.0;
+                        }
+                        return;
+                    }
+                }
+                bot.path_idx = 0;
+                bot.waypoint_time = 0.0;
+                println!("bot-complete: path to obj {}: {} waypoints", edge.obj_id, bot.path.len());
+            }
+            None => bot.path = vec![(tx, tz)],
+        }
+    }
+    // Advance waypoints when close; recompute on waypoint timeout.
+    while bot.path_idx < bot.path.len()
+        && ((bot.path[bot.path_idx].0 - player.pos.x).hypot(bot.path[bot.path_idx].1 - player.pos.z) < 1.2)
+    {
+        bot.path_idx += 1;
+        bot.waypoint_time = 0.0;
+    }
+    if bot.path_idx >= bot.path.len() {
+        bot.timeout_streak += 1;
+        bot.backoff_time = 0.0;
+        if bot.timeout_streak >= 3 {
+            bot.wait_time = 0.0;
+            bot.probe_dir = 0;
+            bot.probe_time = 1.5;
+            bot.probe_start = (player.pos.x, player.pos.z);
+        } else {
+            bot.wait_time = 3.0;
+        }
+        if bot.timeout_streak >= 2 {
+            bot.strafe_time = 2.0;
+            println!("bot-complete: strafing to escape wedge (streak {})", bot.timeout_streak);
+        }
+        bot.path.clear();
+        return;
+    }
+    let (tx, tz) = bot.path[bot.path_idx];
+    if (bot.t * 2.0) as u32 != ((bot.t - dt) * 2.0) as u32 {
+        println!("bot-complete: tick t={:.1} pos={:?} yaw={:.2} fwd={} wp={:?}", bot.t, player.pos, player.yaw, bot.fwd, (tx, tz));
+    }
+    let dx = tx - player.pos.x;
+    let dz = tz - player.pos.z;
+    player.yaw = (-dx).atan2(-dz);
+    bot.waypoint_time += dt;
+    if bot.waypoint_time > 8.0 {
+        println!(
+            "bot-complete: waypoint timeout at {:?} — player {:?} target {:?}",
+            bot.path[bot.path_idx], player.pos, (tx, tz)
+        );
+        if let Some(ad) = gs.areas.get(&edge.from) {
+            for (id, mn, mx) in &ad.colliders {
+                if player.pos.x + 1.2 > mn[0] && player.pos.x - 1.2 < mx[0]
+                    && player.pos.z + 1.2 > mn[2] && player.pos.z - 1.2 < mx[2]
+                {
+                    println!("bot-complete:   near collider id={} mn={:?} mx={:?}", id, mn, mx);
+                }
+            }
+            for (id, mn, mx) in &ad.shot_targets {
+                if player.pos.x + 1.2 > mn[0] && player.pos.x - 1.2 < mx[0]
+                    && player.pos.z + 1.2 > mn[2] && player.pos.z - 1.2 < mx[2]
+                {
+                    println!("bot-complete:   near shot_target id={} mn={:?} mx={:?}", id, mn, mx);
+                }
+            }
+        }
+        // Gate toggles: shooting an object whose Shot-condition FCL
+        // flips visibility (TOGVIS/VIS/INVIS) often hides the blocker
+        // (area 1 obj 28 toggles obj 19). Aim at the nearest such.
+        if let Some(ad) = gs.areas.get(&edge.from) {
+            let mut best: Option<(f32, f32, f32, f32)> = None;
+            for o in &ad.objects {
+                if o.fcl_bytes.is_empty() { continue; }
+                let toggles = parse_fcl(&o.fcl_bytes).iter().any(|i| {
+                    i.condition == Condition::Shot && matches!(i.opcode, 3 | 4 | 5 | 6 | 7 | 8)
+                });
+                if !toggles { continue; }
+                if let Some((_, mn, mx)) = ad.shot_targets.iter().find(|(id, _, _)| *id == o.id) {
+                    let c = ((mn[0] + mx[0]) * 0.5, (mn[1] + mx[1]) * 0.5, (mn[2] + mx[2]) * 0.5);
+                    let d = (c.0 - player.pos.x).hypot(c.2 - player.pos.z);
+                    if d < 40.0 && best.map_or(true, |b| d < b.0) {
+                        best = Some((d, c.0, c.1, c.2));
+                    }
+                }
+            }
+            if let Some((_, cx, cy, cz)) = best {
+                bot.shot_target = Some((cx, cy, cz));
+                bot.shot_hold = 1.0;
+                println!("bot-complete: aiming shot at ({:.1}, {:.1}) to open gate", cx, cz);
+            }
+        }
+        bot.timeout_streak += 1;
+        if bot.timeout_streak >= 3 {
+            bot.probe_dir = 0;
+            bot.probe_time = 1.5;
+            bot.probe_start = (player.pos.x, player.pos.z);
+            println!("bot-complete: probing escape directions (streak {})", bot.timeout_streak);
+        } else {
+            bot.wait_time = 3.0;
+        }
+        bot.path.clear();
+        bot.waypoint_time = 0.0;
+        return;
+    }
+    if bot.shot_hold > 0.0 {
+        bot.shot_hold -= dt;
+        if let Some((cx, cy, cz)) = bot.shot_target {
+            player.yaw = (-(cx - player.pos.x)).atan2(-(cz - player.pos.z));
+            let dy = cy - player.pos.y;
+            let horiz = (cx - player.pos.x).hypot(cz - player.pos.z).max(0.01);
+            player.pitch = (dy / horiz).atan();
+        }
+        bot.shoot_now = true;
+        bot.fwd = false; bot.back = false; bot.left = false; bot.right = false;
+        bot.edge_time += dt;
+        return;
+    }
+    bot.fwd = true;
+    bot.back = false;
+    bot.left = false;
+    bot.right = false;
+    bot.shoot_now = false;
+    bot.use_now = false;
+    bot.edge_time += dt;
+    if bot.edge_time > 90.0 {
+        println!(
+            "bot-complete: edge {} obj {} -> {} timed out after 25s (pos {:?}) — blocking + replan",
+            edge.from, edge.obj_id, edge.to, player.pos
+        );
+        bot.blocked_edges.insert((edge.from, edge.obj_id));
+        bot.plan.clear();
+        bot.edge_time = 0.0;
     }
 }
 
@@ -5296,19 +5954,40 @@ fn player_control(
     let mut collided_obj: Option<u8> = None;
     if dir.length_squared() > 0.0 {
         let speed = SPEED * if gs.crawling { CRAWL_SPEED_FRAC } else { 1.0 };
-        let step = dir.normalize() * speed * time.delta_secs();
+        let total = dir.normalize() * speed * time.delta_secs();
         moved = true;
-        // Axis-separated movement: slide along walls.
+        // Substep (<= 0.5 m): at low fps one step can overshoot a whole
+        // doorway and get rejected outright, wedging the player against
+        // the wall face. Axis-separated per substep, sliding as before.
         let feet_y = player.pos.y - eye_off;
-        if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h, feet_y) {
-            collided_obj = Some(id);
-        } else {
-            player.pos.x += step.x;
+        let n = ((total.length() / 0.5).ceil() as usize).max(1);
+        for _ in 0..n {
+            let step = total / n as f32;
+            if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x + step.x, player.pos.z, stance_h, feet_y) {
+                collided_obj = Some(id);
+            } else {
+                player.pos.x += step.x;
+            }
+            if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x, player.pos.z + step.z, stance_h, feet_y) {
+                collided_obj = collided_obj.or(Some(id));
+            } else {
+                player.pos.z += step.z;
+            }
         }
-        if let Some(id) = blocked_by_step(&colliders, floor_y, player.pos.x, player.pos.z + step.z, stance_h, feet_y) {
-            collided_obj = collided_obj.or(Some(id));
-        } else {
-            player.pos.z += step.z;
+        // De-embed: a group-shifted collider can slide onto a standing
+        // player (or a low-fps step can land inside one), after which
+        // every axis-separated step is rejected and the player is
+        // permanently wedged. Eject along the first axis that frees him.
+        if blocked_by_step(&colliders, floor_y, player.pos.x, player.pos.z, stance_h, feet_y).is_some() {
+            for (dx, dz) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+                let nx = player.pos.x + dx * 1.05;
+                let nz = player.pos.z + dz * 1.05;
+                if blocked_by_step(&colliders, floor_y, nx, nz, stance_h, feet_y).is_none() {
+                    player.pos.x = nx;
+                    player.pos.z = nz;
+                    break;
+                }
+            }
         }
         }
     // Floor: one analytic plane per area. This is NOT a shortcut — it is
@@ -8279,7 +8958,10 @@ fn main() {
                 area_name_font_update,
             ),
         )
-                .add_systems(Update, player_control)
+                // Bot flags must be set before movement reads them:
+                // otherwise the first frame in a fresh area moves with
+                // the previous area's fwd=true and fires spawn triggers.
+                .add_systems(Update, player_control.after(bot_tick))
         .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
         .add_systems(Update, sync_main_viewport)
         // camera_system (PostUpdate) recomputes aspect_ratio from the
