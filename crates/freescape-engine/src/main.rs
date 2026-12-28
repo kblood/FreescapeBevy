@@ -6785,6 +6785,7 @@ fn score_raster(r: &raster::Raster, sky: [u8; 3]) -> (usize, usize) {
 /// Usage:
 ///   freescape-engine --render-view [area_id] [--yaw deg] [--pitch deg]
 ///                    [--out path.bmp] [--w px] [--h px] [--auto]
+///                    [--group-steps N]  step type-15 groups N times (5 Hz DIAG)
 /// Defaults: the DB's start area, yaw=0 pitch=0, render.bmp, 640x480.
 /// `--auto` sweeps 40 viewpoints (8 yaw x 5 pitch) and keeps the most
 /// informative, so thin/sparse areas are not rendered edge-on into black.
@@ -6800,6 +6801,7 @@ fn render_view() -> i32 {
     let mut spawn = false;
     let mut pos_xy: Option<(f32, f32)> = None;
     let mut shot_id: Option<u8> = None;
+    let mut group_steps: usize = 0;
     let mut i = 0;
     while i < args.len() {
         let a = args[i].as_str();
@@ -6836,6 +6838,11 @@ fn render_view() -> i32 {
             }
         } else if a == "--shot" && i + 1 < args.len() {
             shot_id = args[i + 1].parse().ok();
+            i += 1;
+        } else if a == "--group-steps" && i + 1 < args.len() {
+            // DIAG: step type-15 groups N times by frame count (5 Hz
+            // cadence, _ticks/10) and render with their deltas. No GUI.
+            group_steps = args[i + 1].parse().unwrap_or(0);
             i += 1;
         }
         i += 1;
@@ -6907,14 +6914,50 @@ fn render_view() -> i32 {
         (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0
     };
 
+    // --group-steps: deterministic group stepping by frame count, then
+    // render the stepped AreaData (deltas + visibility) instead of the
+    // file-static merged set.
+    let mut gs_groups: Option<GameState> = None;
+    if group_steps > 0 && shot_id.is_none() {
+        let mut g = stub_game_state();
+        g.current_area = want;
+        if area_data(&gd, &mut g, want).is_some() {
+            let mut sfx = Sfx(None);
+            for _ in 0..group_steps {
+                step_area_groups(&mut g, &gd, &mut sfx);
+            }
+            println!("render-view: stepped groups {}x (5 Hz cadence)", group_steps);
+            for (&(aid, gid), st) in g.group_anims.iter().filter(|&((a, _), _)| *a == want) {
+                println!("  DIAG group area={} id={} step={} active={} destroyed={} deltas={:?}", aid, gid, st.step, st.active, st.destroyed, st.deltas);
+            }
+            gs_groups = Some(g);
+        }
+    }
+
     // Triangles from the MERGED object set (local + referenced globals),
     // skipping objects the runtime (or the file) marks invisible/destroyed.
     let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    for o in &merged {
-        if vis_invisible(o) {
-            continue;
+    if let Some(g) = &gs_groups {
+        let ad = &g.areas[&want];
+        let deltas = group_delta_map(g, ad);
+        for o in &ad.render_objects {
+            if let Some(st) = g.obj_states.get(&(want, o.id)) {
+                if st.invisible || st.destroyed {
+                    continue;
+                }
+            } else if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
+                continue;
+            }
+            let d = deltas.get(&o.id).copied().unwrap_or([0.0; 3]);
+            geom::build_area(&mut groups, o, scale, &gd.db.color_map, d, None, &[]);
         }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
+    } else {
+        for o in &merged {
+            if vis_invisible(o) {
+                continue;
+            }
+            geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
+        }
     }
     let tris: Vec<geom::Tri> = groups.into_iter().flatten().collect();
 
@@ -8343,7 +8386,10 @@ fn diag_save_bmp(
         }
         out.extend_from_slice(&vec![0u8; pad]);
     }
-    let _ = std::fs::write("C:/Devstuff/GameDev/FreescapeBevy/shots/diag.bmp", &out);
+    // Relative: spotcap runs with cwd = repo root (repo moved from
+    // C:\Devstuff\GameDev\FreescapeBevy; the old absolute path silently
+    // dropped every DIAG capture after the move).
+    let _ = std::fs::write("shots/diag.bmp", &out);
     println!("DIAG bmp written");
     // Headless test capture (turn 16): FREESCAPE_SHOT_QUIT=1 exits right after
     // the readback so parity runs never leave a window on the user's desktop.

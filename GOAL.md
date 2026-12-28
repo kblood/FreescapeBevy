@@ -158,6 +158,12 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 95 (2026-12-28) — haybarn PASS: 22.6 -> 4.83 %
+
+- 5 Hz-fixen (turn 94) var dominerende; resten var capture-fase: ScummVM dumper ved frame 30 (~3 group-steps), vores DIAG efter 5 s (~25 steps). spotcap ours bruger nu FREESCAPE_DIAG_DELAY=1.0 (sweep 1.0/2.0/3.0: 4.60/6.41/6.36 % paa raa diag.bmp; spotcap-PNG 4.83 %).
+- Fund: diag_save_bmp skrev til hardcodet gammel sti C:/Devstuff/GameDev/... og mistede captures efter repo-flyttet; rettet til relativ shots/diag.bmp. --render-view faar --group-steps N (deterministisk frame-count stepping, DIAG-print af group-tilstand) til headless fase-sweep.
+- Verificeret: cargo test -p freescape-engine 33 grønne; spotcap haybarn (begge engines, entrance 3:1) 4.83 % full-frame. Restaerende goal-punkt: landing 7.6 %.
+
 ### Turn 94 (2026-12-28) — goal genstartet + group-step cadence 5 Hz
 
 - Goal var blocked efter maxTurns 120 (kontekstproblemer, nu løst). .pi/goal.json sat til active, turns 0, maxTurns 120; goal.ts findGoalDir udvidet til 2 niveauer ned, saa loopen finder CastleMaster/FreescapeBevy fra C:\Modding (kræver /reload for at træde i kraft).
