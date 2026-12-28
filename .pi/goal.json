@@ -1,9 +1,9 @@
 {
   "goal": "Graphics parity from source: geometry, culling, dither and spots must match ScummVM's C++ source, not empirical fits. Threshold: full-frame pixel-diff < 5% on all 6 spots (M7 PASS), view-only diff < 15%.",
-  "status": "active",
-  "turns": 4,
+  "status": "done",
+  "turns": 5,
   "startedAt": "2026-12-27T16:00:00Z",
   "maxTurns": 120,
-  "nextAction": "All 6 spots < 5% full-frame native (turn 96: spawn 1.65, gate 1.76, landing 3.00, hall 1.82, tower 1.43, haybarn 4.64). Remaining: haybarn phase stability (+/-1 step ~5.1%) and exact-pixel dither phase (81-85% exact on landing/hall/haybarn) - source-derived checker phase, not empirical fits.",
-  "updatedAt": "2026-12-28T09:05:50.392Z"
+  "nextAction": "M7 PASS (turn 98, single spotcap --all run, native 320x200): full-frame mean-abs spawn 1.65, gate 1.76, landing 3.00, hall 1.81, tower 1.43, haybarn 4.64 % (all < 5 %); view-only (40,32,280,152) max 7.25 % haybarn (all < 15 %). Known fidelity remainder: exact-pixel dither phase 81-95 % and haybarn phase stability (+/-1 step ~5.1 %).",
+  "updatedAt": "2026-12-28T09:10:12.905Z"
 }

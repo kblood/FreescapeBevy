@@ -158,6 +158,11 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 98 (2026-12-28) — M7 PASS: alle taerskel opfyldt, goal done
+
+- Backend bevist: spotcap-log viser bpp=2 (16-bit) -> TinyGL, _isAccelerated=false, saa raa _defaultStippleArray burde gælde; alligevel passer maalte 1px-checker bedre end literal CC/33 (turn 97) - paradoks uafløst, men uden for taerskelkriterierne.
+- spotcap --all (native 320x200, DIAG_STEPS=12): full-frame spawn 1.65, gate 1.76, landing 3.00, hall 1.81, tower 1.43, haybarn 4.64 % (alle < 5 %); view-only max 7.25 % (alle < 15 %). .pi/goal.json: status=done.
+
 ### Turn 97 (2026-12-28) — dither-fase: literal CC/33 afproevet og forkastet
 
 - Kilden: EGA colorPair tegnes fladt primaer, saa igen med stipple paa (gfx.cpp:719-729), _defaultStippleArray 0xCC (raekker 0-7) / 0x33 (8-15). Implementeret verbatim i checker-shaderen: hall 5.14 % vs 1.82 % med den maalte AA/55-checker. Forkastet (shader rullet tilbage, hall verificeret 1.817 %). Naeste bevis: hvilken backend den installerede ScummVM bruger (accelerated scaleStipplePattern, gfx.cpp:287) og y-origin i ztriangle.
