@@ -158,6 +158,10 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+### Turn 97 (2026-12-28) — dither-fase: literal CC/33 afproevet og forkastet
+
+- Kilden: EGA colorPair tegnes fladt primaer, saa igen med stipple paa (gfx.cpp:719-729), _defaultStippleArray 0xCC (raekker 0-7) / 0x33 (8-15). Implementeret verbatim i checker-shaderen: hall 5.14 % vs 1.82 % med den maalte AA/55-checker. Forkastet (shader rullet tilbage, hall verificeret 1.817 %). Naeste bevis: hvilken backend den installerede ScummVM bruger (accelerated scaleStipplePattern, gfx.cpp:287) og y-origin i ztriangle.
+
 ### Turn 96 (2026-12-28) — alle 6 spots under 5 % (native 320x200)
 
 - Landing var ikke 7.6 %: det var 1280x800-downscale-artefakt. Med FREESCAPE_WINDOW=320,200 (like-with-like) + DIAG_STEPS: spawn 1.65, gate 1.76, landing 3.00, hall 1.82, tower 1.43, haybarn 4.64 % (exact 81-95 %). Haybarn er fasefoelsom (+/-1 step = ~5.1 %); deterministisk step-trigger (GROUP_STEPS_DONE, spotcap STEPS=12) i stedet for wall-clock/frames.
