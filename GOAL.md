@@ -146,6 +146,9 @@
      Engine wiring of the riddle overlay still open (VM only records ids).
    - [x] Engine-side: SOUND (fx.sounds, stream-first cut) + SPFX (fx.spfx -> AreaData.color_remaps, rebuild) + cinematic GOTO pacing (CinematicState, 150 ms/hop) + riddle overlay (resolve_message multi-line HUD).
 4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
+   - [x] Type-3 wall padding: zero-thickness axes now ±0.0625 m (JS objAABB ±2 units),
+     was ±0.25 m (4x too thick). gate-walk PASS, spawn-audit CLEAR before and after.
+   - [ ] Remaining: verify solidBox per type against castle-ir.js; ±0.25 zero-axis rule still in other paths.
 5. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
 
 ### Known quirks to preserve (do NOT "fix")
@@ -158,6 +161,13 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### Turn 93 (2026-12-29) — solidBox-padding fix (Next steps 4)
+
+- Fund: `collider_aabb` (main.rs) inflerede type-3-vægge med ±0.25 m. JS `solidBox` (castle-ir.js:267) og objAABB bruger ±2 rå enheder = ±0.0625 m.
+- Rettet til ±0.0625 m. Før og efter: `--gate-walk` PASS, `--smoke-spawn-audit` CLEAR (4 info-overlaps, ingen hard fail).
+- Ikke gjort: solidBox-paritet for de øvrige typer.
+
 ### Turn 98 (2026-12-28) — M7 PASS: alle taerskel opfyldt, goal done
 
 - Backend bevist: spotcap-log viser bpp=2 (16-bit) -> TinyGL, _isAccelerated=false, saa raa _defaultStippleArray burde gælde; alligevel passer maalte 1px-checker bedre end literal CC/33 (turn 97) - paradoks uafløst, men uden for taerskelkriterierne.
