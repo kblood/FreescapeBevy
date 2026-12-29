@@ -130,13 +130,15 @@ fn collider_aabb(o: &freescape_data::FObject, scale: u8) -> Option<([f32; 3], [f
             if o.size_units[1] == 0 {
                 return None;
             }
-            // inflate the zero-thickness axis so the wall is solid
+            // inflate the zero-thickness axis so the wall is solid: JS objAABB
+            // pads zero axes by ±2 game units = ±0.0625 m (see ±0.0625 note in
+            // the ray-target builder). Was ±0.25 — 4x too thick.
             let mut mn2 = mn;
             let mut mx2 = mx;
             for a in 0..3 {
                 if mx[a] - mn[a] < 0.01 {
-                    mn2[a] -= 0.25;
-                    mx2[a] += 0.25;
+                    mn2[a] -= 0.0625;
+                    mx2[a] += 0.0625;
                 }
             }
             Some((mn2, mx2))
