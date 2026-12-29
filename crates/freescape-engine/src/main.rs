@@ -11,6 +11,7 @@
 //!
 //! Usage: `freescape-engine [area_id]` (default: the DB's start area).
 //! `--smoke` runs headless verification (no window, no GPU).
+//! `--xr` plays in a headset (build with `--features xr`, see `xr.rs`).
 //! Data is read from `tests/data/` at the workspace root.
 
 use bevy::{
@@ -27,12 +28,15 @@ use freescape_data::{
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
-mod checker;
+mod control;
 mod geom;
 mod palette;
+mod portals;
 mod raster;
 #[cfg(feature = "audio")]
 mod sfx;
+#[cfg(feature = "xr")]
+mod xr;
 #[cfg(not(feature = "audio"))]
 /// Audio-disabled build (deploy without libasound2-dev): the bank is always
 /// None — the engine already treats that as the silent headless path.
@@ -559,6 +563,30 @@ fn spawn_shot_tracer(
     ));
 }
 
+/// An empty mesh with a tracer's material: has the pipeline ready, so that
+/// the first shot is seen too.
+fn warm_up_tracer(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let mesh = Mesh::new(
+        bevy::render::render_resource::PrimitiveTopology::TriangleList,
+        bevy::asset::RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; 3])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 3]);
+    commands.spawn((
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            unlit: true,
+            cull_mode: None,
+            ..default()
+        })),
+        bevy::camera::visibility::NoFrustumCulling,
+    ));
+}
+
 /// Fade + expire tracers (JS updateTracers: opacity = remaining / 220 ms).
 fn tick_tracers(
     mut commands: Commands,
@@ -635,7 +663,7 @@ struct MainCam;
 #[derive(Component)]
 struct BorderCam;
 
-/// Tags mesh entities so they can be despawned + rebuilt on state change.
+/// The mesh of the room the player is in.
 #[derive(Component)]
 struct AreaMesh;
 
@@ -1104,397 +1132,6 @@ fn area_scale(gd: &GameData, area_id: u8) -> u8 {
     gd.db.areas.iter().find(|a| a.area_id == area_id).map(|a| a.scale).unwrap_or(1)
 }
 
-/// Spawn one mesh entity per colour group for the current area, skipping
-/// objects whose runtime state is invisible or destroyed.
-/// Spawn a colorPair-dithered face group as a checker-textured mesh
-/// (primary/secondary EGA colours, Nearest+Repeat, world-space UVs on the
-/// dominant normal axis — the same fine-cell approximation as the ground).
-fn spawn_pair_mesh(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    images: &mut Assets<Image>,
-    cache: &mut std::collections::HashMap<(u8, u8), bevy::asset::Handle<Image>>,
-    primary: u8,
-    secondary: u8,
-    tris: Vec<geom::Tri>,
-    cull: Option<bevy::render::render_resource::Face>,
-) {
-    let tex = cache.entry((primary, secondary)).or_insert_with(|| {
-        let mut data: Vec<u8> = Vec::with_capacity(16);
-        for (i, c) in [primary, secondary, secondary, primary].iter().enumerate() {
-            // Stipple (odd) cells go through ScummVM's 16-bit stipple
-            // packing quirk (palette::stipple_quirk_565).
-            let rgb = if i % 2 == 1 {
-                let [r, g, b] = palette::EGA_PALETTE[(*c as usize) % 16];
-                palette::stipple_quirk_565(r, g, b)
-            } else {
-                palette::EGA_PALETTE[(*c as usize) % 16]
-            };
-            data.extend_from_slice(&[(rgb[0] * 255.0) as u8, (rgb[1] * 255.0) as u8, (rgb[2] * 255.0) as u8, 255]);
-        }
-        let mut img = Image::new(
-            bevy::render::render_resource::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
-            bevy::render::render_resource::TextureDimension::D2,
-            data,
-            bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
-            bevy::asset::RenderAssetUsages::RENDER_WORLD,
-        );
-        let mut desc = bevy::image::ImageSamplerDescriptor::nearest();
-        desc.address_mode_u = bevy::image::ImageAddressMode::Repeat;
-        desc.address_mode_v = bevy::image::ImageAddressMode::Repeat;
-        img.sampler = bevy::image::ImageSampler::Descriptor(desc);
-        images.add(img)
-    }).clone();
-    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(tris.len() * 3);
-    for t in &tris {
-        let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
-        let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
-        let mut n = [
-            e1[1] * e2[2] - e1[2] * e2[1],
-            e1[2] * e2[0] - e1[0] * e2[2],
-            e1[0] * e2[1] - e1[1] * e2[0],
-        ];
-        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
-        n = [n[0] / len, n[1] / len, n[2] / len];
-        for v in &t.v {
-            positions.push(*v);
-            normals.push(n);
-            // UVs on the dominant axis plane, 10 tiles per world unit.
-            let uv = if n[1].abs() >= n[0].abs() && n[1].abs() >= n[2].abs() {
-                [v[0] * 10.0, v[2] * 10.0]
-            } else if n[0].abs() >= n[2].abs() {
-                [v[2] * 10.0, v[1] * 10.0]
-            } else {
-                [v[0] * 10.0, v[1] * 10.0]
-            };
-            uvs.push(uv);
-        }
-    }
-    let mesh = Mesh::new(
-        bevy::render::render_resource::PrimitiveTopology::TriangleList,
-        bevy::asset::RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-    commands.spawn((
-        Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color_texture: Some(tex),
-            unlit: true,
-            cull_mode: cull,
-            ..default()
-        })),
-        Transform::from_xyz(0.0, 0.0, 0.0),
-        AreaMesh,
-    ));
-}
-
-/// Culling for closed solids (cube type 1 + pyramids 4-9), both
-/// outward-wound after the uniform flip (winding_audit). ScummVM uses
-/// tglFrontFace(TGL_CW) + CULL_FACE; Bevy's Front convention differs,
-/// so this is env-tuned: FREESCAPE_CULL_MODE=front|back|none
-/// (default none = measured baseline). Polygons/rectangles stay
-/// unculled (double-sided in both engines).
-fn solid_cull() -> Option<bevy::render::render_resource::Face> {
-    match std::env::var("FREESCAPE_CULL_MODE").as_deref() {
-        Ok("front") => Some(bevy::render::render_resource::Face::Front),
-        Ok("back") => Some(bevy::render::render_resource::Face::Back),
-        _ => None,
-    }
-}
-
-fn build_area_meshes(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    images: &mut Assets<Image>,
-    checkers: &mut Assets<checker::CheckerMaterial>,
-    gd: &GameData,
-    gs: &GameState,
-) {
-    let Some(ad) = gs.areas.get(&gs.current_area) else { return };
-    let scale = area_scale(gd, ad.area_id);
-    // Group animation deltas: child id → offset (shared with collision).
-    let delta_map = group_delta_map(gs, ad);
-    // ScummVM _colorPair (castle.cpp:723-726): the four header colours
-    // (underFire/usual/paper/ink) dither between the two nibbles of the
-    // matching extraColor byte, keyed by the RAW face colour index.
-    let mut color_pairs: [u8; 16] = [0; 16];
-    if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == ad.area_id) {
-        for (field, extra) in [
-            (hdr.under_fire_bg, hdr.extra_colors[1]),
-            (hdr.usual_bg, hdr.extra_colors[0]),
-            (hdr.paper, hdr.extra_colors[2]),
-            (hdr.ink, hdr.extra_colors[3]),
-        ] {
-            color_pairs[(field & 0x0F) as usize] = extra;
-        }
-    }
-    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    // Diagnostic: FREESCAPE_ONLY_OBJS="18,19" renders only those objects.
-    let only: Option<Vec<u8>> = std::env::var("FREESCAPE_ONLY_OBJS")
-        .ok()
-        .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect());
-    for o in &ad.render_objects {
-        if let Some(ref only) = only {
-            if !only.contains(&o.id) {
-                continue;
-            }
-        }
-        let st = gs.obj_states.get(&(ad.area_id, o.id))
-            .copied()
-            .unwrap_or_else(|| ad.default_states.get(&o.id).copied().unwrap_or_default());
-        if st.invisible || st.destroyed {
-            continue;
-        }
-        let delta = delta_map.get(&o.id).copied().unwrap_or([0.0; 3]);
-        // Turn 47 (P4 waterline): outdoor areas never render flat type-3
-        // plates - ScummVM's castle.cpp has no water rendering at all and
-        // the spawn capture shows no blue plate surface. Indoors the same
-        // plates are floors (hay barn) and keep rendering.
-        let sky_nib = gd
-            .db
-            .areas
-            .iter()
-            .find(|a| a.area_id == ad.area_id)
-            .map(|a| a.flags & 0x0F)
-            .unwrap_or(0);
-        // Turn 56: water/moat plate restored - the blue horizon band was the
-        // skybox duplicate copy (fixed by ROWS=18), not this plate.
-        // Coplanar z-fight fix (turn 86): flat quads (a zero-thickness axis)
-        // sitting exactly on a wall face flicker — window quads on castle
-        // walls included. Push their freshly built triangles 2 cm away from
-        // the area centre along the thin axis. Visual only: collision and ray
-        // targets still use the un-offset object.
-        let lens: Vec<usize> = groups.iter().map(|g| g.len()).collect();
-        // Horizontal (sy == 0) plates are floors/ceilings: their coplanar
-        // partner is the ground fill, handled by placing the fill below
-        // min_y (ScummVM addFloor top == plate level, drawn first). The
-        // nudge pushed the area-1 water plate to y=-0.02, under the fill
-        // at min_y+0.01, hiding it entirely (turn 93). Wall quads keep
-        // the nudge.
-        let thin = (0..3).find(|&a| o.size_units[a] == 0).filter(|&ax| ax != 1);
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, delta, Some(&color_pairs), &ad.color_remaps);
-        if let Some(ax) = thin {
-            let centre: [f32; 3] = {
-                let mut mn = [f32::MAX; 3];
-                let mut mx = [f32::MIN; 3];
-                for c in &ad.render_objects {
-                    for a in 0..3 {
-                        let (o_w, s_w) = (
-                            (freescape_data::world_coord(c.pos_units[a], scale) / 32.0) as f32,
-                            (freescape_data::world_coord(c.size_units[a], scale) / 32.0) as f32,
-                        );
-                        let (o_w, s_w) = if a == 2 {
-                            (-(o_w + s_w), s_w)
-                        } else {
-                            (o_w, s_w)
-                        };
-                        mn[a] = mn[a].min(o_w);
-                        mx[a] = mx[a].max(o_w + s_w);
-                    }
-                }
-                [(mn[0] + mx[0]) / 2.0, (mn[1] + mx[1]) / 2.0, (mn[2] + mx[2]) / 2.0]
-            };
-            let mut o_w = (freescape_data::world_coord(o.pos_units[ax], scale) / 32.0) as f32;
-            // Same Z-flip space as the centre above: comparing unflipped o_w
-            // against flipped centre[2] sent half the coplanar quads (castle
-            // windows and doors on the far side) the WRONG way — 2 cm into
-            // the wall solid instead of out over the facade, so they
-            // vanished entirely instead of flickering (turn 16 playtest).
-            if ax == 2 {
-                o_w = -o_w;
-            }
-            let dir = if o_w >= centre[ax] { 1.0 } else { -1.0 };
-            for (gi, g) in groups.iter_mut().enumerate() {
-                for t in g[lens[gi]..].iter_mut() {
-                    for v in t.v.iter_mut() {
-                        v[ax] += 0.02 * dir;
-                    }
-                }
-            }
-        }
-    }
-    let mut min_y = f32::INFINITY;
-    let mut pair_tex_cache: std::collections::HashMap<(u8, u8), bevy::asset::Handle<Image>> =
-        std::collections::HashMap::new();
-    for (ci, tris) in groups.into_iter().enumerate() {
-        if tris.is_empty() {
-            continue;
-        }
-        // Split flat faces from colorPair-dithered ones (keyed by secondary).
-        let mut flat: Vec<geom::Tri> = Vec::new();
-        let mut paired: std::collections::HashMap<u8, Vec<geom::Tri>> = std::collections::HashMap::new();
-        for t in tris {
-            if t.colour2 == 0 {
-                flat.push(t);
-            } else {
-                paired.entry(t.colour2).or_default().push(t);
-            }
-        }
-        for (sec, ptris) in paired {
-            let (ct, rest): (Vec<_>, Vec<_>) = ptris.into_iter().partition(|t| t.cube);
-            let (pt, ot): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
-            if !ct.is_empty() {
-                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ct, solid_cull());
-            }
-            if !pt.is_empty() {
-                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, pt, solid_cull());
-            }
-            if !ot.is_empty() {
-                spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ot, None);
-            }
-        }
-        // Closed solids (cubes, pyramids) can be culled, the two-sided rest
-        // cannot: separate meshes.
-        let (cube_tris, rest): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
-        let (pyr_tris, other_tris): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
-        for (tris, cull) in [(cube_tris, solid_cull()), (pyr_tris, solid_cull()), (other_tris, None)] {
-        if tris.is_empty() {
-            continue;
-        }
-        let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-        let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-        for t in &tris {
-            let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
-            let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
-            let n = [
-                e1[1] * e2[2] - e1[2] * e2[1],
-                e1[2] * e2[0] - e1[0] * e2[2],
-                e1[0] * e2[1] - e1[1] * e2[0],
-            ];
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
-            let n = [n[0] / len, n[1] / len, n[2] / len];
-            for v in &t.v {
-                positions.push(*v);
-                normals.push(n);
-                if v[1] < min_y {
-                    min_y = v[1];
-                }
-            }
-        }
-        let mesh = Mesh::new(
-            bevy::render::render_resource::PrimitiveTopology::TriangleList,
-            bevy::asset::RenderAssetUsages::RENDER_WORLD,
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-
-        let [r, g, b] = palette::EGA_PALETTE[ci];
-        commands.spawn((
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(materials.add(StandardMaterial {
-                base_color: Color::srgb(r, g, b),
-                // Flat EGA look: unlit PBR shows base_color as-is. The old
-                // lit+emissive mix washed the palette out (first real
-                // session saw grey 116/170 where EGA says 83/83/83).
-                unlit: true,
-                cull_mode: cull,
-                ..default()
-            })),
-            Transform::from_xyz(0.0, 0.0, 0.0),
-            AreaMesh,
-        ));
-        } // cube/other split
-    }
-
-    // Outdoor ground fill — JS parity (vr-render.js:1809-1825): when the
-    // area's ground nibble is set (0 → 255 sentinel = indoors; ScummVM
-    // Area::isOutside), draw a huge plane just below the area geometry.
-    // Colour follows ScummVM semantics: if the ground index is one of the
-    // four special area colours, its _colorPair byte (castle.cpp:354-357)
-    // dithers two EGA colours — the low nibble is the primary (area 1
-    // WILDERNESS "grass": paper=7 → pair 0x18 → low 8 → green). Otherwise
-    // map through the EGA colour map like every other face.
-    if let Some(hdr) = gd.db.areas.iter().find(|a| a.area_id == ad.area_id) {
-        let gnib = (hdr.flags >> 4) & 0x0F;
-        // Turn 51: Castle Master outdoor areas are EXACTLY 1 and 2 -
-        // ScummVM calls Area::addFloor() only for _areaMap[1] and [2]
-        // (castle.cpp:1774-1775) and Area::isOutside() returns
-        // _hasSyntheticFloor. Nibble-based guesses flooded indoor areas.
-        if matches!(ad.area_id, 1 | 2) {
-            // Last write wins on duplicate indices (ScummVM's assignment
-            // order: underFire, usual, paper, ink).
-            let pair = if gnib == hdr.ink {
-                hdr.extra_colors[3]
-            } else if gnib == hdr.paper {
-                hdr.extra_colors[2]
-            } else if gnib == hdr.usual_bg {
-                hdr.extra_colors[0]
-            } else if gnib == hdr.under_fire_bg {
-                hdr.extra_colors[1]
-            } else {
-                0
-            };
-            // Turn 29 (P4): the pair byte is TWO color-map indices that
-            // ScummVM dithers (castle.cpp:354-357), not a single EGA index.
-            // Pixel proof: area 2 pair 0x6f dithers bright green (map 6)
-            // with light grey (map F) - exactly the hall floor pixels
-            // (82,255,82)+(82,85,82). Primary = high nibble for now.
-            // Turn 29 (P4, empirical): ScummVM pixel samples say the outdoor
-            // ground of areas 1 and 2 is bright green (EGA 2, dithered with
-            // grey in the captures). The colorPair stipple path in ScummVM
-            // only runs for CPC/CGA/C64 render modes, so in EGA mode the
-            // ground is the area's ground colour directly. Table wins until
-            // the render-mode question is settled.
-            // Source (gfx.cpp getRGBAtEGA): when the ground nibble has a
-            // _colorPair, dither between mapEGAColor(pair & 0xF) (primary)
-            // and mapEGAColor(pair >> 4) (secondary). No empirical table:
-            // area 1 pair 0x18 -> green + black; area 2 pair 0x6f ->
-            // brown (map 15) + green (map 6), as sampled at entrance 2:7.
-            let (idx, sec_ega) = if pair > 0 {
-                (
-                    freescape_data::map_ega_color(&gd.db.color_map, pair & 0x0F) as usize % 16,
-                    freescape_data::map_ega_color(&gd.db.color_map, pair >> 4) as usize % 16,
-                )
-            } else {
-                (freescape_data::map_ega_color(&gd.db.color_map, gnib) as usize % 16, 0usize)
-            };
-            let [r, g, b] = palette::EGA_PALETTE[idx];
-            let [sr, sg, sb] = palette::EGA_PALETTE[sec_ega];
-            // Below all geometry (ScummVM addFloor: top at the area's
-            // lowest level, drawn before every object, so flat plates at
-            // that level stay visible - turn 93 gate water plate).
-            let y = if min_y.is_finite() { min_y - 0.01 } else { -0.49 };
-            println!(
-                "ground-fill: area {} gnib={} pair={:#04x} -> ega {} y={:.2} rgb=({:.3},{:.3},{:.3})",
-                ad.area_id, gnib, pair, idx, y, r, g, b
-            );
-            let half = 1024.0;
-            // Wound counter-clockwise from above (+Y normal): the
-            // custom-material pipeline culls Face::Back.
-            let positions: Vec<[f32; 3]> = vec![
-                [-half, y, -half],
-                [-half, y, half],
-                [half, y, half],
-                [-half, y, -half],
-                [half, y, half],
-                [half, y, -half],
-            ];
-            // Screen-space checker (turn 80): CheckerMaterial tests
-            // device-pixel parity, matching ScummVM's per-screen-pixel
-            // tinygl dither (gfx_tinygl.cpp:480).
-            let mesh = Mesh::new(
-                bevy::render::render_resource::PrimitiveTopology::TriangleList,
-                bevy::asset::RenderAssetUsages::RENDER_WORLD,
-            )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; 6])
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; 6]);
-            commands.spawn((
-                Mesh3d(meshes.add(mesh)),
-                checker::checker_mesh_material(checkers, [r, g, b], palette::stipple_quirk_565(sr, sg, sb)),
-                Transform::from_xyz(0.0, 0.0, 0.0),
-                AreaMesh,
-            ));
-        }
-    }
-}
-
 /// Nudge a position out of colliders along ±x (used for spawn safety).
 /// Support (floor) AABB — a SUPERSET of the physics colliders: flat type-3
 /// rectangles (floors/ceilings, sy == 0) count too. The physics collider
@@ -1714,137 +1351,12 @@ fn entrance_spawn(ad: &AreaData, gd: &GameData, entrance: u8, cur_xz: (f32, f32)
     area_start(ad, gd)
 }
 
-/// P1 border overlay (turn 19): the decoded CME.DAT border drawn as a
-/// screen-space mesh parented to the camera. Quads are grouped per palette
-/// colour (<= 16 meshes) so plain ColorMaterials work without any texture
-/// upload path. Transparent = palette index 0 or inside VIEW_RECT.
-#[derive(Component)]
-/// Marker for the mountain-panorama skybox walls (P3, turn 24).
-struct Skybox;
-
-/// P3: build the DOS Castle Master mountain panorama as world-space walls.
-/// Source: the 1008x18 RLE frame ScummVM loads via loadFrameFromPlanes(504,18)
-/// from the unpacked CME.EXE (stream offset 0x1C700); tests/data/BG_RAW.bin
-/// holds the dumped blob until unpackEXE is ported.
-fn spawn_skybox(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-) {
-    let mut blob: Option<Vec<u8>> = None;
-    for dir in [data_dir(), data_dir().join("../../tests/data")] {
-        if let Ok(b) = std::fs::read(dir.join("BG_RAW.bin")) {
-            blob = Some(b);
-            break;
-        }
-    }
-    let Some(blob) = blob else { return };
-    let Some(idx) = freescape_data::bin_img::decode_planar_rows(&blob, 0, 18, 504) else {
-        return;
-    };
-    // Turn 24: scaled into the default camera far plane. Angular sizes match
-    // ScummVM's 81280/8128 cube (same ratios); the band height is calibrated
-    // against the mountain band in the ScummVM spawn capture (~1.7 deg).
-    const WALL: f32 = 900.0;
-    // ScummVM gfx.h: skybox walls are 162560 x 16256 (half-height 8128 /
-    // half-width 81280 = 5.7 deg), centred on the camera. At WALL=900
-    // the matching full height is 2*900*tan(5.7deg) ~= 180, but the
-    // texture's mountain rows are the bottom ~22% of its 18 rows and the
-    // wall only renders the upper half (y 0..HT) - so HT ~= 90 puts the
-    // mountain band at the same angular height as ScummVM (~1.26 deg).
-    const HT: f32 = 90.0;
-    // Turn 48: single copy above the horizon only - the duplicated lower
-    // copy showed mountain pixels below the ground line (the blue strip at
-    // the view bottom in the spawn capture).
-    const ROWS: usize = 18;
-    const UW: usize = 403; // u-window per wall (ScummVM u 0..0.4 of 1008)
-    let mut buckets: Vec<Vec<[f32; 3]>> = vec![Vec::new(); 16];
-    let mut push_quad = |b: &mut Vec<[f32; 3]>, a: [f32; 3], c: [f32; 3], d: [f32; 3], e: [f32; 3]| {
-        b.push(a); b.push(c); b.push(d);
-        b.push(a); b.push(d); b.push(e);
-    };
-    for wall in 0..4u8 {
-        for r in 0..ROWS {
-            let art = r % 18;
-            let rh = HT / ROWS as f32;
-            let y0 = (ROWS as f32 - r as f32) * rh;
-            let y1 = y0 - rh;
-            let mut x = 0usize;
-            while x < UW {
-                let c = idx[art * 1008 + x] & 0x0f;
-                let mut x2 = x + 1;
-                while x2 < UW && (idx[art * 1008 + x2] & 0x0f) == c {
-                    x2 += 1;
-                }
-                if c != 0 {
-                    // ScummVM maps the u-window across the FULL face width
-                    // (2*WALL), so stretch the 403-px window over it.
-                    let u0 = (x as f32 / UW as f32 - 0.5) * 2.0 * WALL;
-                    let u1 = (x2 as f32 / UW as f32 - 0.5) * 2.0 * WALL;
-                    let mut b = buckets[c as usize].clone();
-                    match wall {
-                        0 => push_quad(&mut b, [u0, y0, -WALL], [u1, y0, -WALL], [u1, y1, -WALL], [u0, y1, -WALL]),
-                        1 => push_quad(&mut b, [u1, y0, WALL], [u0, y0, WALL], [u0, y1, WALL], [u1, y1, WALL]),
-                        2 => push_quad(&mut b, [-WALL, y0, u1], [-WALL, y0, u0], [-WALL, y1, u0], [-WALL, y1, u1]),
-                        _ => push_quad(&mut b, [WALL, y0, u0], [WALL, y0, u1], [WALL, y1, u1], [WALL, y1, u0]),
-                    }
-                    buckets[c as usize] = b;
-                }
-                x = x2;
-            }
-        }
-    }
-    for (c, verts) in buckets.into_iter().enumerate() {
-        if verts.is_empty() {
-            continue;
-        }
-        let m = Mesh::new(
-            bevy::render::render_resource::PrimitiveTopology::TriangleList,
-            bevy::asset::RenderAssetUsages::RENDER_WORLD,
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts.clone())
-        .with_inserted_attribute(
-            Mesh::ATTRIBUTE_NORMAL,
-            vec![[0.0_f32, 0.0, 1.0]; verts.len()],
-        );
-        let handle = meshes.add(m);
-        let mat = materials.add(StandardMaterial {
-            base_color: Color::srgb(
-                freescape_data::bin_img::EGA_PALETTE[c][0] as f32 / 255.0,
-                freescape_data::bin_img::EGA_PALETTE[c][1] as f32 / 255.0,
-                freescape_data::bin_img::EGA_PALETTE[c][2] as f32 / 255.0,
-            ),
-            unlit: true,
-            cull_mode: None,
-            ..default()
-        });
-        commands.spawn((Skybox, Mesh3d(handle), MeshMaterial3d(mat)));
-    }
-}
-
-/// Camera pose mirror: player_control writes it, skybox_follow reads it.
-/// (A &Transform param next to &mut Transform in one system trips bevy
-/// B0001 even with disjoint With<> filters, so the hand-off goes via a
-/// resource.)
-/// Turn 51: hide the skybox in indoor areas (Castle outdoor = 1|2).
-fn skybox_outdoor_gate(gs: Res<GameState>, mut q: Query<(&Skybox, &mut Visibility)>) {
-    let outdoor = matches!(gs.current_area, 1 | 2);
-    for (_s, mut vis) in q.iter_mut() {
-        *vis = if outdoor { Visibility::Visible } else { Visibility::Hidden };
-    }
-}
-
-#[derive(Resource, Default)]
-struct CamPose(Transform);
-
 /// FREESCAPE_FULLSCREEN=1: no border, no HUD/intro, scene viewport =
 /// the whole window (the 3D view fills the screen).
 fn fullscreen_mode() -> bool {
     std::env::var("FREESCAPE_FULLSCREEN").map(|v| v != "0").unwrap_or(false)
 }
 
-/// Mirror the camera transform into CamPose so skybox_follow never needs a
-/// second Transform param in the same system (bevy B0001).
 /// Keep the scene camera's viewport on VIEW_RECT (40,32,280,152 of
 /// 320x200) as the window resizes.
 fn sync_main_viewport(
@@ -1913,26 +1425,10 @@ fn aspect_probe(mut q: Query<&Projection, With<MainCam>>) {
     }
 }
 
-fn cam_pose_write(cam_q: Query<&Transform, With<MainCam>>, mut cam_pose: ResMut<CamPose>) {
-    if let Ok(ct) = cam_q.single() {
-        cam_pose.0.translation = ct.translation;
-        cam_pose.0.rotation = ct.rotation;
-    }
-}
-
-/// Keep the skybox walls centred on the camera (ScummVM translates the cube
-/// by the camera position each frame).
-fn skybox_follow(cam_pose: Res<CamPose>, mut sky_q: Query<&mut Transform, With<Skybox>>) {
-    // Translation only (ScummVM translates the cube by the camera position
-    // each frame; it never rotates). The turn-56 yaw follow made the
-    // mountains rotate with the player (head-locked backdrop) — user
-    // reported it. The backdrop is 4 walls, so off-axis views are covered
-    // without rotation.
-    for mut st in sky_q.iter_mut() {
-        st.translation = cam_pose.0.translation;
-    }
-}
-
+/// P1 border overlay (turn 19): the decoded CME.DAT border drawn as a
+/// screen-space mesh parented to the camera. Quads are grouped per palette
+/// colour (<= 16 meshes) so plain ColorMaterials work without any texture
+/// upload path. Transparent = palette index 0 or inside VIEW_RECT.
 #[derive(Component)]
 struct BorderOverlay;
 
@@ -2160,76 +1656,14 @@ fn spawn_border_meshes(
     }
 }
 
-/// 2x2 checker textures for the outdoor ground dither (P4): (primary, grey).
-/// Built once in setup; area 1 = EGA 2 green, area 2 = sampled (82,255,82).
-#[derive(bevy::prelude::Resource, Clone)]
-struct GroundDither(bevy::asset::Handle<Image>, bevy::asset::Handle<Image>);
-
-fn make_dither_texture(
-    images: &mut Assets<Image>,
-    primary: (f32, f32, f32),
-    sec: (f32, f32, f32),
-) -> bevy::asset::Handle<Image> {
-    let px = |c: (f32, f32, f32)| -> [u8; 4] {
-        [(c.0 * 255.0) as u8, (c.1 * 255.0) as u8, (c.2 * 255.0) as u8, 255]
-    };
-    let mut tex_data: Vec<u8> = Vec::with_capacity(16);
-    for c in [primary, sec, sec, primary] {
-        tex_data.extend_from_slice(&px(c));
-    }
-    let mut tex = Image::new(
-        bevy::render::render_resource::Extent3d { width: 2, height: 2, depth_or_array_layers: 1 },
-        bevy::render::render_resource::TextureDimension::D2,
-        tex_data,
-        bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb,
-        bevy::asset::RenderAssetUsages::RENDER_WORLD,
-    );
-    let mut desc = bevy::image::ImageSamplerDescriptor::nearest();
-    desc.address_mode_u = bevy::image::ImageAddressMode::Repeat;
-    desc.address_mode_v = bevy::image::ImageAddressMode::Repeat;
-    tex.sampler = bevy::image::ImageSampler::Descriptor(desc);
-    images.add(tex)
-}
-
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut checkers: ResMut<Assets<checker::CheckerMaterial>>,
     bot: Res<BotState>,
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
-    // Ground dither colours from the DB header (ScummVM getRGBAtEGA):
-    // pair nibbles are colour-map indices; map both through the DB
-    // colour map, then the EGA palette. Area 1: 0x18 -> green+black.
-    let pair_cols = |area_id: u8| -> ((f32, f32, f32), (f32, f32, f32)) {
-        let hdr = gd.db.areas.iter().find(|a| a.area_id == area_id).unwrap();
-        let gnib = (hdr.flags >> 4) & 0x0F;
-        let pair = if gnib == hdr.ink {
-            hdr.extra_colors[3]
-        } else if gnib == hdr.paper {
-            hdr.extra_colors[2]
-        } else if gnib == hdr.usual_bg {
-            hdr.extra_colors[0]
-        } else if gnib == hdr.under_fire_bg {
-            hdr.extra_colors[1]
-        } else {
-            0
-        };
-        let m = |nib: u8| {
-            let e = freescape_data::map_ega_color(&gd.db.color_map, nib & 0x0F) as usize % 16;
-            let c = palette::EGA_PALETTE[e];
-            (c[0], c[1], c[2])
-        };
-        (m(pair & 0x0F), m(pair >> 4))
-    };
-    let (p1, s1) = pair_cols(1);
-    let (p2, s2) = pair_cols(2);
-    let dither1 = make_dither_texture(&mut images, p1, s1);
-    let dither2 = make_dither_texture(&mut images, p2, s2);
-    commands.insert_resource(GroundDither(dither1.clone(), dither2.clone()));
     let font = std::fs::read(data_dir().join("CME.EXE"))
         .ok()
         .and_then(|exe| freescape_data::unpack::load_font_glyphs(&exe));
@@ -2311,13 +1745,9 @@ fn setup(
         start.y - EYE_HEIGHT,
     );
 
-    // Build meshes BEFORE moving resources into the world.
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, &mut checkers, &gd, &gs);
-
     commands.insert_resource(gd);
     commands.insert_resource(gs);
     commands.insert_resource(Player { pos: start, yaw: start_yaw, pitch: 0.0 });
-    commands.insert_resource(ActivePortals::default());
     commands.insert_resource(ShotFlash::default());
     // Audio device probe: None (silent) when no device — headless-safe.
     commands.insert_resource(Sfx(sfx::SoundBank::new()));
@@ -2414,15 +1844,6 @@ fn setup(
     // curve in its output). Decode itself is verified pixel-exact against
     // ScummVM. Next session: calibrate the camera-space quad math (fov/near
     // clip/aspect) against border_diff before re-enabling.
-    // P3 (turn 24): mountain-panorama skybox. ScummVM draws the DOS
-    // background frame (CME.EXE unpacked stream 0x1C700, 1008x18 RLE) as a
-    // cube +/-81280 around the camera; each wall shows u 0..0.4 (403 px) and
-    // the art's mid-row lands on the horizon. World-space walls re-centred on
-    // the camera every frame (deterministic, no ChildOf).
-    commands.init_resource::<CamPose>();
-    if std::env::var("FREESCAPE_SKYBOX").as_deref() != Ok("0") {
-        spawn_skybox(&mut commands, &mut meshes, &mut materials);
-    }
     // Turn 56: border is the classic look - ON by default, =0 opts out.
     // FREESCAPE_FULLSCREEN=1: no border, viewport fills the window.
     if !fullscreen_mode() && std::env::var("FREESCAPE_BORDER_OVERLAY").map(|v| v != "0").unwrap_or(true) {
@@ -2688,84 +2109,9 @@ struct Player {
     pitch: f32,
 }
 
-/// Active portals for the main camera (P3 activation rule — the same
-/// scan_active_from math the headless smoke tests verify). Step B/C will
 /// Synthesised SFX bank (None = no audio device, silent).
 #[derive(Resource)]
 struct Sfx(pub Option<sfx::SoundBank>);
-
-/// spawn destination cameras + textured aperture quads from this list.
-#[derive(Resource, Default)]
-struct ActivePortals {
-    /// (screen fraction, aperture object id, target area), small→large.
-    list: Vec<(f32, u8, u8)>,
-}
-
-fn portal_activation(
-    player: Res<Player>,
-    gd: Res<GameData>,
-    gs: Res<GameState>,
-    windows: Single<&Window, With<PrimaryWindow>>,
-    mut actives: ResMut<ActivePortals>,
-) {
-    // User directive (turn 85): see-through portals are DEFERRED until the
-    // core route works. Off by default; FREESCAPE_PORTALS=1 re-enables the
-    // aperture/destination-camera machinery for the later milestone.
-    if std::env::var("FREESCAPE_PORTALS").is_err() {
-        if !actives.list.is_empty() {
-            println!("portals-bevy: see-through deferred (FREESCAPE_PORTALS=1 to enable)");
-            actives.list = Vec::new();
-        }
-        return;
-    }
-    let Some(ad) = gs.areas.get(&gs.current_area) else {
-        return;
-    };
-    let scale = area_scale(&gd, ad.area_id);
-    let res = windows.into_inner().physical_size();
-    let w = (res.x as usize).max(1);
-    let h = (res.y as usize).max(1);
-    // Camera3d default: 60° vertical FOV. Player yaw/pitch are radians in
-    // the same convention as raster::camera_mvp (0 = -Z, +yaw toward -X).
-    let list: Vec<(f32, u8, u8)> = scan_active_from(
-        &ad.render_objects,
-        scale,
-        ad.area_id,
-        [player.pos.x, player.pos.y, player.pos.z],
-        player.yaw.to_degrees(),
-        player.pitch.to_degrees(),
-        60.0,
-        w as f32 / h as f32,
-        w,
-        h,
-    )
-    .into_iter()
-    .map(|(f, c, _)| (f, c.object_id, c.target_area))
-    .collect();
-    if list.len() != actives.list.len()
-        || list.iter().zip(actives.list.iter()).any(|(a, b)| a.1 != b.1)
-    {
-        println!("portals-bevy: {} active: {:?}", list.len(), list);
-    }
-    actives.list = list;
-}
-
-/// Max simultaneous portal slots (destination scene renders per frame). The
-/// headless pipeline allows MAX_SIBLINGS=10 nested; the Bevy path starts
-/// tighter — Quest-class draw-call budgets are the eventual constraint.
-const PORTAL_SLOTS_MAX: usize = 4;
-
-/// Aperture quad bookkeeping: which world axis is thin and where the aperture
-/// plane centre is, so a per-frame system can keep the quad BEHIND the plane
-/// as seen from the player (JS parity: the closed gate panel occludes the
-/// mask — vr-render.js "portal mask renders through the closed drawbridge"
-/// bug class; our quad used to sit 6 cm IN FRONT and paint the destination
-/// red sky over the closed gate).
-#[derive(Component)]
-struct ApertureQuad {
-    thin: usize,
-    centre: [f32; 3],
-}
 
 /// Puts the version + build stamp in the window title so the user can see
 /// which build they are running without a console (turn 86).
@@ -2779,271 +2125,6 @@ fn version_title(windows: Single<&mut Window, With<PrimaryWindow>>, mut done: Lo
         VERSION,
         env!("BUILD_TIMESTAMP", "unknown")
     );
-}
-
-fn tick_aperture_offset(
-    player: Res<Player>,
-    mut q: Query<(&ApertureQuad, &mut Transform)>,
-) {
-    for (ap, mut tf) in &mut q {
-        let c = ap.centre[ap.thin];
-        let side = if player.pos[ap.thin] > c { 1.0 } else { -1.0 };
-        let mut p = tf.translation;
-        p[ap.thin] = c - 0.06 * side;
-        tf.translation = p;
-    }
-}
-
-/// Marks every entity belonging to a portal slot (root, destination
-/// camera, area meshes, aperture quad) so a slot rebuild despawns them.
-#[derive(Component)]
-struct PortalSlotPart;
-
-/// Unit quad on XY facing +Z with UVs (Plane3d equivalent — the
-/// `math::primitives` module is not exposed in this Bevy setup).
-fn quad_mesh() -> Mesh {
-    Mesh::new(
-        bevy::render::render_resource::PrimitiveTopology::TriangleList,
-        bevy::asset::RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_POSITION,
-        vec![[-0.5, -0.5, 0.0], [0.5, -0.5, 0.0], [0.5, 0.5, 0.0], [-0.5, 0.5, 0.0]],
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_NORMAL,
-        vec![[0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-    )
-    .with_inserted_attribute(
-        Mesh::ATTRIBUTE_UV_0,
-        vec![[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]],
-    )
-}
-
-#[derive(Component)]
-struct PortalSlot {
-    obj_id: u8,
-    dest_area: u8,
-    image: Handle<Image>,
-}
-
-/// Spawn one colour-grouped mesh entity from triangles on `layer`.
-fn spawn_tri_layer(
-    commands: &mut Commands,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    tris: &[&geom::Tri],
-    layer: usize,
-) {
-    if tris.is_empty() {
-        return;
-    }
-    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    for t in tris.iter() {
-        let e1 = [t.v[1][0] - t.v[0][0], t.v[1][1] - t.v[0][1], t.v[1][2] - t.v[0][2]];
-        let e2 = [t.v[2][0] - t.v[0][0], t.v[2][1] - t.v[0][1], t.v[2][2] - t.v[0][2]];
-        let n = [
-            e1[1] * e2[2] - e1[2] * e2[1],
-            e1[2] * e2[0] - e1[0] * e2[2],
-            e1[0] * e2[1] - e1[1] * e2[0],
-        ];
-        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-6);
-        let n = [n[0] / len, n[1] / len, n[2] / len];
-        for v in &t.v {
-            positions.push(*v);
-            normals.push(n);
-        }
-    }
-    let mesh = Mesh::new(
-        bevy::render::render_resource::PrimitiveTopology::TriangleList,
-        bevy::asset::RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-    let ci = tris[0].colour as usize % 16;
-    let [r, g, b] = palette::EGA_PALETTE[ci];
-    commands.spawn((
-        Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(r, g, b),
-            unlit: true, // flat EGA, see build_area_meshes
-            cull_mode: None, // DoubleSide parity — see build_area_meshes
-            ..default()
-        })),
-        bevy::camera::visibility::RenderLayers::layer(layer),
-        PortalSlotPart,
-        Transform::default(),
-    ));
-}
-
-/// Texture-based portal rendering (the Bevy mirror of render_scene):
-/// each active aperture gets an offscreen destination camera rendering
-/// into its own image (RenderLayers-isolated), plus an emissive quad at
-/// the aperture showing that image. Slots rebuild only when the active
-/// list changes.
-fn portal_render(
-    mut commands: Commands,
-    mut images: ResMut<Assets<Image>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    gd: Res<GameData>,
-    gs: Res<GameState>,
-    player: Res<Player>,
-    actives: Res<ActivePortals>,
-    windows: Single<&Window, With<PrimaryWindow>>,
-    slot_q: Query<(Entity, &PortalSlot)>,
-    part_q: Query<Entity, With<PortalSlotPart>>,
-) {
-    let keys: Vec<(u8, u8)> = actives.list.iter().map(|(_, o, d)| (*o, *d)).collect();
-    let current: Vec<(u8, u8)> = slot_q.iter().map(|(_, s)| (s.obj_id, s.dest_area)).collect();
-    if keys == current {
-        return;
-    }
-    for e in part_q.iter() {
-        commands.entity(e).despawn();
-    }
-    let res = windows.into_inner().physical_size();
-    let w = (res.x as usize).max(64);
-    let h = (res.y as usize).max(64);
-    let Ok(sgeo) = area_geo(&gd, gs.current_area) else {
-        return;
-    };
-    let conns = freescape_data::object_connections(&sgeo.objects);
-    let cam_pos = [player.pos.x, player.pos.y, player.pos.z];
-    let yaw_cam = player.yaw.to_degrees();
-    for (i, (_, obj_id, dest_area)) in actives.list.iter().enumerate().take(PORTAL_SLOTS_MAX) {
-        let Some(conn) = conns.iter().find(|c| c.object_id == *obj_id) else {
-            continue;
-        };
-        let Ok(dgeo) = area_geo(&gd, *dest_area) else {
-            continue;
-        };
-        let image = images.add(Image::new_target_texture(
-            w as u32,
-            h as u32,
-            bevy::render::render_resource::TextureFormat::Rgba8Unorm,
-            Some(bevy::render::render_resource::TextureFormat::Rgba8UnormSrgb),
-        ));
-        // P2 pose: the destination camera sits where the source camera
-        // maps into dest-local coordinates (portalDestTransform emulated).
-        let (dpos, dyaw) = match portal_pose(&sgeo, &dgeo, conn, cam_pos, yaw_cam) {
-            Some(p) => (p.cam, p.yaw),
-            None => ([dgeo.centre[0], dgeo.floor_y + EYE_HEIGHT, dgeo.centre[1]], 0.0),
-        };
-        let layer = i + 1;
-        commands.spawn((
-            PortalSlot {
-                obj_id: *obj_id,
-                dest_area: *dest_area,
-                image: image.clone(),
-            },
-            PortalSlotPart,
-            Transform::default(),
-        ));
-        commands.spawn((
-            PortalSlotPart,
-            Camera3d::default(),
-            Camera {
-                clear_color: ClearColorConfig::Custom(Color::srgb(
-                    dgeo.sky[0] as f32 / 255.0,
-                    dgeo.sky[1] as f32 / 255.0,
-                    dgeo.sky[2] as f32 / 255.0,
-                )),
-                ..default()
-            },
-            bevy::camera::RenderTarget::Image(image.clone().into()),
-            bevy::camera::visibility::RenderLayers::layer(layer),
-            bevy::core_pipeline::tonemapping::Tonemapping::None,
-            Transform::from_translation(Vec3::new(dpos[0], dpos[1], dpos[2]))
-                .with_rotation(Quat::from_euler(EulerRot::YXZ, dyaw.to_radians(), 0.0, 0.0)),
-        ));
-        // Destination geometry on the portal's layer.
-        let mut groups: Vec<Vec<&geom::Tri>> = vec![Vec::new(); 16];
-        for t in &dgeo.tris {
-            groups[(t.colour as usize) % 16].push(t);
-        }
-        for g in groups {
-            spawn_tri_layer(&mut commands, &mut meshes, &mut materials, &g, layer);
-        }
-        // Aperture quad showing the destination image, facing the player.
-        let Some(apo) = sgeo.objects.iter().find(|o| o.id == *obj_id) else {
-            continue;
-        };
-        let wcs = |r: u8| freescape_data::world_coord(r, sgeo.scale) as f32 / 32.0;
-        let amin0 = [
-            wcs(apo.pos_units[0]),
-            wcs(apo.pos_units[1]),
-            wcs(apo.pos_units[2]),
-        ];
-        let size = [
-            wcs(apo.size_units[0]),
-            wcs(apo.size_units[1]),
-            wcs(apo.size_units[2]),
-        ];
-        let amax0 = [amin0[0] + size[0], amin0[1] + size[1], amin0[2] + size[2]];
-        // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
-        // z-reflected; the centre/thin/side logic below reads world coords.
-        let (amin, amax) = flip_z(amin0, amax0);
-        let centre = [
-            (amin[0] + amax[0]) * 0.5,
-            (amin[1] + amax[1]) * 0.5,
-            (amin[2] + amax[2]) * 0.5,
-        ];
-        let thin = if size[0] <= size[1] && size[0] <= size[2] {
-            0
-        } else if size[1] <= size[2] {
-            1
-        } else {
-            2
-        };
-        let side = if cam_pos[thin] > centre[thin] { 1.0 } else { -1.0 };
-        // Behind the plane as seen from the camera: closed gate geometry in
-        // front occludes the mask; the per-frame system re-derives the side.
-        let qpos = [
-            centre[0] - if thin == 0 { 0.06 * side } else { 0.0 },
-            centre[1] - if thin == 1 { 0.06 * side } else { 0.0 },
-            centre[2] - if thin == 2 { 0.06 * side } else { 0.0 },
-        ];
-        // Plane3d is XY-facing +Z; rotate the normal onto the thin axis,
-        // signed toward the camera, and scale local XY onto the other axes.
-        let half_pi = std::f32::consts::FRAC_PI_2;
-        let rot = match thin {
-            0 => Quat::from_rotation_y(half_pi * side),
-            1 => Quat::from_rotation_x(-half_pi * side),
-            _ => {
-                if side > 0.0 {
-                    Quat::IDENTITY
-                } else {
-                    Quat::from_rotation_y(std::f32::consts::PI)
-                }
-            }
-        };
-        let scale = match thin {
-            0 => Vec3::new(size[2], size[1], 1.0),
-            1 => Vec3::new(size[0], size[2], 1.0),
-            _ => Vec3::new(size[0], size[1], 1.0),
-        };
-        commands.spawn((
-            PortalSlotPart,
-            ApertureQuad { thin, centre },
-            Mesh3d(meshes.add(quad_mesh())),
-            MeshMaterial3d(materials.add(StandardMaterial {
-                base_color: Color::srgb(1.0, 1.0, 1.0),
-                base_color_texture: Some(image.clone()),
-                // Unlit: the destination image shows exactly as rendered
-                // into its target texture (emissive white blew it out).
-                unlit: true,
-                cull_mode: None, // DoubleSide parity — see build_area_meshes
-                ..default()
-            })),
-            Transform {
-                translation: Vec3::new(qpos[0], qpos[1], qpos[2]),
-                rotation: rot,
-                scale,
-            },
-        ));
-    }
 }
 
 /// Resolve a PRINT operand: msg < 129 is a CMLE string; msg >= 129 is a
@@ -5691,39 +4772,28 @@ fn castle_rules_tick(gs: &mut GameState, gd: &GameData, dt: f32) {
     }
 }
 
-/// Move the first recorded GOTO into pending_goto (the area switch happens
-/// in player_control where Commands/assets are available).
-/// Rebuild area meshes after FCL mutated visibility / area change.
-/// Extracted from player_control (Bevy 0.20 caps systems at 16 params).
-fn rebuild_area_meshes(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut images: ResMut<Assets<Image>>,
-    mut checkers: ResMut<Assets<checker::CheckerMaterial>>,
-    dither: Res<GroundDither>,
-    gd: Res<GameData>,
-    mut gs: ResMut<GameState>,
-    mut cam_q: Query<&mut Camera, With<MainCam>>,
-    mesh_entities: Query<Entity, With<AreaMesh>>,
-) {
+/// Takes over the sky colour after an area change or an FCL command.
+fn refresh_sky(mut gs: ResMut<GameState>, mut cam_q: Query<&mut Camera, With<MainCam>>) {
     if !gs.needs_rebuild {
         return;
     }
     gs.needs_rebuild = false;
-    for e in mesh_entities.iter() {
-        commands.entity(e).despawn();
-    }
-    build_area_meshes(&mut commands, &mut meshes, &mut materials, &mut images, &mut checkers, &gd, &gs);
-    // Update sky colour for the (possibly new) area.
-    if let Some(ad2) = gs.areas.get(&gs.current_area) {
-        let sky = ad2.sky;
+    if let Some(ad) = gs.areas.get(&gs.current_area) {
+        let [r, g, b] = ad.sky;
         for mut cam in cam_q.iter_mut() {
-            cam.clear_color = ClearColorConfig::Custom(Color::srgb(sky[0], sky[1], sky[2]));
+            cam.clear_color = ClearColorConfig::Custom(Color::srgb(r, g, b));
         }
     }
 }
 
+/// Height of the player's eye (`Player::pos`) above the feet, mesh units.
+fn eye_offset(gd: &GameData, gs: &GameState) -> f32 {
+    (if gs.crawling { 2.0 - CRAWL_DROP } else { 2.0 })
+        - 0.5 / area_scale(gd, gs.current_area).max(1) as f32
+}
+
+/// Move the first recorded GOTO into pending_goto (the area switch happens
+/// in player_control where Commands/assets are available).
 fn apply_goto(gs: &mut GameState) {
     if let Some(g) = gs.fcl.gotos.first().copied() {
         gs.pending_goto = Some(g);
@@ -5746,7 +4816,7 @@ fn player_control(
     mouse_btn: Res<ButtonInput<MouseButton>>,
     mesh_entities: Query<(Entity, &Visibility), With<AreaMesh>>,
     mut sfx: ResMut<Sfx>,
-    bot: Res<BotState>,
+    (bot, mut intent): (Res<BotState>, ResMut<control::ControlIntent>),
     mut flash: ResMut<ShotFlash>,
 ) {
     // Debug-only pose override for GPU readback spot checks:
@@ -6005,7 +5075,8 @@ fn player_control(
     if gs.intro_active {
         if gs.intro_elapsed >= INTRO_READY_SECS
             && (keys.get_just_pressed().next().is_some()
-                || mouse_btn.just_pressed(MouseButton::Left))
+                || mouse_btn.just_pressed(MouseButton::Left)
+                || intent.confirm)
         {
             gs.intro_active = false;
             // JS dismissIntro(): showHud('Welcome to Castle Master', 3000);
@@ -6013,21 +5084,30 @@ fn player_control(
             // to learn the controls).
             set_hud(
                 &mut gs,
-                "Welcome to Castle Master · WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart",
+                &format!(
+                    "Welcome to Castle Master{}{}",
+                    if intent.active { "\n" } else { " · " },
+                    control::controls_hint(&intent)
+                ),
                 12.0,
             );
         }
         return;
     }
-    if gs.game_over || gs.game_won {
+    if gs.game_over || gs.game_won || intent.restart {
         // ScummVM shows a fullscreen end/game-over screen and waits for a
         // key, then initGameState() + gotoArea(_startArea, _startEntrance)
         // (freescape.cpp:785-788). R/Enter/Space restarts here.
         if keys.just_pressed(KeyCode::KeyR)
             || keys.just_pressed(KeyCode::Enter)
             || keys.just_pressed(KeyCode::Space)
+            || intent.confirm
+            || intent.restart
         {
             restart_game(&mut gs, &gd, &mut player);
+            if intent.active {
+                gs.hud_message = control::controls_hint(&intent).to_string();
+            }
         }
         return;
     }
@@ -6091,7 +5171,7 @@ fn player_control(
     // a low passage is refused with "NOT ENOUGH ROOM" (msg 11) and blocked
     // entirely at shield <= 3 (msg 12); lowering into crawl always works
     // (msg 13), standing back up announces walk (msg 14).
-    if keys.just_pressed(KeyCode::KeyC) && !gs.game_over && !gs.game_won {
+    if (keys.just_pressed(KeyCode::KeyC) || intent.toggle_crawl) && !gs.game_over && !gs.game_won {
         let standing = !blocked_by(&colliders, floor_y, player.pos.x, player.pos.z, 5.0).is_some();
         if gs.crawling {
             if !standing {
@@ -6147,7 +5227,7 @@ fn player_control(
     let shoot_pressed = if bot.active {
         bot.shoot_now
     } else {
-        grabbed && mouse_btn.just_pressed(MouseButton::Left)
+        (grabbed && mouse_btn.just_pressed(MouseButton::Left)) || intent.shoot
     };
     if shoot_pressed {
         let forward = Vec3::new(
@@ -6155,6 +5235,7 @@ fn player_control(
             player.pitch.sin(),
             -player.yaw.cos() * player.pitch.cos(),
         );
+        let (ray_origin, forward) = intent.aim.unwrap_or((player.pos, forward));
         // Exact ray-AABB pick (JS pickRayTarget parity): nearest hit wins,
         // smaller-object tie-break within a 5% tolerance, doorway-wall
         // key-face pass-through and zero-thickness inflation — the flat
@@ -6162,7 +5243,7 @@ fn player_control(
         // old point-sampling loop never landed on their exact planes. The
         // ray passes through runtime-invisible/destroyed objects.
         let picked =
-            pick_ray_target(&ray_targets, &states_snapshot, player.pos, forward, SHOT_RANGE);
+            pick_ray_target(&ray_targets, &states_snapshot, ray_origin, forward, SHOT_RANGE);
         let hit = picked.map(|(id, _)| id);
         let hit_t = picked.map_or(SHOT_RANGE, |(_, t)| t);
         println!("shot: hit={:?} range={:.1}", hit, hit_t);
@@ -6171,8 +5252,11 @@ fn player_control(
         // on a miss. JS offsets in raw units /32: forward 6 → 0.1875 m,
         // down 4 → 0.125 m, right 4 → 0.125 m.
         let right_h = Vec3::new(player.yaw.cos(), 0.0, -player.yaw.sin());
-        let tracer_origin =
-            player.pos + forward * 0.1875 - Vec3::Y * 0.125 + right_h * 0.125;
+        let tracer_origin = match intent.aim {
+            // Starting right at the hand it would fill the view.
+            Some((hand, _)) => hand + forward * (hit_t * 0.5).min(0.5),
+            None => player.pos + forward * 0.1875 - Vec3::Y * 0.125 + right_h * 0.125,
+        };
         spawn_shot_tracer(
             &mut commands,
             &mut meshes,
@@ -6234,20 +5318,21 @@ fn player_control(
     // sensor-area triggers (e.g. area 62 obj 36 → VIS sensor 125) live
     // here.
     let use_pressed =
-        if bot.active { bot.use_now } else { keys.just_pressed(KeyCode::KeyF) };
+        if bot.active { bot.use_now } else { keys.just_pressed(KeyCode::KeyF) || intent.activate };
     if use_pressed && !gs.game_over && !gs.game_won {
         let forward = Vec3::new(
             -player.yaw.sin() * player.pitch.cos(),
             player.pitch.sin(),
             -player.yaw.cos() * player.pitch.cos(),
         );
+        let (ray_origin, forward) = intent.aim.unwrap_or((player.pos, forward));
         let reach = SHOT_RANGE * 1250.0 / 8192.0;
         // Same JS pickRayTarget path as shooting, at the activate reach
         // (1250 raw units): the isShotTarget filter, the 5%-tolerance
         // smaller-object tie-break (ScummVM area.cpp:415 — “the small lever
         // mounted flush on a big wall beats the wall”) and the doorway-wall
         // key-face pass-through all apply here too.
-        let hit = pick_ray_target(&ray_targets, &states_snapshot, player.pos, forward, reach)
+        let hit = pick_ray_target(&ray_targets, &states_snapshot, ray_origin, forward, reach)
             .map(|(id, _)| id);
         let mut executed = false;
         match hit {
@@ -6299,6 +5384,8 @@ fn player_control(
         if bot.back { dir -= forward; }
         if bot.left { dir -= right; }
         if bot.right { dir += right; }
+    } else if intent.active {
+        dir = intent.move_dir;
     } else {
         if keys.pressed(KeyCode::KeyW) { dir += forward; }
         if keys.pressed(KeyCode::KeyS) { dir -= forward; }
@@ -6311,12 +5398,18 @@ fn player_control(
     // (scale 1: 1.5, scale 2: 1.75). The old constant 1.75 matched
     // only scale 2 and put the gate eye 0.25 too high (turn 93).
     // Crawling is n=0: 1.0 lower.
-    let eye_off = (if gs.crawling { 2.0 - CRAWL_DROP } else { 2.0 }) - 0.5 / area_scale(&gd, gs.current_area).max(1) as f32;
+    let eye_off = eye_offset(&gd, &gs);
     let mut moved = false;
     let mut collided_obj: Option<u8> = None;
-    if dir.length_squared() > 0.0 {
-        let speed = SPEED * if gs.crawling { CRAWL_SPEED_FRAC } else { 1.0 };
-        let total = dir.normalize() * speed * time.delta_secs();
+    // Physical head movement goes through the same collision as walking.
+    let head_step = intent.step.take().unwrap_or(Vec3::ZERO);
+    if dir.length_squared() > 0.0 || head_step != Vec3::ZERO {
+        let speed = if intent.active && !bot.active {
+            intent.move_speed
+        } else {
+            SPEED * if gs.crawling { CRAWL_SPEED_FRAC } else { 1.0 }
+        };
+        let total = dir.normalize_or_zero() * speed * time.delta_secs() + head_step;
         moved = true;
         // Substep (<= 0.5 m): at low fps one step can overshoot a whole
         // doorway and get rejected outright, wedging the player against
@@ -7805,58 +6898,8 @@ fn smoke() -> i32 {
     if !keys_off.is_empty() {
         println!("  KEYS IN UNREACHABLE AREAS: {:?}", keys_off);
     }
-    // smoke-portal: P1 single-doorway pipeline on the first areas that have
-    // an outgoing connection. "ok" = destination geometry visible through
-    // the aperture window.
-    let mut portal_tested = 0usize;
-    let mut portal_ok = 0usize;
-    for a in gd.db.areas.iter() {
-        if portal_tested >= 6 {
-            break;
-        }
-        if a.area_id == 255 {
-            continue;
-        }
-        match portal_pipeline(&gd, a.area_id, None, 320, 240) {
-            Ok((o, _)) => {
-                portal_tested += 1;
-                if o.dest_geom_px > 0 {
-                    portal_ok += 1;
-                }
-            }
-            Err(_) => {}
-        }
-    }
-    println!("smoke-portal: {} doorways tested, {} showing destination geometry", portal_tested, portal_ok);
-    // smoke-portal-sib: activation-only scan (projection, no rendering)
-    // over room-centre AND door-approach viewpoints: how many areas show
-    // at least one activatable aperture, and the max sibling count.
-    let mut sib_areas = 0usize;
-    let mut sib_max = 0usize;
-    for a in gd.db.areas.iter() {
-        if a.area_id == 255 {
-            continue;
-        }
-        let src = match area_geo(&gd, a.area_id) {
-            Ok(s) => s,
-            Err(_) => continue,
-        };
-        let mut m = 0usize;
-        for (vcam, vyaw) in portal_viewpoints(&src) {
-            let n = scan_active_portals(&src, vcam, vyaw, 320, 240).len();
-            if n > m {
-                m = n;
-            }
-        }
-        if m > 0 {
-            sib_areas += 1;
-        }
-        if m > sib_max {
-            sib_max = m;
-        }
-    }
-    println!("smoke-portal-sib: {} areas show >=1 activatable aperture, max siblings {}", sib_areas, sib_max);
-    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || !keys_off.is_empty() || (portal_tested > 0 && portal_ok == 0) {
+    let portal_failures = portals::harness::smoke(&gd);
+    if failed > 0 || bad_conns > 0 || conn_unshootable > 0 || !keys_off.is_empty() || portal_failures > 0 {
         1
     } else {
         0
@@ -8123,14 +7166,6 @@ fn render_view() -> i32 {
     0
 }
 
-// ── Portal P1: single-doorway texture blit (headless) ────────────────────
-//
-// Texture-based PoC (docs/portals-plan.md P1): render the destination area
-// with its own camera, then blit those pixels inside the aperture object's
-// screen-space silhouette. Pose math (destTravelYawDeg) is P2 — the
-// destination camera here is just bbox-centre + best-of-8 yaws, mirroring
-// the JS PoC's "translation only" minimalism.
-
 /// Merge global-room geometry into a local object set. Bounds, colliders
 /// and camera placement must stay on LOCAL objects (a huge global backdrop
 /// cube would otherwise dominate everything).
@@ -8145,18 +7180,11 @@ fn merge_globals(gd: &GameData, objects: &[freescape_data::FObject]) -> Vec<free
     }
 }
 
-/// Merged area geometry + sky + local bounds, shared by render/portal code.
+/// An area's objects with the shared ones it refers to: connections and
+/// entrances may live on those.
 struct AreaGeo {
-    area_id: u8,
     scale: u8,
-    /// MERGED objects (local + referenced global-room), like the JS runtime's
-    /// loaded area — connections and entrances may live on global objects.
     objects: Vec<freescape_data::FObject>,
-    tris: Vec<geom::Tri>,
-    sky: [u8; 3],
-    floor_y: f32,
-    /// xz bounding-box centre of the area's OWN objects.
-    centre: [f32; 2],
 }
 
 fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
@@ -8166,49 +7194,11 @@ fn area_geo(gd: &GameData, area_id: u8) -> Result<AreaGeo, String> {
         .iter()
         .find(|a| a.area_id == area_id)
         .ok_or(format!("area {} not found", area_id))?;
-    let scale = area.scale;
-    let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, scale)?;
-    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
-    let mut min_p = [f32::MAX; 3];
-    let mut max_ps = [f32::MIN; 3];
-    for o in &objects {
-        if o.obj_type == 0 || o.obj_type == 15 {
-            continue;
-        }
-        for k in 0..3 {
-            let p = wc(o.pos_units[k]);
-            let s = wc(o.size_units[k]);
-            min_p[k] = min_p[k].min(p);
-            max_ps[k] = max_ps[k].max(p + s);
-        }
-    }
-    if min_p[0] == f32::MAX {
+    let objects = parse_area_objects(&gd.dec, area.offset, area.object_count, area.scale)?;
+    if !objects.iter().any(|o| !matches!(o.obj_type, 0 | 15)) {
         return Err(format!("area {} has no geometric objects", area_id));
     }
-    let sky_f = palette::sky_colour(&gd.db.color_map, area.flags);
-    let sky = [
-        (sky_f[0] * 255.0) as u8,
-        (sky_f[1] * 255.0) as u8,
-        (sky_f[2] * 255.0) as u8,
-    ];
-    let merged = merge_globals(gd, &objects);
-    let mut groups: Vec<Vec<geom::Tri>> = vec![Vec::new(); 16];
-    for o in &merged {
-        if (o.flags & 0x80) != 0 || (o.flags & 0x20) != 0 {
-            continue;
-        }
-        geom::build_area(&mut groups, o, scale, &gd.db.color_map, [0.0; 3], None, &[]);
-    }
-    Ok(AreaGeo {
-        area_id,
-        scale,
-        objects: merged,
-        tris: groups.into_iter().flatten().collect(),
-        sky,
-        floor_y: min_p[1],
-        // World-Z flip (parity with JS flipZAxisCM): centre z negated.
-        centre: [(min_p[0] + max_ps[0]) * 0.5, -(min_p[2] + max_ps[2]) * 0.5],
-    })
+    Ok(AreaGeo { scale: area.scale, objects: merge_globals(gd, &objects) })
 }
 
 /// Normalise degrees to (-180, 180].
@@ -8273,979 +7263,6 @@ fn entrance_yaw(gd: &GameData, ad: &AreaData, entrance: u8, cur_yaw_deg: f32) ->
     map_castle_yaw(5.0 * o.size_units[1] as f32)
 }
 
-/// Doorways whose tie-break the JS PoC confirmed wrong by direct evidence
-/// (vr-portals.js TIE_BREAK_FLIPS: a68/o5 and a3/o2).
-const TIE_BREAK_FLIPS: [(u8, u8); 2] = [(68, 5), (3, 2)];
-
-/// P3 activation rule (vr-portals.js): an aperture counts as an active
-/// portal when its screen-space silhouette covers at least this fraction
-/// of the viewport (~58 px at 720p there), and at most MAX_SIBLINGS are
-/// composited per frame.
-const PORTAL_MIN_SCREEN_FRAC: f32 = 0.08;
-const MAX_SIBLINGS: usize = 10;
-/// P4: nest portals to this depth (each level is one extra full scene
-/// render — the JS PoC spends one stencil bit per level, WebGL caps at 8).
-const NESTED_MAX_DEPTH: usize = 4;
-/// Render budget per frame: 1 root + this many destination scenes. Quest
-/// bottlenecks around ~150 draw calls/eye; every active portal is a full
-/// extra scene render here, so the headless mirror stays deliberately tight.
-const PORTAL_RENDER_BUDGET: usize = 12;
-
-/// Reciprocal-aperture travel yaw — port of vr-portals.js `destTravelYawDeg`.
-/// "From the destination room's OWN aperture toward the arrival point": find
-/// the dest area's aperture pointing back at `src_area_id`, nearest the
-/// arrival point (raw-255/-8096 axes carry no position), gated to 128 world
-/// units (the measured pairing gap: 114 → 178), then report the side yaw.
-/// Convention: 0=-Z, 90=-X, 180=+Z, 270=+X.
-fn dest_travel_yaw(dest: &AreaGeo, src_area_id: u8, obj_id: u8, ent: &freescape_data::FObject) -> Option<f32> {
-    let wcd = |r: u8| freescape_data::world_coord(r, dest.scale) as f32 / 32.0;
-    let conns = freescape_data::object_connections(&dest.objects);
-    let mut ent_m = [0.0f32; 3];
-    let mut has = [false; 3];
-    for k in 0..3 {
-        has[k] = ent.pos_units[k] != 255;
-        ent_m[k] = wcd(ent.pos_units[k]);
-    }
-    // World-Z flip (parity with JS flipZAxisCM's entrance rule): bare z
-    // negation; a missing axis (255) is gated by `has` and never read.
-    ent_m[2] = -ent_m[2];
-    let mut best: Option<([f32; 3], f32, bool)> = None;
-    for d in &dest.objects {
-        if !conns.iter().any(|c| c.object_id == d.id && c.target_area == src_area_id) {
-            continue;
-        }
-        if (d.flags & 0x20) != 0 {
-            continue; // destroyed
-        }
-        if d.size_units[1] == 0 {
-            continue; // floor plates aren't doorways
-        }
-        let dmin0 = [
-            wcd(d.pos_units[0]),
-            wcd(d.pos_units[1]),
-            wcd(d.pos_units[2]),
-        ];
-        let dmax0 = [
-            dmin0[0] + wcd(d.size_units[0]),
-            dmin0[1] + wcd(d.size_units[1]),
-            dmin0[2] + wcd(d.size_units[2]),
-        ];
-        // World-Z flip (parity with JS flipZAxisCM): the doorway AABB is
-        // z-reflected like every other object box.
-        let (dmin, dmax) = flip_z(dmin0, dmax0);
-        let dc = [
-            (dmin[0] + dmax[0]) * 0.5,
-            (dmin[1] + dmax[1]) * 0.5,
-            (dmin[2] + dmax[2]) * 0.5,
-        ];
-        let mut d2 = 0.0f32;
-        for k in 0..3 {
-            if has[k] {
-                d2 += (dc[k] - ent_m[k]) * (dc[k] - ent_m[k]);
-            }
-        }
-        let thin_x = (dmax[0] - dmin[0]) <= (dmax[2] - dmin[2]);
-        if best.map_or(true, |b| d2 < b.1) {
-            best = Some((dc, d2, thin_x));
-        }
-    }
-    // Plausibility gate: 128 JS world units = 4 m (units/32 = metres).
-    let (dc, d2, thin_x) = best?;
-    if d2 > 4.0 * 4.0 {
-        return None;
-    }
-    let flip = TIE_BREAK_FLIPS.contains(&(src_area_id, obj_id));
-    if thin_x {
-        if !has[0] {
-            return None;
-        }
-        let mut side = ent_m[0] > dc[0];
-        if (ent_m[0] - dc[0]).abs() < 1e-3 && flip {
-            side = !side;
-        }
-        Some(if side { 270.0 } else { 90.0 })
-    } else {
-        if !has[2] {
-            return None;
-        }
-        let mut side = ent_m[2] > dc[2];
-        if (ent_m[2] - dc[2]).abs() < 1e-3 && flip {
-            side = !side;
-        }
-        Some(if side { 180.0 } else { 0.0 })
-    }
-}
-
-/// The destination camera pose for one doorway, in dest-LOCAL coordinates.
-/// Emulates vr-portals.js `portalDestTransform` (rotate+translate the dest
-/// scene) on the CAMERA instead: p_local = rot_y(-R)(p_world - doorCentre)
-/// + entranceOrigin, yaw_local = yaw_world - R. Rotation sign matches: the
-/// raster rot_y matrix is identical to THREE's Object3D rotation about Y.
-struct PortalPose {
-    through_yaw: f32,
-    ref_yaw: f32,
-    /// R = norm180(through_yaw - ref_yaw), degrees — the travel rotation.
-    rotation: f32,
-    /// "geometry" = destTravelYaw resolved; "entrance-yaw" = fallback.
-    note: &'static str,
-    cam: [f32; 3],
-    yaw: f32,
-}
-
-fn portal_pose(
-    src: &AreaGeo,
-    dest: &AreaGeo,
-    conn: &freescape_data::ObjectConnection,
-    cam: [f32; 3],
-    yaw_cam: f32,
-) -> Option<PortalPose> {
-    let apo = src.objects.iter().find(|o| o.id == conn.object_id)?;
-    let ent = dest
-        .objects
-        .iter()
-        .find(|o| o.obj_type == 0 && o.id == conn.target_entrance)?;
-    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-    let wcd = |r: u8| freescape_data::world_coord(r, dest.scale) as f32 / 32.0;
-    let dmin0 = [
-        wcs(apo.pos_units[0]),
-        wcs(apo.pos_units[1]),
-        wcs(apo.pos_units[2]),
-    ];
-    let dmax0 = [
-        dmin0[0] + wcs(apo.size_units[0]),
-        dmin0[1] + wcs(apo.size_units[1]),
-        dmin0[2] + wcs(apo.size_units[2]),
-    ];
-    // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
-    // z-reflected; dc, through_yaw and the travel yaw all read the flipped box.
-    let (dmin, dmax) = flip_z(dmin0, dmax0);
-    let dc = [
-        (dmin[0] + dmax[0]) * 0.5,
-        (dmin[1] + dmax[1]) * 0.5,
-        (dmin[2] + dmax[2]) * 0.5,
-    ];
-    // Through yaw: thinnest world axis of the door, oriented away from the
-    // camera (vr-portals.js findActivePortalsIn; literal port — the inputs
-    // are the flipped-world aperture AABB, parity with JS flipZAxisCM).
-    let through_yaw = if (dmax[0] - dmin[0]) <= (dmax[2] - dmin[2]) {
-        if cam[0] < dc[0] {
-            270.0
-        } else {
-            90.0
-        }
-    } else {
-        if cam[2] < dc[2] {
-            180.0
-        } else {
-            0.0
-        }
-    };
-    // refYaw: geometry beats the entrance's standing yaw (B148).
-    let travel = dest_travel_yaw(dest, src.area_id, conn.object_id, ent);
-    let (ref_yaw, note) = match travel {
-        Some(y) => (y, "geometry"),
-        None => {
-            // Entrance fallback: rot encodes as 5*size bytes; all-255 means
-            // "keep current" → assume already aligned (through yaw).
-            let all255 = ent.size_units[0] == 255
-                && ent.size_units[1] == 255
-                && ent.size_units[2] == 255;
-            let ey = if all255 {
-                through_yaw
-            } else {
-                map_castle_yaw(5.0 * ent.size_units[1] as f32)
-            };
-            (ey, "entrance-yaw")
-        }
-    };
-    let rotation = norm180(through_yaw - ref_yaw);
-    // Dest-local camera. -8096 (raw 255) X/Z axes take the door's own
-    // coordinate (portalDestTransform); Y sentinel aligns dest floor to the
-    // source floor plane the camera stands on.
-    let r = rotation.to_radians();
-    let (sr, cr) = r.sin_cos();
-    let mut ent_xz = [0.0f32; 3];
-    for k in [0usize, 2] {
-        ent_xz[k] = if ent.pos_units[k] == 255 {
-            dc[k]
-        } else {
-            wcd(ent.pos_units[k])
-        };
-    }
-    // World-Z flip (parity with JS flipZAxisCM's entrance rule): entrance
-    // origins are point coordinates — bare z negation; the 255 sentinel keeps
-    // the (already-flipped) door centre.
-    if ent.pos_units[2] != 255 {
-        ent_xz[2] = -ent_xz[2];
-    }
-    let dest_feet = if ent.pos_units[1] == 255 {
-        dest.floor_y
-    } else {
-        wcd(ent.pos_units[1])
-    };
-    let dx = cam[0] - dc[0];
-    let dz = cam[2] - dc[2];
-    let cam_local = [
-        cr * dx - sr * dz + ent_xz[0],
-        cam[1] - src.floor_y + dest_feet,
-        sr * dx + cr * dz + ent_xz[2],
-    ];
-    Some(PortalPose {
-        through_yaw,
-        ref_yaw,
-        rotation,
-        note,
-        cam: cam_local,
-        yaw: yaw_cam - rotation,
-    })
-}
-
-/// Convex hull (monotone chain) of 2D points; degenerate sets pass through.
-fn convex_hull(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
-    let mut p = points.to_vec();
-    p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    p.dedup_by(|a, b| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3);
-    if p.len() < 3 {
-        return p;
-    }
-    let cross = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
-        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
-    };
-    let mut hull: Vec<[f32; 2]> = Vec::with_capacity(p.len() * 2);
-    for pt in p.iter() {
-        while hull.len() >= 2 && cross(hull[hull.len() - 2], hull[hull.len() - 1], *pt) <= 0.0 {
-            hull.pop();
-        }
-        hull.push(*pt);
-    }
-    let keep = hull.len() + 1;
-    for pt in p.iter().rev() {
-        while hull.len() >= keep && cross(hull[hull.len() - 2], hull[hull.len() - 1], *pt) <= 0.0 {
-            hull.pop();
-        }
-        hull.push(*pt);
-    }
-    hull.pop();
-    hull
-}
-
-/// Ray-cast point-in-polygon test.
-fn point_in_poly(x: f32, y: f32, poly: &[[f32; 2]]) -> bool {
-    let mut inside = false;
-    let n = poly.len();
-    let mut j = n - 1;
-    for i in 0..n {
-        let (xi, yi) = (poly[i][0], poly[i][1]);
-        let (xj, yj) = (poly[j][0], poly[j][1]);
-        if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
-            inside = !inside;
-        }
-        j = i;
-    }
-    inside
-}
-
-/// Numbers from one portal_pipeline run, for smoke stats and CLI output.
-struct PortalOutcome {
-    src_area: u8,
-    dest_area: u8,
-    obj_id: u8,
-    /// Pixels inside the aperture silhouette.
-    window_px: usize,
-    /// Window pixels carrying destination GEOMETRY (colour != destination sky).
-    dest_geom_px: usize,
-    /// Window pixels the blit actually changed.
-    changed_px: usize,
-    /// Distinct destination colours seen through the window.
-    dest_colours: usize,
-    dest_yaw: f32,
-    /// P2 pose info (see PortalPose).
-    pose: PortalPose,
-}
-
-/// The P1 pipeline: stand in `src_area_id` facing a doorway, render the
-/// destination area, blit it inside the aperture silhouette. Returns the
-/// composited raster plus stats, or a human-readable reason for refusal.
-fn portal_pipeline(
-    gd: &GameData,
-    src_area_id: u8,
-    want_dest: Option<u8>,
-    w: usize,
-    h: usize,
-) -> Result<(PortalOutcome, raster::Raster), String> {
-    let src = area_geo(gd, src_area_id)?;
-    let scale = src.scale;
-    // Connections over the MERGED object set (local + referenced globals),
-    // matching the JS runtime's area.objectConnections — a doorway may be a
-    // global object.
-    let conns = freescape_data::object_connections(&src.objects);
-    let conn = conns
-        .iter()
-        .filter(|c| c.target_area != src_area_id)
-        .find(|c| want_dest.map_or(true, |d| c.target_area == d))
-        .ok_or(format!("area {}: no usable connection", src_area_id))?;
-    let apo = src
-        .objects
-        .iter()
-        .find(|o| o.id == conn.object_id)
-        .ok_or("connection object missing from area".to_string())?;
-    // Stand between the area centre and the aperture, looking at it.
-    let wc = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
-    let amin0 = [
-        wc(apo.pos_units[0]),
-        wc(apo.pos_units[1]),
-        wc(apo.pos_units[2]),
-    ];
-    let amax0 = [
-        amin0[0] + wc(apo.size_units[0]),
-        amin0[1] + wc(apo.size_units[1]),
-        amin0[2] + wc(apo.size_units[2]),
-    ];
-    // World-Z flip (parity with JS flipZAxisCM): the aperture AABB is
-    // z-reflected so the camera placement below matches the flipped geometry.
-    let (amin, amax) = flip_z(amin0, amax0);
-    let ctr = [
-        (amin[0] + amax[0]) * 0.5,
-        (amin[1] + amax[1]) * 0.5,
-        (amin[2] + amax[2]) * 0.5,
-    ];
-    let dx = ctr[0] - src.centre[0];
-    let dz = ctr[2] - src.centre[1];
-    let len = (dx * dx + dz * dz).sqrt();
-    if len < 0.5 {
-        return Err("aperture sits at the area centre".to_string());
-    }
-    let dist = 6.0f32.min(len * 0.7);
-    // yaw=0 looks down -Z, +yaw turns toward -X: forward = (-sin y, 0, -cos y).
-    let cam = [ctr[0] + dx / len * dist, src.floor_y + EYE_HEIGHT, ctr[2] + dz / len * dist];
-    let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
-    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-
-    // Aperture silhouette: convex hull of the projected object AABB.
-    let mut pts: Vec<[f32; 2]> = Vec::with_capacity(8);
-    for i in 0..8u8 {
-        let p = [
-            if i & 1 != 0 { amax[0] } else { amin[0] },
-            if i & 2 != 0 { amax[1] } else { amin[1] },
-            if i & 4 != 0 { amax[2] } else { amin[2] },
-        ];
-        if let Some(s) = raster::project(&mvp, p, w, h) {
-            pts.push(s);
-        }
-    }
-    let hull = convex_hull(&pts);
-    if hull.len() < 3 {
-        return Err("aperture is not in front of the camera".to_string());
-    }
-
-    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
-
-    // Destination camera. P2 pose: inverse-transform the source camera into
-    // dest-local coordinates (portalDestTransform emulated on the camera).
-    // Falls back to the P1 bbox-centre sweep on dead entrance refs.
-    let dest = area_geo(gd, conn.target_area)?;
-    let (dpos, dyaw, pose) = match portal_pose(&src, &dest, conn, cam, yaw) {
-        Some(p) => (p.cam, p.yaw, p),
-        None => {
-            let dpos = [dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]];
-            let mut best = (0usize, 0usize, 0.0f32);
-            for &dy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
-                let dmv = raster::camera_mvp(dpos, dy, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-                let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
-                let (dcol, dgeo) = score_raster(&dr, dest.sky);
-                if (dcol, dgeo) > (best.0, best.1) {
-                    best = (dcol, dgeo, dy);
-                }
-            }
-            (dpos, best.2, PortalPose {
-                through_yaw: 0.0,
-                ref_yaw: 0.0,
-                rotation: 0.0,
-                note: "no-entrance",
-                cam: [0.0; 3],
-                yaw: 0.0,
-            })
-        }
-    };
-    let dmv = raster::camera_mvp(dpos, dyaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-    let dr = raster::render(&dest.tris, &dmv, dest.sky, w, h);
-
-    // Composite: blit destination pixels inside the silhouette.
-    let mut window_px = 0usize;
-    let mut dest_geom_px = 0usize;
-    let mut changed_px = 0usize;
-    let mut colours: std::collections::HashSet<[u8; 3]> = std::collections::HashSet::new();
-    for y in 0..h {
-        for x in 0..w {
-            if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, &hull) {
-                continue;
-            }
-            window_px += 1;
-            let i = (y * w + x) * 3;
-            let dp = [dr.rgb[i], dr.rgb[i + 1], dr.rgb[i + 2]];
-            if dp != [base.rgb[i], base.rgb[i + 1], base.rgb[i + 2]] {
-                changed_px += 1;
-                base.rgb[i] = dp[0];
-                base.rgb[i + 1] = dp[1];
-                base.rgb[i + 2] = dp[2];
-            }
-            if dp != dest.sky {
-                dest_geom_px += 1;
-                colours.insert(dp);
-            }
-        }
-    }
-    if window_px == 0 {
-        return Err("aperture projects to zero pixels".to_string());
-    }
-    Ok((
-        PortalOutcome {
-            src_area: src_area_id,
-            dest_area: conn.target_area,
-            obj_id: conn.object_id,
-            window_px,
-            dest_geom_px,
-            changed_px,
-            dest_colours: colours.len(),
-            dest_yaw: dyaw,
-            pose,
-        },
-        base,
-    ))
-}
-
-/// Shoelace polygon area.
-fn poly_area(p: &[[f32; 2]]) -> f32 {
-    let n = p.len();
-    if n < 3 {
-        return 0.0;
-    }
-    let mut a = 0.0;
-    for i in 0..n {
-        let j = (i + 1) % n;
-        a += p[i][0] * p[j][1] - p[j][0] * p[i][1];
-    }
-    a.abs() * 0.5
-}
-
-/// Sutherland–Hodgman clip of a 2D polygon against the screen rect
-/// [0, w] × [0, h]. Activation must measure VISIBLE area: an aperture
-/// entirely off-screen still projects a large hull (area 1.16 screens at
-/// x=-6400 measured on a2/o16) and must not activate.
-fn clip_poly_rect(poly: &[[f32; 2]], w: usize, h: usize) -> Vec<[f32; 2]> {
-    let wf = w as f32;
-    let hf = h as f32;
-    let mut out = poly.to_vec();
-    for edge in 0..4 {
-        if out.is_empty() {
-            break;
-        }
-        let mut inp = std::mem::take(&mut out);
-        let n = inp.len();
-        out.reserve(n + 1);
-        for i in 0..n {
-            let a = inp[i];
-            let b = inp[(i + 1) % n];
-            let da = edge_val(edge, a, wf, hf);
-            let db = edge_val(edge, b, wf, hf);
-            if da >= 0.0 {
-                out.push(a);
-            }
-            if (da >= 0.0) != (db >= 0.0) {
-                let t = da / (da - db);
-                out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]);
-            }
-        }
-    }
-    out
-}
-
-fn edge_val(edge: usize, p: [f32; 2], w: f32, h: f32) -> f32 {
-    match edge {
-        0 => p[0],      // x >= 0
-        1 => w - p[0],  // x <= w
-        2 => p[1],      // y >= 0
-        _ => h - p[1],  // y <= h
-    }
-}
-
-/// Portals active from `cam`/`yaw`: every cross-area connection whose
-/// aperture silhouette covers >= PORTAL_MIN_SCREEN_FRAC of the screen
-/// (vr-portals.js findActivePortalsIn activation), sorted small→large and
-/// capped at MAX_SIBLINGS. Projection-only — no destination rendering.
-fn scan_active_from(
-    objects: &[freescape_data::FObject],
-    scale: u8,
-    src_area_id: u8,
-    cam: [f32; 3],
-    yaw_deg: f32,
-    pitch_deg: f32,
-    fov_deg: f32,
-    aspect: f32,
-    w: usize,
-    h: usize,
-) -> Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> {
-    let mvp = raster::camera_mvp(cam, yaw_deg, pitch_deg, fov_deg, aspect, 0.1, 2000.0);
-    let wcs = |r: u8| freescape_data::world_coord(r, scale) as f32 / 32.0;
-    let mut out: Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> = Vec::new();
-    for c in freescape_data::object_connections(objects) {
-        if c.target_area == src_area_id {
-            continue;
-        }
-        let Some(apo) = objects.iter().find(|o| o.id == c.object_id) else {
-            continue;
-        };
-        let dmin0 = [
-            wcs(apo.pos_units[0]),
-            wcs(apo.pos_units[1]),
-            wcs(apo.pos_units[2]),
-        ];
-        let dmax0 = [
-            dmin0[0] + wcs(apo.size_units[0]),
-            dmin0[1] + wcs(apo.size_units[1]),
-            dmin0[2] + wcs(apo.size_units[2]),
-        ];
-        // World-Z flip (parity with JS flipZAxisCM): the projected aperture
-        // silhouette uses the flipped AABB.
-        let (dmin, dmax) = flip_z(dmin0, dmax0);
-        let mut pts: Vec<[f32; 2]> = Vec::with_capacity(8);
-        for i in 0..8u8 {
-            let p = [
-                if i & 1 != 0 { dmax[0] } else { dmin[0] },
-                if i & 2 != 0 { dmax[1] } else { dmin[1] },
-                if i & 4 != 0 { dmax[2] } else { dmin[2] },
-            ];
-            if let Some(s) = raster::project(&mvp, p, w, h) {
-                pts.push(s);
-            }
-        }
-        let hull = convex_hull(&pts);
-        if hull.len() < 3 {
-            continue;
-        }
-        // Activation measures the VISIBLE part of the silhouette.
-        let clipped = clip_poly_rect(&hull, w, h);
-        let frac = poly_area(&clipped) / (w * h) as f32;
-        if frac < PORTAL_MIN_SCREEN_FRAC {
-            continue;
-        }
-        out.push((frac, c, hull));
-    }
-    out.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    out.truncate(MAX_SIBLINGS);
-    out
-}
-
-/// Headless convenience: the smoke/rasterizer scan at fov 70, pitch 0.
-fn scan_active_portals(
-    src: &AreaGeo,
-    cam: [f32; 3],
-    yaw: f32,
-    w: usize,
-    h: usize,
-) -> Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> {
-    scan_active_from(
-        &src.objects,
-        src.scale,
-        src.area_id,
-        cam,
-        yaw,
-        0.0,
-        70.0,
-        w as f32 / h as f32,
-        w,
-        h,
-    )
-}
-
-/// Candidate viewpoints for the sibling scan: room centre at 8 yaws, plus
-/// one door-approach viewpoint per connection (stand between the area
-/// centre and the aperture, facing it — the gameplay moment where a
-/// doorway actually reaches the activation fraction).
-fn portal_viewpoints(src: &AreaGeo) -> Vec<([f32; 3], f32)> {
-    let mut vps = Vec::new();
-    let cam0 = [src.centre[0], src.floor_y + EYE_HEIGHT, src.centre[1]];
-    for &yy in &[0.0f32, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0] {
-        vps.push((cam0, yy));
-    }
-    let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-    for c in freescape_data::object_connections(&src.objects) {
-        if c.target_area == src.area_id {
-            continue;
-        }
-        let Some(apo) = src.objects.iter().find(|o| o.id == c.object_id) else {
-            continue;
-        };
-        let amin0 = [
-            wcs(apo.pos_units[0]),
-            wcs(apo.pos_units[1]),
-            wcs(apo.pos_units[2]),
-        ];
-        let amax0 = [
-            amin0[0] + wcs(apo.size_units[0]),
-            amin0[1] + wcs(apo.size_units[1]),
-            amin0[2] + wcs(apo.size_units[2]),
-        ];
-        // World-Z flip (parity with JS flipZAxisCM): the door-approach
-        // viewpoint is placed in the flipped frame like the rest of the world.
-        let (amin, amax) = flip_z(amin0, amax0);
-        let ctr = [
-            (amin[0] + amax[0]) * 0.5,
-            (amin[1] + amax[1]) * 0.5,
-            (amin[2] + amax[2]) * 0.5,
-        ];
-        let dx = ctr[0] - src.centre[0];
-        let dz = ctr[2] - src.centre[1];
-        let len = (dx * dx + dz * dz).sqrt();
-        if len < 0.5 {
-            continue;
-        }
-        let dist = 6.0f32.min(len * 0.7);
-        // Pinned to the historical eye height (3.5): the headless activation
-        // goldens (e.g. frac 0.325) were measured at that camera. Player
-        // stance height changed (turn 16: halved) but these projection
-        // reference viewpoints must stay comparable across builds.
-        let cam = [
-            ctr[0] + dx / len * dist,
-            src.floor_y + 3.5,
-            ctr[2] + dz / len * dist,
-        ];
-        let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
-        vps.push((cam, yaw));
-    }
-    vps
-}
-
-/// Render one area from `cam`/`yaw` INCLUDING nested portals: every active
-/// aperture is blitted with a recursively rendered destination (depth-
-/// limited, cycle-guarded by `visited`, bounded by `budget`). This is the
-/// headless mirror of the JS stencil pipeline's recursion (positionDestGroup
-/// before searching children).
-fn render_scene(
-    gd: &GameData,
-    src: &AreaGeo,
-    cam: [f32; 3],
-    yaw: f32,
-    w: usize,
-    h: usize,
-    depth: usize,
-    visited: &mut Vec<u8>,
-    budget: &mut usize,
-) -> raster::Raster {
-    let mvp = raster::camera_mvp(cam, yaw, 0.0, 70.0, w as f32 / h as f32, 0.1, 2000.0);
-    let mut base = raster::render(&src.tris, &mvp, src.sky, w, h);
-    if depth == 0 || *budget == 0 {
-        return base;
-    }
-    visited.push(src.area_id);
-    let active = scan_active_portals(src, cam, yaw, w, h);
-    for (frac, c, hull) in &active {
-        if *budget == 0 {
-            break;
-        }
-        if visited.contains(&c.target_area) {
-            continue; // cycle guard: A→B→A must not recurse forever
-        }
-        let Ok(dest) = area_geo(gd, c.target_area) else {
-            continue;
-        };
-        // P2 pose; dead-entrance fallback stands at the dest centre facing
-        // +… (all 275 entrances resolve via the merged set in practice).
-        let (dpos, dyaw) = match portal_pose(src, &dest, c, cam, yaw) {
-            Some(p) => (p.cam, p.yaw),
-            None => ([dest.centre[0], dest.floor_y + EYE_HEIGHT, dest.centre[1]], 0.0),
-        };
-        *budget = budget.saturating_sub(1);
-        let dr = render_scene(gd, &dest, dpos, dyaw, w, h, depth - 1, visited, budget);
-        for y in 0..h {
-            for x in 0..w {
-                if !point_in_poly(x as f32 + 0.5, y as f32 + 0.5, hull) {
-                    continue;
-                }
-                let i = (y * w + x) * 3;
-                base.rgb[i] = dr.rgb[i];
-                base.rgb[i + 1] = dr.rgb[i + 1];
-                base.rgb[i + 2] = dr.rgb[i + 2];
-            }
-        }
-        let _ = frac;
-    }
-    visited.pop();
-    base
-}
-
-/// `--render-portal <src> --siblings [--sweep]`: every activatable aperture
-/// blitted with its posed destination (small→large so bigger/nearer windows
-/// end up on top). Viewpoints: room centre + door approaches, best one wins.
-/// `--sweep` reports the off-axis stability curve.
-fn render_portal_siblings(src_area_id: u8, w: usize, h: usize, out_path: &str, sweep: bool) -> i32 {
-    let gd = load_game_data();
-    let src = match area_geo(&gd, src_area_id) {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!("render-portal: {}", e);
-            return 1;
-        }
-    };
-    // Pick the viewpoint showing the most active portals.
-    let mut best_vp: Option<([f32; 3], f32)> = None;
-    let mut active: Vec<(f32, freescape_data::ObjectConnection, Vec<[f32; 2]>)> = Vec::new();
-    let mut best_score = (0usize, 0.0f32);
-    for vp in portal_viewpoints(&src) {
-        let act = scan_active_portals(&src, vp.0, vp.1, w, h);
-        let score = (act.len(), act.iter().map(|a| a.0).sum::<f32>());
-        if best_vp.is_none() || score > best_score {
-            best_vp = Some(vp);
-            best_score = score;
-            active = act;
-        }
-    }
-    let (cam, yaw) = best_vp.unwrap_or(([src.centre[0], src.floor_y + EYE_HEIGHT, src.centre[1]], 0.0));
-    for (frac, c, _hull) in &active {
-        println!(
-            "render-portal-sib: dest {} via obj {} frac {:.3}",
-            c.target_area, c.object_id, frac
-        );
-    }
-    let mut visited = Vec::new();
-    let mut budget = PORTAL_RENDER_BUDGET;
-    let base = render_scene(&gd, &src, cam, yaw, w, h, NESTED_MAX_DEPTH, &mut visited, &mut budget);
-    if let Err(e) = base.save_bmp(out_path) {
-        eprintln!("render-portal: write {}: {}", out_path, e);
-        return 1;
-    }
-    println!(
-        "render-portal-sib: area {} yaw {} -> {} active portals, depth<={}, scene renders {} of {} ({}x{})",
-        src_area_id, yaw, active.len(), NESTED_MAX_DEPTH,
-        PORTAL_RENDER_BUDGET - budget + 1, PORTAL_RENDER_BUDGET + 1, w, h
-    );
-    if sweep {
-        for dy in [-25.0f32, -20.0, -15.0, -10.0, -5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0] {
-            let n = scan_active_portals(&src, cam, yaw + dy, w, h).len();
-            println!("render-portal-sweep: yaw {:+.0} -> {} active", dy, n);
-        }
-    }
-    if active.is_empty() {
-        1
-    } else {
-        0
-    }
-}
-
-/// `--render-portal [src] [--to dest] [--out file.bmp] [--w --h]`: render
-/// one doorway with its destination visible through the aperture.
-fn render_portal() -> i32 {
-    let args: Vec<String> = std::env::args().collect();
-    let mut src_area: Option<u8> = None;
-    let mut want_dest: Option<u8> = None;
-    let mut out = String::from("render_portal.bmp");
-    let mut w = 640usize;
-    let mut h = 480usize;
-    let mut siblings = false;
-    let mut sweep = false;
-    let mut i = 0;
-    while i < args.len() {
-        let a = args[i].as_str();
-        if a == "--render-portal" {
-            if i + 1 < args.len() {
-                if let Ok(id) = args[i + 1].parse::<u8>() {
-                    src_area = Some(id);
-                    i += 1;
-                }
-            }
-        } else if a == "--to" && i + 1 < args.len() {
-            if let Ok(id) = args[i + 1].parse::<u8>() {
-                want_dest = Some(id);
-                i += 1;
-            }
-        } else if a == "--out" && i + 1 < args.len() {
-            out = args[i + 1].clone();
-            i += 1;
-        } else if a == "--w" && i + 1 < args.len() {
-            w = args[i + 1].parse().unwrap_or(w);
-            i += 1;
-        } else if a == "--h" && i + 1 < args.len() {
-            h = args[i + 1].parse().unwrap_or(h);
-            i += 1;
-        } else if a == "--siblings" {
-            siblings = true;
-        } else if a == "--sweep" {
-            sweep = true;
-        }
-        i += 1;
-    }
-    let gd = load_game_data();
-    let want = src_area.unwrap_or(gd.db.start_area);
-    if siblings {
-        return render_portal_siblings(want, w, h, &out, sweep);
-    }
-    match portal_pipeline(&gd, want, want_dest, w, h) {
-        Ok((o, img)) => {
-            if let Err(e) = img.save_bmp(&out) {
-                eprintln!("render-portal: write {}: {}", out, e);
-                return 1;
-            }
-            println!(
-                "render-portal: area {} -> area {} via obj {} (window {} px, dest-geometry {} px, changed {} px, {} dest colours)",
-                o.src_area, o.dest_area, o.obj_id, o.window_px, o.dest_geom_px, o.changed_px, o.dest_colours
-            );
-            println!(
-                "render-portal-pose: {} through={} ref={} R={} dest_cam=[{:.1},{:.1},{:.1}] dest_yaw={:.1}",
-                o.pose.note, o.pose.through_yaw, o.pose.ref_yaw, o.pose.rotation,
-                o.pose.cam[0], o.pose.cam[1], o.pose.cam[2], o.dest_yaw
-            );
-            if o.dest_geom_px > 0 {
-                0
-            } else {
-                eprintln!("render-portal: WARNING: no destination geometry in the window");
-                1
-            }
-        }
-        Err(e) => {
-            eprintln!("render-portal: {}", e);
-            1
-        }
-    }
-}
-
-/// `--portal-stats`: travel-rotation histogram R over every connection, the
-/// oracle for the P2 pose port. Field-note B148 measured the JS reference at
-/// -90:79, 0:59, 90:59, 180:60 (257 reciprocal doorways of 262 portals).
-fn portal_stats() -> i32 {
-    let gd = load_game_data();
-    let mut hist = [0i32; 4]; // -90, 0, 90, 180
-    let mut off_grid = 0usize;
-    let mut off_grid_rots: Vec<f32> = Vec::new();
-    let mut same_area = 0usize;
-    let mut dead = 0usize;
-    let mut no_apo = 0usize;
-    let mut geo = 0usize;
-    let mut ent_fb = 0usize;
-    for a in gd.db.areas.iter() {
-        if a.area_id == 255 {
-            continue;
-        }
-        let src = match area_geo(&gd, a.area_id) {
-            Ok(s) => s,
-            Err(_) => continue,
-        };
-        for c in freescape_data::object_connections(&src.objects) {
-            if c.target_area == a.area_id {
-                same_area += 1;
-                continue;
-            }
-            let dest = match area_geo(&gd, c.target_area) {
-                Ok(d) => d,
-                Err(_) => {
-                    dead += 1;
-                    continue;
-                }
-            };
-            let apo = match src.objects.iter().find(|o| o.id == c.object_id) {
-                Some(o) => o,
-                None => {
-                    no_apo += 1;
-                    continue;
-                }
-            };
-            // Camera placement mirrors portal_pipeline: stand between the
-            // area centre and the aperture, looking at it.
-            let wcc = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-            let amin0 = [
-                wcc(apo.pos_units[0]),
-                wcc(apo.pos_units[1]),
-                wcc(apo.pos_units[2]),
-            ];
-            let amax0 = [
-                amin0[0] + wcc(apo.size_units[0]),
-                amin0[1] + wcc(apo.size_units[1]),
-                amin0[2] + wcc(apo.size_units[2]),
-            ];
-            // World-Z flip (parity with JS flipZAxisCM): the viewpoint
-            // placement below must match the flipped geometry portal_pose uses.
-            let (amin, amax) = flip_z(amin0, amax0);
-            let ctr = [
-                (amin[0] + amax[0]) * 0.5,
-                (amin[1] + amax[1]) * 0.5,
-                (amin[2] + amax[2]) * 0.5,
-            ];
-            let dx = ctr[0] - src.centre[0];
-            let dz = ctr[2] - src.centre[1];
-            let len = (dx * dx + dz * dz).sqrt();
-            let cam = if len < 0.5 {
-                [ctr[0], src.floor_y + EYE_HEIGHT, ctr[2]]
-            } else {
-                let dist = 6.0f32.min(len * 0.7);
-                [
-                    ctr[0] + dx / len * dist,
-                    src.floor_y + EYE_HEIGHT,
-                    ctr[2] + dz / len * dist,
-                ]
-            };
-            let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
-            match portal_pose(&src, &dest, &c, cam, yaw) {
-                Some(p) => {
-                    if p.note == "geometry" {
-                        geo += 1;
-                    } else {
-                        ent_fb += 1;
-                    }
-                    // Normalise into (-180, 180] first: 270 == -90 and
-                    // -270 == 90, both grid-aligned — bucketing the raw
-                    // angle pushed them into off-grid.
-                    let mut r = p.rotation % 360.0;
-                    if r > 180.0 {
-                        r -= 360.0;
-                    }
-                    if r <= -180.0 {
-                        r += 360.0;
-                    }
-                    let q = (r / 90.0).round() * 90.0;
-                    if (r - q).abs() < 1.0 {
-                        match q as i32 {
-                            -90 => hist[0] += 1,
-                            0 => hist[1] += 1,
-                            90 => hist[2] += 1,
-                            180 => hist[3] += 1,
-                            _ => off_grid += 1,
-                        }
-                    } else {
-                        off_grid += 1;
-                        off_grid_rots.push(p.rotation);
-                    }
-                }
-                None => dead += 1,
-            }
-        }
-    }
-    println!(
-        "portal-stats: connections: same-area {} dead/no-entrance {} aperture-missing {}",
-        same_area, dead, no_apo
-    );
-    println!(
-        "portal-stats: refYaw resolved: geometry {} entrance-fallback {}",
-        geo, ent_fb
-    );
-    println!(
-        "portal-stats: R histogram  -90:{}  0:{}  90:{}  180:{}  off-grid {}",
-        hist[0], hist[1], hist[2], hist[3], off_grid
-    );
-    // Honest comparison: the B148 reference (257) matches our GRID-ONLY total
-    // exactly (271 - 14). The off-grid ones are entrance-fallback yaws at
-    // 5-degree granularity (parser rot[i] = 5*sizeUnits[i], mapCastleYaw port
-    // verified byte-identical vs vr-render.js) — data-driven, the reference
-    // histogram evidently did not count them.
-    let grid_total: usize = hist.iter().map(|&x| x as usize).sum();
-    println!(
-        "portal-stats: grid-only {} vs B148 total 257 {}  (off-grid rots: {:?})",
-        grid_total,
-        if grid_total == 257 { "MATCH" } else { "differ" },
-        off_grid_rots
-    );
-    println!("portal-stats: B148 reference  -90:79  0:59  90:59  180:60");
-    0
-}
-
 /// `--headless` with a bot flag: the same game systems without window and GPU, one fixed
 /// 1/60 s step per update and no waiting in between. After the first update only `First`
 /// (time) and `Update` (the game) run; layout, transforms and the like draw nothing here.
@@ -9289,6 +7306,11 @@ fn headless_plugins(app: &mut App) {
     });
 }
 
+/// A `--smoke*` or `--render*` argument, for when no mode has taken it.
+fn unknown_headless_mode(mut args: impl Iterator<Item = String>) -> Option<String> {
+    args.find(|a| a.starts_with("--smoke") || a.starts_with("--render"))
+}
+
 fn main() {
     println!(
         "freescape-engine v{} (build {})",
@@ -9330,20 +7352,49 @@ fn main() {
     if std::env::args().any(|a| a == "--render-view") {
         std::process::exit(render_view());
     }
-    // --render-portal: P1/P2 single-doorway texture blit, headless.
-    if std::env::args().any(|a| a == "--render-portal") {
-        std::process::exit(render_portal());
+    // --render-portals [dir]: pictures through doorways and what they cost, on
+    // the real renderer but without a window.
+    if std::env::args().any(|a| a == "--render-portals") {
+        std::process::exit(portals::harness::render_portals());
     }
-    // --portal-stats: travel-rotation histogram over every connection,
-    // compared against field-note B148 (-90:79, 0:59, 90:59, 180:60).
+    // --portal-stats: every doorway that is open at the start of the game.
     if std::env::args().any(|a| a == "--portal-stats") {
-        std::process::exit(portal_stats());
+        std::process::exit(portals::harness::portal_stats());
     }
 
-    // XR (milestone 4, feature-gated): bevy_mod_openxr (PR #212) wraps the
-    // plugin group and pipelined rendering is disabled — XR view poses must
-    // be fresh at render time (upstream example rationale). Session graphics
-    // are Vulkan-only on this PR (d3d12 path commented out upstream).
+    if std::env::args().any(|a| a == "--headless") {
+        let mut app = App::new();
+        headless_plugins(&mut app);
+        add_game(&mut app);
+        app.insert_resource(BotState::from_args().unwrap());
+        app.run();
+        return;
+    }
+
+    // --xr / FREESCAPE_XR=1: play in a headset. Without it, or without a
+    // headset, the game is the plain desktop game.
+    let want_xr = std::env::args().any(|a| a == "--xr")
+        || std::env::var("FREESCAPE_XR").is_ok_and(|v| v != "0");
+    #[cfg(feature = "xr")]
+    {
+        // Headless checks of the VR code; neither opens a window nor
+        // contacts the OpenXR runtime in use.
+        if std::env::args().any(|a| a == "--smoke-xr") {
+            std::process::exit(xr::harness::smoke_fallback());
+        }
+        if std::env::args().any(|a| a == "--render-vr") {
+            std::process::exit(xr::harness::render_vr());
+        }
+    }
+    // A headless mode this build does not have must not open the game window.
+    if let Some(flag) = unknown_headless_mode(std::env::args().skip(1)) {
+        eprintln!("{flag}: this build has no such mode (VR modes need --features xr)");
+        std::process::exit(2);
+    }
+    #[cfg(not(feature = "xr"))]
+    if want_xr {
+        eprintln!("--xr: this build has no VR support (build with --features xr). Starting the desktop game.");
+    }
     let window_plugin = WindowPlugin {
         primary_window: Some(Window {
             title: "FreescapeBevy — milestone 2b/3".into(),
@@ -9369,40 +7420,33 @@ fn main() {
         }),
         ..default()
     };
-    #[cfg(feature = "xr")]
-    let plugins = bevy_mod_openxr::add_xr_plugins(
-        DefaultPlugins
-            .build()
-            .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>()
-            .set(window_plugin),
-    );
-    #[cfg(not(feature = "xr"))]
-    let plugins = DefaultPlugins.set(window_plugin);
-
     let mut app = App::new();
-    let headless = std::env::args().any(|a| a == "--headless");
-    if headless {
-        headless_plugins(&mut app);
-    } else {
-        app.add_plugins(plugins);
-    }
-    app.add_plugins(checker::CheckerPlugin);
     #[cfg(feature = "xr")]
-    // Default session config: OPAQUE blend + Rgba8UnormSrgb — right for an
-    // opaque 3D game (the upstream example's ALPHA_BLEND/ADDITIVE list is
-    // for AR passthrough). EnvironmentBlendMode is NOT re-exported by the
-    // crate (its `pub use openxr::*` re-exports the internal module), so
-    // staying on the default avoids importing the openxr crate directly.
-    app.insert_resource(bevy_mod_openxr::resources::OxrSessionConfig::default());
-    app.add_systems(Startup, (setup, border_overlay_ui))
+    if want_xr {
+        xr::add_default_plugins(&mut app, window_plugin);
+    } else {
+        app.add_plugins(DefaultPlugins.set(window_plugin));
+    }
+    #[cfg(not(feature = "xr"))]
+    app.add_plugins(DefaultPlugins.set(window_plugin));
+    add_game(&mut app);
+    app.insert_resource(BotState::from_args().unwrap_or_else(|| BotState::new(false, 0.0)));
+    app.run();
+}
+
+/// Everything of the game that does not depend on how the app is shown.
+fn add_game(app: &mut App) {
+    app.init_resource::<control::ControlIntent>();
+    app.add_plugins(portals::WorldPlugin);
+    app.add_systems(Startup, (setup, border_overlay_ui, warm_up_tracer))
         .add_systems(
             Update,
             (
                 bot_tick,
                 intro_update,
                 intro_visibility,
-                tick_group_anims,
-                tick_sensors,
+                tick_group_anims.run_if(control::not_paused),
+                tick_sensors.run_if(control::not_paused),
                 tick_tracers,
             ),
         )
@@ -9411,9 +7455,6 @@ fn main() {
             (
                 tick_crosshair_flash,
                 version_title,
-                portal_activation,
-                portal_render,
-                tick_aperture_offset,
                 hud_message_update,
                 status_update,
                 p2_widgets_update,
@@ -9423,8 +7464,7 @@ fn main() {
                 // Bot flags must be set before movement reads them:
                 // otherwise the first frame in a fresh area moves with
                 // the previous area's fwd=true and fires spawn triggers.
-                .add_systems(Update, player_control.after(bot_tick))
-        .add_systems(Update, (cam_pose_write, skybox_follow, skybox_outdoor_gate).chain())
+                .add_systems(Update, player_control.after(bot_tick).run_if(control::not_paused))
         .add_systems(Update, sync_main_viewport)
         // camera_system (PostUpdate) recomputes aspect_ratio from the
         // viewport pixel size (240x121 -> 1.983). ScummVM's projection
@@ -9436,7 +7476,7 @@ fn main() {
             PostUpdate,
             force_view_aspect.after(bevy::camera::CameraUpdateSystems),
         )
-        .add_systems(Update, rebuild_area_meshes.after(player_control));
+        .add_systems(Update, refresh_sky.after(player_control));
 
     // TEMP DIAG (FREESCAPE_DIAG=1): Bevy's own GPU screenshot ~5 s after
     // boot, saved to shots/ — separates renderer output from screen-capture
@@ -9448,9 +7488,6 @@ fn main() {
         app.add_systems(Update, diag_screenshot_trigger);
         app.add_observer(diag_save_bmp);
     }
-
-    app.insert_resource(BotState::from_args().unwrap_or_else(|| BotState::new(false, 0.0)));
-    app.run();
 }
 
 /// One-shot: request a primary-window screenshot at t>5 s (FREESCAPE_DIAG).
@@ -9618,6 +7655,14 @@ mod tests {
     /// above ceiling slab 152). walkable_top_aabb must keep the plate
     /// at zero x-extent so a player offset from the plane is not
     /// supported, while a real cube slab still is.
+    #[test]
+    fn a_missing_headless_mode_never_opens_the_window() {
+        let find = |args: &[&str]| unknown_headless_mode(args.iter().map(|a| a.to_string()));
+        assert_eq!(find(&["--smoke-reach"]).as_deref(), Some("--smoke-reach"));
+        assert_eq!(find(&["--xr", "--render-vr", "0"]).as_deref(), Some("--render-vr"));
+        assert_eq!(find(&["--xr", "--bot", "60"]), None);
+    }
+
     #[test]
     fn walkable_top_excludes_plate_edges() {
         let plate = FObject {
@@ -10379,62 +8424,6 @@ mod tests {
         assert_eq!(gs.keys_collected.len(), 2);
     }
 
-    /// The Bevy activation must reproduce the verified headless result:
-    /// area 2's door-approach viewpoint activates obj 1 at frac ≈ 0.325
-    /// (640×480, fov 70, pitch 0). Same math drives the Bevy system.
-    #[test]
-    fn activation_matches_headless_a2() {
-        let gd = load_game_data();
-        let src = area_geo(&gd, 2).expect("area 2 loads");
-        // Replicate portal_viewpoints' door-approach placement for obj 1.
-        let apo = src.objects.iter().find(|o| o.id == 1).expect("obj 1");
-        let wcs = |r: u8| freescape_data::world_coord(r, src.scale) as f32 / 32.0;
-        let amin0 = [
-            wcs(apo.pos_units[0]),
-            wcs(apo.pos_units[1]),
-            wcs(apo.pos_units[2]),
-        ];
-        let amax0 = [
-            amin0[0] + wcs(apo.size_units[0]),
-            amin0[1] + wcs(apo.size_units[1]),
-            amin0[2] + wcs(apo.size_units[2]),
-        ];
-        // The world is Z-flipped (parity with JS flipZAxisCM): the
-        // door-approach viewpoint is placed in the flipped frame. src.centre
-        // is flipped (area_geo) and scan_active_from flips the aperture, so
-        // frac stays mirror-invariant.
-        let (amin, amax) = flip_z(amin0, amax0);
-        let ctr = [
-            (amin[0] + amax[0]) * 0.5,
-            (amin[1] + amax[1]) * 0.5,
-            (amin[2] + amax[2]) * 0.5,
-        ];
-        let dx = ctr[0] - src.centre[0];
-        let dz = ctr[2] - src.centre[1];
-        let len = (dx * dx + dz * dz).sqrt();
-        let dist = 6.0f32.min(len * 0.7);
-        // Pinned to the historical eye height (3.5): the headless activation
-        // goldens (e.g. frac 0.325) were measured at that camera. Player
-        // stance height changed (turn 16: halved) but these projection
-        // reference viewpoints must stay comparable across builds.
-        let cam = [
-            ctr[0] + dx / len * dist,
-            src.floor_y + 3.5,
-            ctr[2] + dz / len * dist,
-        ];
-        let yaw = (-(ctr[0] - cam[0])).atan2(-(ctr[2] - cam[2])).to_degrees();
-        let act = scan_active_from(
-            &src.objects, src.scale, src.area_id, cam, yaw, 0.0, 70.0,
-            640.0 / 480.0, 640, 480,
-        );
-        let found = act.iter().find(|(_, c, _)| c.object_id == 1);
-        let (frac, _, _) = found.expect("obj 1 must activate at the door-approach viewpoint");
-        assert!(
-            (frac - 0.325).abs() < 0.05,
-            "frac {} should be ≈ 0.325 (headless reference)",
-            frac
-        );
-    }
     /// Regression (2026-12-24, N09 playtest): the first session used to
     /// spawn at the bounding-box centre of area 1 — on top of the water
     /// plate (obj 3), whose Collided program drowns the player instantly

@@ -17,8 +17,9 @@ The campaign is functionally complete headless:
 - First-person movement with collision, crawl stance, animation-aware solids
 - All FCL opcodes classified; VM semantics follow ScummVM
   (`instruction.cpp`); vars grow on demand like ScummVM's unbounded map
-- Doors/portals: nav reachability 103/104 + the win area; texture-quad
-  see-through rendering of destination areas in Bevy
+- Doors/portals: nav reachability 103/104 + the win area; open
+  doorways show the live room behind them, up to 4 doorways deep, on the
+  desktop and in both VR eyes (`FREESCAPE_PORTALS=0` switches this off)
 - Sensors, ghosts, spirit death, ACTIVATED (F) interactions, win/lose states
 - HUD: status line (keys/shield/spirits/score) + message band, EGA palette
 
@@ -52,6 +53,14 @@ cargo build --release -p freescape-engine --no-default-features --features x11
 # Tests (golden data + VM + engine unit tests):
 cargo test --workspace
 ```
+
+VR (OpenXR, experimental): build with `--features xr` and start with `--xr`
+(or `FREESCAPE_XR=1`). Without the switch, or without a headset, it is the
+desktop game. Left stick walks (hold the grip to run), right stick turns, right
+trigger shoots, B uses, X cycles crawl/walk/run, Y opens the menu; the right grip
+at the hip puts the weapon away. `--smoke-xr` and `--render-vr [area] [dir]`
+check the VR code without a headset (the latter needs a GPU and saves pictures);
+`--render-portals [dir]` does the same for the view through doorways.
 
 Run from the repo root (it finds `tests/data/CMEDF` + `CMLE`), or install with
 a `data/` directory next to the binary.

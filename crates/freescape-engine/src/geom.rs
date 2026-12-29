@@ -336,7 +336,7 @@ pub fn build_area(
     remaps: &[(u8, u8)],
 ) {
     // NOTE: no file-flag skip here. Runtime visibility (obj_states, which
-    // starts from the file flags) is the caller's filter — build_area_meshes
+    // starts from the file flags) is the caller's filter — portals::surface::area_mesh
     // and the headless raster modes all gate on it. Skipping 0x80 objects
     // inside build_area meant FCL-revealed geometry (drawbridge slab 16 and
     // frame bars 21/22, turn 16) never rendered after its reveal.

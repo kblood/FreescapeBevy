@@ -368,11 +368,17 @@ the arming step must live elsewhere (global blocks / other areas' effects);
 trace every VIS/TOGVIS targeting 36 next turn. The west door (id 51,
 group 38-40/51-54) opens on Collided when shield >= 23 — different door.
 
-### Portal see-through deferred (turn 85)
+### See-through portals (on by default)
 
-User directive: the see-through portal feature waits until the core route
-works. `portal_activation` returns early unless `FREESCAPE_PORTALS=1`; the
-aperture/destination-camera code stays for the later milestone.
+`src/portals.rs` draws the player's room and every room seen through an open
+doorway, in one pass: far rooms are ordinary meshes posed at the doorway, and
+`portals/world.wesl` cuts them per pixel along the view ray, so desktop and both
+XR eyes need nothing extra. `FREESCAPE_PORTALS=0` switches it off. Meshes and
+doorways follow `GameState` (`obj_states`, group animations, colour remaps) by
+themselves; game code never has to announce a change. Walking through is the
+game's own trigger rule, portals only draw. Checks: `portals/tests.rs`, `--smoke`,
+`--portal-stats`, and `--render-portals [dir]` (needs a GPU; saves pictures to
+look at and measures the cost).
 
 ### Gate design (turn 85, user-stated)
 
@@ -483,10 +489,7 @@ Launching".
   Timeout goes to area+global conditions only.
 - **Reference ports use stencil portals, not render targets** — the JS/Three.js
   port (and ScummVM) render see-through views via stencil masks into the same
-  framebuffer, so their UV conventions do NOT transfer to our Bevy
-  `RenderTarget::Image`-on-a-quad approach. The portal quad's Y orientation is
-  a Bevy-implementation question only; settle it empirically at the first
-  playtest (one-line fix: `v → 1−v` in `quad_mesh()` if flipped).
+  framebuffer. Ours needs neither: see "See-through portals" above.
 
 ## Milestones
 

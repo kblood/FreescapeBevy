@@ -306,29 +306,3 @@ pub fn render(
     }
     r
 }
-
-/// Project a world point to screen pixels (x right, y down — same row
-/// convention as `Raster::rgb`). `None` when the point is behind the near
-/// plane, so callers can reject degenerate/invisible quads.
-pub fn project(mvp: &Mat4, p: [f32; 3], w_px: usize, h_px: usize) -> Option<[f32; 2]> {
-    let c = xform(mvp, [p[0], p[1], p[2], 1.0]);
-    if c[3] <= 0.001 {
-        return None;
-    }
-    let ndc_x = c[0] / c[3];
-    let ndc_y = c[1] / c[3];
-    let sx = (ndc_x * 0.5 + 0.5) * w_px as f32;
-    let sy = (1.0 - (ndc_y * 0.5 + 0.5)) * h_px as f32;
-    if !sx.is_finite() || !sy.is_finite() {
-        return None;
-    }
-    // Clamp far-off-screen projections: points hugging the camera plane
-    // project to enormous coordinates that made downstream hulls
-    // NaN/degenerate (whole-screen aperture measured 0 window px). The
-    // clamp keeps the silhouette directionally right for the visible part.
-    let lim = 10.0;
-    Some([
-        sx.clamp(-lim * w_px as f32, (lim + 1.0) * w_px as f32),
-        sy.clamp(-lim * h_px as f32, (lim + 1.0) * h_px as f32),
-    ])
-}
