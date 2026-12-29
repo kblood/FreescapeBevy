@@ -1592,7 +1592,11 @@ ud af Collided-GOTO-volumener, manuel Collided-fyring for usynlige
 triggere, lige-linje-fallback når grid'et er forseglet.
 
 Kørsel: `CARGO_TARGET_DIR="$PWD/target/fixbuild" cargo build --release -p freescape-engine`
-derefter `./target/fixbuild/release/freescape-engine.exe --bot-complete 900`.
+derefter `./target/fixbuild/release/freescape-engine.exe --bot-complete 240 --headless`.
+
+`--headless` (2026-12-29): same game systems on one thread, without window and GPU, at a fixed
+1/60 s step. 3-4 s on a busy PC instead of 6-7 minutes with a hidden window; the log is identical
+line for line, and so are repeated runs.
 
 ## Six rule fixes found by the Blood port (2026-12-29)
 

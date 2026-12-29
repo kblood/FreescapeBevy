@@ -93,6 +93,11 @@ cargo build -p freescape-engine --features xr
 ./target/debug/freescape-engine --smoke-exec-all      # all programs, real data
 ./target/debug/freescape-engine --render-view         # headless area render (BMP)
 ./target/debug/freescape-engine --smoke-spawn-audit  # spawn safety: first-session hard gate + lethal-overlap info
+
+# Bot, headless: no window, no GPU, fixed 1/60 s step, about 1 s of CPU for the whole
+# game. Two runs of a build are identical, so one run is enough. Exit 0 = GAME WON.
+# Works with --bot-complete, --bot, --gate-test and --gate-walk; does not test drawing.
+./target/debug/freescape-engine --bot-complete 240 --headless
 ```
 
 ### Visual verification: GPU readback is the truth, DWM capture is not

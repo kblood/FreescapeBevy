@@ -9246,6 +9246,49 @@ fn portal_stats() -> i32 {
     0
 }
 
+/// `--headless` with a bot flag: the same game systems without window and GPU, one fixed
+/// 1/60 s step per update and no waiting in between. After the first update only `First`
+/// (time) and `Update` (the game) run; layout, transforms and the like draw nothing here.
+/// One thread: no hand-overs between threads, which are slow on a busy machine, and the
+/// systems always run in the same order, so two runs of the same build are identical.
+fn headless_plugins(app: &mut App) {
+    use bevy::ecs::schedule::SingleThreadedExecutor;
+    if BotState::from_args().is_none() {
+        eprintln!("--headless needs --bot-complete, --bot, --gate-test or --gate-walk");
+        std::process::exit(2);
+    }
+    let step = std::time::Duration::from_micros(16_667);
+    app.add_plugins(
+        DefaultPlugins
+            .build()
+            .disable::<bevy::winit::WinitPlugin>()
+            .set(TaskPoolPlugin { task_pool_options: TaskPoolOptions::with_num_threads(1) })
+            .set(bevy::render::RenderPlugin {
+                render_creation: bevy::render::settings::WgpuSettings { backends: None, ..default() }.into(),
+                ..default()
+            }),
+    )
+    .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(step))
+    .edit_schedule(First, |s| {
+        s.set_executor(SingleThreadedExecutor::new());
+    })
+    .edit_schedule(Update, |s| {
+        s.set_executor(SingleThreadedExecutor::new());
+    })
+    .set_runner(|mut app| {
+        app.finish();
+        app.cleanup();
+        app.update();
+        // The bot ends the process itself: won, or out of time.
+        loop {
+            let world = app.world_mut();
+            world.run_schedule(First);
+            world.run_schedule(Update);
+            world.clear_trackers();
+        }
+    });
+}
+
 fn main() {
     println!(
         "freescape-engine v{} (build {})",
@@ -9337,7 +9380,12 @@ fn main() {
     let plugins = DefaultPlugins.set(window_plugin);
 
     let mut app = App::new();
-    app.add_plugins(plugins);
+    let headless = std::env::args().any(|a| a == "--headless");
+    if headless {
+        headless_plugins(&mut app);
+    } else {
+        app.add_plugins(plugins);
+    }
     app.add_plugins(checker::CheckerPlugin);
     #[cfg(feature = "xr")]
     // Default session config: OPAQUE blend + Rgba8UnormSrgb — right for an
