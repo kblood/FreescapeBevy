@@ -3,33 +3,20 @@
 Genereret af `cargo run --example map_dump` + `tools/make_game_map.py` — direkte fra datafilen, ikke håndskrevet. "Guard" = der står en BETINGELSE (BITNOTEQ/IF…) før GOTO'en i samme FCL-stream, så exit'en kun fyrer hvis en betingelse holder.
 
 ## Oversigt
-- Arealer: **104** · Objekter i alt: **2533** · GOTO-edges: **558** (310 ubetingede, 248 guarded) · Nøgle-steder: **24** · Sensorer: 27 · Grupper: 33
+- Arealer: **104** · Objekter i alt: **2533** · GOTO-edges: **558** (310 ubetingede, 248 guarded) · Nøgle-steder: **11** · Sensorer: 27 · Grupper: 33
 - Start: areal 1, entrance 26 · Vind: areal 74.
 
 ## Nøgler
 | Areal | Obj | Nøgle |
 |---|---|---|
-| 1 | 55 | 1 |
-| 1 | 55 | 2 |
-| 1 | 55 | 3 |
-| 1 | 55 | 4 |
-| 1 | 55 | 5 |
-| 1 | 55 | 6 |
-| 1 | 55 | 7 |
-| 1 | 55 | 8 |
-| 1 | 55 | 9 |
 | 1 | 55 | 10 |
-| 2 | 11 | 4 |
 | 2 | 11 | 10 |
-| 2 | 56 | 1 |
 | 2 | 56 | 2 |
 | 3 | 31 | 8 |
-| 4 | 14 | 2 |
 | 4 | 14 | 1 |
 | 5 | 18 | 7 |
 | 17 | 29 | 9 |
 | 22 | 37 | 5 |
-| 28 | 11 | 10 |
 | 28 | 11 | 4 |
 | 29 | 2 | 3 |
 | 45 | 35 | 6 |
@@ -39,116 +26,116 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 11 entrances: id 227 @ [55, 2, 3], id 228 @ [3, 42, 16], id 229 @ [79, 2, 16], id 230 @ [7, 42, 3], id 242 @ [61, 2, 10], id 134 @ [4, 2, 5], id 135 @ [122, 2, 5], id 136 @ [63, 2, 122], id 137 @ [65, 2, 92], id 138 @ [65, 51, 92], id 139 @ [52, 25, 97]
 
 ## Areal-indeks
-- [Areal 1 —  PRESS ANY KEY ](#areal-1----press-any-key-)
-- [Areal 2 —   ROCK TRAVEL  ](#areal-2-----rock-travel--)
-- [Areal 3 —  NORTH PASSAGE ](#areal-3----north-passage-)
-- [Areal 4 —   OVERPOWERED  ](#areal-4-----overpowered--)
-- [Areal 5 —  YOU COLLAPSE  ](#areal-5----you-collapse--)
-- [Areal 6 — PENTACLE FOUND ](#areal-6---pentacle-found-)
-- [Areal 7 — REVITALISATION ](#areal-7---revitalisation-)
-- [Areal 8 —   FATAL FALL   ](#areal-8-----fatal-fall---)
-- [Areal 9 —    NO EFFECT   ](#areal-9------no-effect---)
-- [Areal 10 —  YOU DID IT !  ](#areal-10----you-did-it-!--)
-- [Areal 11 —     CRUSHED    ](#areal-11-------crushed----)
-- [Areal 12 —    NO ENTRY    ](#areal-12------no-entry----)
-- [Areal 13 —  CASTLE MASTER ](#areal-13----castle-master-)
-- [Areal 14 —  RUN SELECTED  ](#areal-14----run-selected--)
-- [Areal 15 —  OUT OF REACH  ](#areal-15----out-of-reach--)
-- [Areal 16 —   WAY BLOCKED  ](#areal-16-----way-blocked--)
-- [Areal 17 —    OOOOFFF!    ](#areal-17------oooofff!----)
-- [Areal 18 — GLUG GLUG GLUG ](#areal-18---glug-glug-glug-)
-- [Areal 19 —    TOO WEAK    ](#areal-19------too-weak----)
-- [Areal 20 —   WILDERNESS   ](#areal-20-----wilderness---)
-- [Areal 21 — CRAWL SELECTED ](#areal-21---crawl-selected-)
-- [Areal 22 —  WALK SELECTED ](#areal-22----walk-selected-)
-- [Areal 23 —     CRUSHED    ](#areal-23-------crushed----)
-- [Areal 24 —     CRUSHED    ](#areal-24-------crushed----)
-- [Areal 25 —  AAAAAARRRGH!  ](#areal-25----aaaaaarrrgh!--)
-- [Areal 26 —  KEY COLLECTED ](#areal-26----key-collected-)
-- [Areal 27 —  NO KEYS FOUND ](#areal-27----no-keys-found-)
-- [Areal 28 — NEED RIGHT KEY ](#areal-28---need-right-key-)
-- [Areal 29 —  HIGH SPIRITS  ](#areal-29----high-spirits--)
-- [Areal 30 —   RIGHT LEDGE  ](#areal-30-----right-ledge--)
-- [Areal 31 —  WIZARD'S HUT  ](#areal-31----wizard's-hut--)
-- [Areal 32 — A POTION FOR...](#areal-32---a-potion-for...)
-- [Areal 33 —  CASTLE MASTER ](#areal-33----castle-master-)
-- [Areal 34 —    NO ENTRY    ](#areal-34------no-entry----)
-- [Areal 35 —   FATAL FALL   ](#areal-35-----fatal-fall---)
-- [Areal 36 —    NO EFFECT   ](#areal-36------no-effect---)
-- [Areal 37 —  YOU DID IT !  ](#areal-37----you-did-it-!--)
-- [Areal 38 —   WAY BLOCKED  ](#areal-38-----way-blocked--)
-- [Areal 39 —  OUT OF REACH  ](#areal-39----out-of-reach--)
-- [Areal 40 —   DOOR TO...   ](#areal-40-----door-to...---)
-- [Areal 41 —    BRILLIANT   ](#areal-41------brilliant---)
-- [Areal 42 — CHOMP CHOMP AHH](#areal-42---chomp-chomp-ahh)
-- [Areal 43 —  DRAGON'S LAIR ](#areal-43----dragon's-lair-)
-- [Areal 44 — IGOR'S CHAMBER ](#areal-44---igor's-chamber-)
-- [Areal 45 —   LEFT ATRIUM  ](#areal-45-----left-atrium--)
-- [Areal 46 —  WEST PASSAGE  ](#areal-46----west-passage--)
-- [Areal 47 —     STABLES    ](#areal-47-------stables----)
-- [Areal 48 —    STAIRWELL   ](#areal-48------stairwell---)
-- [Areal 49 —  CASTLE MASTER ](#areal-49----castle-master-)
-- [Areal 50 —    NO ENTRY    ](#areal-50------no-entry----)
-- [Areal 51 —   FATAL FALL   ](#areal-51-----fatal-fall---)
-- [Areal 52 —    NO EFFECT   ](#areal-52------no-effect---)
-- [Areal 53 —  YOU DID IT !  ](#areal-53----you-did-it-!--)
-- [Areal 54 —   WAY BLOCKED  ](#areal-54-----way-blocked--)
-- [Areal 55 —  OUT OF REACH  ](#areal-55----out-of-reach--)
-- [Areal 56 — NOT ENOUGH ROOM](#areal-56---not-enough-room)
-- [Areal 57 —  S.EAST TOWER  ](#areal-57----s.east-tower--)
-- [Areal 58 —  S.WEST TOWER  ](#areal-58----s.west-tower--)
-- [Areal 59 —  N.WEST TOWER  ](#areal-59----n.west-tower--)
-- [Areal 60 — THE DOOR OPENS ](#areal-60---the-door-opens-)
-- [Areal 61 — THE DOOR CLOSES](#areal-61---the-door-closes)
-- [Areal 62 —      CLICK     ](#areal-62--------click-----)
-- [Areal 63 — YOU HEAR A CRY ](#areal-63---you-hear-a-cry-)
-- [Areal 64 —  SOUTH PASSAGE ](#areal-64----south-passage-)
-- [Areal 65 —  CASTLE MASTER ](#areal-65----castle-master-)
-- [Areal 66 —    NO ENTRY    ](#areal-66------no-entry----)
-- [Areal 67 —   FATAL FALL   ](#areal-67-----fatal-fall---)
-- [Areal 68 —  YOU DID IT !  ](#areal-68----you-did-it-!--)
-- [Areal 69 —   WAY BLOCKED  ](#areal-69-----way-blocked--)
-- [Areal 70 —  OUT OF REACH  ](#areal-70----out-of-reach--)
-- [Areal 71 — NOT ENOUGH ROOM](#areal-71---not-enough-room)
-- [Areal 72 —    NO EFFECT   ](#areal-72------no-effect---)
-- [Areal 73 — HELP ME HELP ME](#areal-73---help-me-help-me)
-- [Areal 74 — SHOWS LEVEL NO.](#areal-74---shows-level-no.)
-- [Areal 75 —  BOLTED INSIDE ](#areal-75----bolted-inside-)
-- [Areal 76 —  YOU DID IT !  ](#areal-76----you-did-it-!--)
-- [Areal 77 —  EAST PASSAGE  ](#areal-77----east-passage--)
-- [Areal 78 —      OUCH!     ](#areal-78--------ouch!-----)
-- [Areal 80 —    YURRGGHH!   ](#areal-80------yurrgghh!---)
-- [Areal 81 —    YURRGGHH!   ](#areal-81------yurrgghh!---)
-- [Areal 82 —    YURRGGHH!   ](#areal-82------yurrgghh!---)
-- [Areal 83 —     GRANARY    ](#areal-83-------granary----)
-- [Areal 84 —    STRENGTH    ](#areal-84------strength----)
-- [Areal 85 —  N.EAST TOWER  ](#areal-85----n.east-tower--)
-- [Areal 86 —  N.EAST TOWER  ](#areal-86----n.east-tower--)
-- [Areal 87 —  N.EAST TOWER  ](#areal-87----n.east-tower--)
-- [Areal 88 —  N.EAST TOWER  ](#areal-88----n.east-tower--)
-- [Areal 89 —  N.EAST TOWER  ](#areal-89----n.east-tower--)
-- [Areal 90 —  N.EAST TOWER  ](#areal-90----n.east-tower--)
-- [Areal 91 —  N.EAST TOWER  ](#areal-91----n.east-tower--)
-- [Areal 92 —  N.EAST TOWER  ](#areal-92----n.east-tower--)
-- [Areal 93 —    STRENGTH    ](#areal-93------strength----)
-- [Areal 94 —    STRENGTH    ](#areal-94------strength----)
-- [Areal 95 —    STRENGTH    ](#areal-95------strength----)
-- [Areal 96 —    STRENGTH    ](#areal-96------strength----)
-- [Areal 97 —    HOSPITAL    ](#areal-97------hospital----)
-- [Areal 98 —  RIGHT ATRIUM  ](#areal-98----right-atrium--)
-- [Areal 99 —    HOT BATHS   ](#areal-99------hot-baths---)
-- [Areal 100 — VAULT VESTIBULE](#areal-100---vault-vestibule)
-- [Areal 101 — PENTACLE VAULT ](#areal-101---pentacle-vault-)
-- [Areal 102 —   LEFT LEDGE   ](#areal-102-----left-ledge---)
-- [Areal 103 —   CURING ROOM  ](#areal-103-----curing-room--)
-- [Areal 104 —  WIZARD'S HUT  ](#areal-104----wizard's-hut--)
-- [Areal 255 —     LIBRARY    ](#areal-255-------library----)
+- [Areal 1 —   WILDERNESS   ](#areal-1-----wilderness---)
+- [Areal 2 —    COURTYARD   ](#areal-2------courtyard---)
+- [Areal 3 —    HAY BARN    ](#areal-3------hay-barn----)
+- [Areal 4 —  WIZARD'S HUT  ](#areal-4----wizard's-hut--)
+- [Areal 5 —     STABLES    ](#areal-5-------stables----)
+- [Areal 6 —   GREAT HALL   ](#areal-6-----great-hall---)
+- [Areal 7 —     SMITHY     ](#areal-7-------smithy-----)
+- [Areal 8 —  N.EAST TOWER  ](#areal-8----n.east-tower--)
+- [Areal 9 —  NORTH PASSAGE ](#areal-9----north-passage-)
+- [Areal 10 —  N.WEST TOWER  ](#areal-10----n.west-tower--)
+- [Areal 11 —    STAIRWELL   ](#areal-11------stairwell---)
+- [Areal 12 —  EAST PASSAGE  ](#areal-12----east-passage--)
+- [Areal 13 —  S.EAST TOWER  ](#areal-13----s.east-tower--)
+- [Areal 14 —    HOSPITAL    ](#areal-14------hospital----)
+- [Areal 15 —  S.WEST TOWER  ](#areal-15----s.west-tower--)
+- [Areal 16 —  WEST PASSAGE  ](#areal-16----west-passage--)
+- [Areal 17 —     KITCHEN    ](#areal-17-------kitchen----)
+- [Areal 18 —  KING'S SOLAR  ](#areal-18----king's-solar--)
+- [Areal 19 —     GRANARY    ](#areal-19-------granary----)
+- [Areal 20 —    GATEHOUSE   ](#areal-20------gatehouse---)
+- [Areal 21 —  DRAGON'S LAIR ](#areal-21----dragon's-lair-)
+- [Areal 22 — IGOR'S CHAMBER ](#areal-22---igor's-chamber-)
+- [Areal 23 —    STAIRWELL   ](#areal-23------stairwell---)
+- [Areal 24 —    STAIRWELL   ](#areal-24------stairwell---)
+- [Areal 25 —   LEFT ATRIUM  ](#areal-25-----left-atrium--)
+- [Areal 26 —  RIGHT ATRIUM  ](#areal-26----right-atrium--)
+- [Areal 27 —    HOT BATHS   ](#areal-27------hot-baths---)
+- [Areal 28 — VAULT VESTIBULE](#areal-28---vault-vestibule)
+- [Areal 29 — PENTACLE VAULT ](#areal-29---pentacle-vault-)
+- [Areal 30 —   GUARD ROOM   ](#areal-30-----guard-room---)
+- [Areal 31 —  CELLAR STEPS  ](#areal-31----cellar-steps--)
+- [Areal 32 —     LARDER     ](#areal-32-------larder-----)
+- [Areal 33 —  S.EAST TOWER  ](#areal-33----s.east-tower--)
+- [Areal 34 —  EAST PASSAGE  ](#areal-34----east-passage--)
+- [Areal 35 —  N.EAST TOWER  ](#areal-35----n.east-tower--)
+- [Areal 36 —  NORTH PASSAGE ](#areal-36----north-passage-)
+- [Areal 37 —  N.WEST TOWER  ](#areal-37----n.west-tower--)
+- [Areal 38 —  WEST PASSAGE  ](#areal-38----west-passage--)
+- [Areal 39 —  S.WEST TOWER  ](#areal-39----s.west-tower--)
+- [Areal 40 —   LEFT LEDGE   ](#areal-40-----left-ledge---)
+- [Areal 41 —   RIGHT LEDGE  ](#areal-41-----right-ledge--)
+- [Areal 42 —   CURING ROOM  ](#areal-42-----curing-room--)
+- [Areal 43 —    GYMNASIUM   ](#areal-43------gymnasium---)
+- [Areal 44 —     LIBRARY    ](#areal-44-------library----)
+- [Areal 45 —     SHRINE     ](#areal-45-------shrine-----)
+- [Areal 46 —     POTTERY    ](#areal-46-------pottery----)
+- [Areal 47 —    WASHROOM    ](#areal-47------washroom----)
+- [Areal 48 —    GARDEROBE   ](#areal-48------garderobe---)
+- [Areal 49 —  S.EAST TOWER  ](#areal-49----s.east-tower--)
+- [Areal 50 —  EAST PASSAGE  ](#areal-50----east-passage--)
+- [Areal 51 —  N.EAST TOWER  ](#areal-51----n.east-tower--)
+- [Areal 52 —  NORTH PASSAGE ](#areal-52----north-passage-)
+- [Areal 53 —  N.WEST TOWER  ](#areal-53----n.west-tower--)
+- [Areal 54 —  WEST PASSAGE  ](#areal-54----west-passage--)
+- [Areal 55 —  S.WEST TOWER  ](#areal-55----s.west-tower--)
+- [Areal 56 —  SOUTH PASSAGE ](#areal-56----south-passage-)
+- [Areal 57 —   CARPENTER'S  ](#areal-57-----carpenter's--)
+- [Areal 58 — DRAGON'S HOARD ](#areal-58---dragon's-hoard-)
+- [Areal 59 —    BALLROOM    ](#areal-59------ballroom----)
+- [Areal 60 — DISPLAY CHAMBER](#areal-60---display-chamber)
+- [Areal 61 —    JUNK ROOM   ](#areal-61------junk-room---)
+- [Areal 62 —     STORES     ](#areal-62-------stores-----)
+- [Areal 63 —   PRIEST HOLE  ](#areal-63-----priest-hole--)
+- [Areal 64 —       INN      ](#areal-64---------inn------)
+- [Areal 65 —  S.EAST TOWER  ](#areal-65----s.east-tower--)
+- [Areal 66 —  EAST PASSAGE  ](#areal-66----east-passage--)
+- [Areal 67 —  N.EAST TOWER  ](#areal-67----n.east-tower--)
+- [Areal 68 —  N.WEST TOWER  ](#areal-68----n.west-tower--)
+- [Areal 69 —  WEST PASSAGE  ](#areal-69----west-passage--)
+- [Areal 70 —  S.WEST TOWER  ](#areal-70----s.west-tower--)
+- [Areal 71 —  SOUTH PASSAGE ](#areal-71----south-passage-)
+- [Areal 72 —  NORTH PASSAGE ](#areal-72----north-passage-)
+- [Areal 73 —    MAGISTER    ](#areal-73------magister----)
+- [Areal 74 —     CAPTIVE    ](#areal-74-------captive----)
+- [Areal 75 —    BARRACKS    ](#areal-75------barracks----)
+- [Areal 76 —  N.WEST TOWER  ](#areal-76----n.west-tower--)
+- [Areal 77 —     ARMOURY    ](#areal-77-------armoury----)
+- [Areal 78 — SPIRITS' ABODE ](#areal-78---spirits'-abode-)
+- [Areal 80 —    STAIRCASE   ](#areal-80------staircase---)
+- [Areal 81 —    STAIRCASE   ](#areal-81------staircase---)
+- [Areal 82 —    STAIRCASE   ](#areal-82------staircase---)
+- [Areal 83 —     CHAPEL     ](#areal-83-------chapel-----)
+- [Areal 84 —     CAVERN     ](#areal-84-------cavern-----)
+- [Areal 85 —    CATACOMBS   ](#areal-85------catacombs---)
+- [Areal 86 —    CATACOMBS   ](#areal-86------catacombs---)
+- [Areal 87 —    CATACOMBS   ](#areal-87------catacombs---)
+- [Areal 88 —    CATACOMBS   ](#areal-88------catacombs---)
+- [Areal 89 —    CATACOMBS   ](#areal-89------catacombs---)
+- [Areal 90 —    CATACOMBS   ](#areal-90------catacombs---)
+- [Areal 91 —    CATACOMBS   ](#areal-91------catacombs---)
+- [Areal 92 —    CATACOMBS   ](#areal-92------catacombs---)
+- [Areal 93 —     CAVERN     ](#areal-93-------cavern-----)
+- [Areal 94 —     CAVERN     ](#areal-94-------cavern-----)
+- [Areal 95 —     CAVERN     ](#areal-95-------cavern-----)
+- [Areal 96 —     CAVERN     ](#areal-96-------cavern-----)
+- [Areal 97 —    OUBLIETTE   ](#areal-97------oubliette---)
+- [Areal 98 — CELLAR CORRIDOR](#areal-98---cellar-corridor)
+- [Areal 99 — TORTURE CHAMBER](#areal-99---torture-chamber)
+- [Areal 100 —   WINE CELLAR  ](#areal-100-----wine-cellar--)
+- [Areal 101 —     DUNGEON    ](#areal-101-------dungeon----)
+- [Areal 102 —    BELLTOWER   ](#areal-102------belltower---)
+- [Areal 103 — BELOW STAIRCASE](#areal-103---below-staircase)
+- [Areal 104 —  CELLAR STEPS  ](#areal-104----cellar-steps--)
+- [Areal 255 —   STRONG  ](#areal-255-----strong--)
 
-## Areal 1 —  PRESS ANY KEY 
+## Areal 1 —   WILDERNESS   
 
 - Skala: 1 · Objekter: 60 (entrance ×10 · cube ×12 · wall ×19 · pyramid ×5 · pyramid ×2 · polygon ×2 · polygon ×4 · polygon ×2 · group ×4) · Med FCL: 18
 - **Start-areal** (entrance 26).
-- Nøgler: obj 55 → nøgle 1, obj 55 → nøgle 2, obj 55 → nøgle 3, obj 55 → nøgle 4, obj 55 → nøgle 5, obj 55 → nøgle 6, obj 55 → nøgle 7, obj 55 → nøgle 8, obj 55 → nøgle 9, obj 55 → nøgle 10
+- Nøgler: obj 55 → nøgle 10
 - Grupper (type 15): obj 44 (1 børn), obj 45 (1 børn), obj 47 (1 børn), obj 49 (1 børn)
 - Lokale entrances: id 6, id 1, id 26, id 18, id 42, id 32, id 33, id 34, id 58, id 27
 
@@ -188,10 +175,10 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 23 | 2 | Collided | 26 | nej |
 | 43 | 38 | Collided | 58 | nej |
 
-## Areal 2 —   ROCK TRAVEL  
+## Areal 2 —    COURTYARD   
 
 - Skala: 2 · Objekter: 59 (entrance ×15 · cube ×14 · sensor ×1 · wall ×11 · pyramid ×6 · pyramid ×1 · polygon ×6 · polygon ×2 · polygon ×1 · polygon ×1 · group ×1) · Med FCL: 18
-- Nøgler: obj 11 → nøgle 4, obj 11 → nøgle 10, obj 56 → nøgle 1, obj 56 → nøgle 2
+- Nøgler: obj 11 → nøgle 10, obj 56 → nøgle 2
 - Sensorer (type 2): obj 51
 - Grupper (type 15): obj 50 (1 børn)
 - Lokale entrances: id 255, id 7, id 37, id 38, id 39, id 42, id 44, id 45, id 47, id 23, id 54, id 55, id 17, id 53, id 48
@@ -247,7 +234,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 83 | 2 | Collided | 47 | nej |
 | 83 | 2 | Shot | 47 | ja |
 
-## Areal 3 —  NORTH PASSAGE 
+## Areal 3 —    HAY BARN    
 
 - Skala: 6 · Objekter: 35 (entrance ×2 · cube ×16 · sensor ×1 · wall ×1 · polygon ×6 · polygon ×3 · polygon ×4 · group ×2) · Med FCL: 11
 - Nøgler: obj 31 → nøgle 8
@@ -267,10 +254,10 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 2 | 21 | Collided | 1 | nej |
 | 2 | 21 | Shot | 1 | ja |
 
-## Areal 4 —   OVERPOWERED  
+## Areal 4 —  WIZARD'S HUT  
 
 - Skala: 16 · Objekter: 22 (entrance ×2 · cube ×5 · wall ×7 · pyramid ×3 · polygon ×2 · polygon ×2 · polygon ×1) · Med FCL: 10
-- Nøgler: obj 14 → nøgle 2, obj 14 → nøgle 1
+- Nøgler: obj 14 → nøgle 1
 - Lokale entrances: id 255, id 2
 
 ### Udgående exits (GOTO)
@@ -286,7 +273,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 1 | 24 | Collided | 2 | nej |
 | 1 | 24 | Shot | 2 | ja |
 
-## Areal 5 —  YOU COLLAPSE  
+## Areal 5 —     STABLES    
 
 - Skala: 6 · Objekter: 25 (entrance ×2 · cube ×10 · wall ×3 · pyramid ×2 · pyramid ×6 · pyramid ×2) · Med FCL: 7
 - Nøgler: obj 18 → nøgle 7
@@ -305,7 +292,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 2 | 22 | Collided | 1 | nej |
 | 2 | 22 | Shot | 1 | ja |
 
-## Areal 6 — PENTACLE FOUND 
+## Areal 6 —   GREAT HALL   
 
 - Skala: 6 · Objekter: 39 (entrance ×4 · cube ×19 · sensor ×1 · wall ×8 · pyramid ×2 · pyramid ×1 · pyramid ×1 · polygon ×1 · polygon ×2) · Med FCL: 6
 - Sensorer (type 2): obj 125
@@ -330,7 +317,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 39 | 7 | Collided | 8 | nej |
 | 39 | 7 | Shot | 8 | ja |
 
-## Areal 7 — REVITALISATION 
+## Areal 7 —     SMITHY     
 
 - Skala: 6 · Objekter: 28 (entrance ×2 · cube ×11 · wall ×7 · pyramid ×2 · pyramid ×3 · pyramid ×1 · pyramid ×1 · polygon ×1) · Med FCL: 9
 - Lokale entrances: id 1, id 255
@@ -348,7 +335,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 2 | 46 | Collided | 1 | nej |
 | 2 | 46 | Shot | 1 | ja |
 
-## Areal 8 —   FATAL FALL   
+## Areal 8 —  N.EAST TOWER  
 
 - Skala: 7 · Objekter: 28 (entrance ×8 · cube ×11 · wall ×4 · pyramid ×1 · polygon ×2 · polygon ×2) · Med FCL: 12
 - Lokale entrances: id 1, id 255, id 16, id 4, id 6, id 2, id 9, id 10
@@ -382,7 +369,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 103 | 11 | Collided | 2 | nej |
 | 103 | 11 | Shot | 2 | ja |
 
-## Areal 9 —    NO EFFECT   
+## Areal 9 —  NORTH PASSAGE 
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · cube ×1 · polygon ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -403,7 +390,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 10 | 2 | Collided | 1 | nej |
 | 10 | 2 | Shot | 1 | ja |
 
-## Areal 10 —  YOU DID IT !  
+## Areal 10 —  N.WEST TOWER  
 
 - Skala: 7 · Objekter: 33 (entrance ×9 · cube ×8 · wall ×12 · pyramid ×1 · polygon ×2 · group ×1) · Med FCL: 19
 - Grupper (type 15): obj 13 (1 børn)
@@ -440,7 +427,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 53 | 9 | Collided | 27 | nej |
 | 68 | 11 | Collided | 27 | nej |
 
-## Areal 11 —     CRUSHED    
+## Areal 11 —    STAIRWELL   
 
 - Skala: 8 · Objekter: 25 (entrance ×5 · cube ×7 · wall ×13) · Med FCL: 14
 - Lokale entrances: id 255, id 21, id 23, id 24, id 3
@@ -463,7 +450,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 23 | 4 | Collided | 24 | nej |
 | 255 | 166 | Collided | 3 | nej |
 
-## Areal 12 —    NO ENTRY    
+## Areal 12 —  EAST PASSAGE  
 
 - Skala: 4 · Objekter: 7 (entrance ×4 · wall ×1 · polygon ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4, id 6
@@ -485,7 +472,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 13 | 2 | Shot | 1 | ja |
 | 34 | 6 | Collided | 6 | nej |
 
-## Areal 13 —  CASTLE MASTER 
+## Areal 13 —  S.EAST TOWER  
 
 - Skala: 7 · Objekter: 37 (entrance ×7 · cube ×11 · wall ×14 · pyramid ×1 · polygon ×2 · group ×2) · Med FCL: 23
 - Grupper (type 15): obj 19 (1 børn), obj 27 (1 børn)
@@ -523,7 +510,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 26 | 4 | Collided | 4 | nej |
 | 26 | 4 | Shot | 4 | ja |
 
-## Areal 14 —  RUN SELECTED  
+## Areal 14 —    HOSPITAL    
 
 - Skala: 6 · Objekter: 34 (entrance ×3 · cube ×25 · sensor ×1 · wall ×5) · Med FCL: 2
 - Sensorer (type 2): obj 125
@@ -545,7 +532,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 81 | 4 | Collided | 32 | nej |
 | 81 | 4 | Shot | 32 | ja |
 
-## Areal 15 —  OUT OF REACH  
+## Areal 15 —  S.WEST TOWER  
 
 - Skala: 7 · Objekter: 25 (entrance ×4 · cube ×7 · wall ×4 · pyramid ×4 · polygon ×3 · polygon ×3) · Med FCL: 16
 - Lokale entrances: id 255, id 1, id 4, id 5
@@ -570,7 +557,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 25 | 4 | Collided | 1 | nej |
 | 25 | 4 | Shot | 1 | ja |
 
-## Areal 16 —   WAY BLOCKED  
+## Areal 16 —  WEST PASSAGE  
 
 - Skala: 4 · Objekter: 9 (entrance ×4 · wall ×1 · pyramid ×1 · pyramid ×1 · polygon ×2) · Med FCL: 5
 - Lokale entrances: id 255, id 1, id 4, id 6
@@ -595,7 +582,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 15 | 3 | Collided | 1 | nej |
 | 15 | 3 | Shot | 1 | ja |
 
-## Areal 17 —    OOOOFFF!    
+## Areal 17 —     KITCHEN    
 
 - Skala: 14 · Objekter: 31 (entrance ×3 · cube ×9 · wall ×6 · pyramid ×4 · pyramid ×2 · polygon ×5 · polygon ×1 · polygon ×1) · Med FCL: 11
 - Nøgler: obj 29 → nøgle 9
@@ -617,7 +604,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 32 | 2 | Collided | 25 | nej |
 | 32 | 2 | Shot | 25 | ja |
 
-## Areal 18 — GLUG GLUG GLUG 
+## Areal 18 —  KING'S SOLAR  
 
 - Skala: 16 · Objekter: 28 (entrance ×3 · cube ×9 · sensor ×1 · wall ×7 · pyramid ×2 · pyramid ×2 · pyramid ×2 · polygon ×2) · Med FCL: 7
 - Sensorer (type 2): obj 126
@@ -635,7 +622,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 65 | 7 | Collided | 1 | nej |
 | 65 | 7 | Shot | 1 | ja |
 
-## Areal 19 —    TOO WEAK    
+## Areal 19 —     GRANARY    
 
 - Skala: 16 · Objekter: 49 (entrance ×4 · cube ×9 · sensor ×1 · wall ×6 · pyramid ×1 · pyramid ×1 · pyramid ×18 · pyramid ×2 · polygon ×2 · polygon ×3 · group ×2) · Med FCL: 29
 - Sensorer (type 2): obj 11
@@ -659,7 +646,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 78 | 4 | Collided | 1 | nej |
 | 78 | 4 | Shot | 1 | ja |
 
-## Areal 20 —   WILDERNESS   
+## Areal 20 —    GATEHOUSE   
 
 - Skala: 4 · Objekter: 34 (entrance ×11 · cube ×8 · wall ×5 · pyramid ×1 · pyramid ×1 · polygon ×4 · polygon ×3 · group ×1) · Med FCL: 8
 - Grupper (type 15): obj 11 (1 børn)
@@ -696,7 +683,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 41 | 4 | Collided | 23 | nej |
 | 41 | 4 | Shot | 23 | ja |
 
-## Areal 21 — CRAWL SELECTED 
+## Areal 21 —  DRAGON'S LAIR 
 
 - Skala: 16 · Objekter: 36 (entrance ×5 · cube ×3 · sensor ×1 · wall ×2 · pyramid ×1 · pyramid ×4 · pyramid ×4 · pyramid ×6 · polygon ×7 · polygon ×1 · polygon ×1 · group ×1) · Med FCL: 8
 - Sensorer (type 2): obj 32
@@ -718,7 +705,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 58 | 2 | Collided | 27 | nej |
 | 58 | 2 | Shot | 27 | ja |
 
-## Areal 22 —  WALK SELECTED 
+## Areal 22 — IGOR'S CHAMBER 
 
 - Skala: 16 · Objekter: 48 (entrance ×3 · cube ×9 · sensor ×1 · wall ×4 · pyramid ×3 · pyramid ×2 · pyramid ×6 · pyramid ×1 · pyramid ×2 · pyramid ×2 · polygon ×3 · polygon ×6 · polygon ×4 · group ×2) · Med FCL: 10
 - Nøgler: obj 37 → nøgle 5
@@ -738,7 +725,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 13 | 10 | Collided | 1 | nej |
 | 13 | 10 | Shot | 1 | ja |
 
-## Areal 23 —     CRUSHED    
+## Areal 23 —    STAIRWELL   
 
 - Skala: 8 · Objekter: 29 (entrance ×4 · cube ×9 · wall ×16) · Med FCL: 15
 - Lokale entrances: id 1, id 255, id 5, id 6
@@ -761,7 +748,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 33 | 2 | Collided | 1 | nej |
 | 33 | 2 | Shot | 1 | ja |
 
-## Areal 24 —     CRUSHED    
+## Areal 24 —    STAIRWELL   
 
 - Skala: 8 · Objekter: 26 (entrance ×5 · cube ×6 · wall ×13 · polygon ×2) · Med FCL: 18
 - Lokale entrances: id 1, id 255, id 4, id 5, id 7
@@ -784,7 +771,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 65 | 2 | Collided | 7 | nej |
 | 65 | 2 | Shot | 7 | ja |
 
-## Areal 25 —  AAAAAARRRGH!  
+## Areal 25 —   LEFT ATRIUM  
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · cube ×1 · wall ×1 · polygon ×1) · Med FCL: 2
 - Lokale entrances: id 1, id 255, id 5
@@ -805,7 +792,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 20 | 15 | Collided | 1 | nej |
 | 20 | 15 | Shot | 1 | ja |
 
-## Areal 26 —  KEY COLLECTED 
+## Areal 26 —  RIGHT ATRIUM  
 
 - Skala: 4 · Objekter: 9 (entrance ×3 · cube ×1 · wall ×2 · polygon ×2 · polygon ×1) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 5
@@ -826,7 +813,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 20 | 17 | Collided | 1 | nej |
 | 20 | 17 | Shot | 1 | ja |
 
-## Areal 27 —  NO KEYS FOUND 
+## Areal 27 —    HOT BATHS   
 
 - Skala: 6 · Objekter: 30 (entrance ×4 · cube ×17 · sensor ×1 · wall ×6 · group ×2) · Med FCL: 7
 - Sensorer (type 2): obj 127
@@ -852,10 +839,10 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 80 | 3 | Collided | 3 | nej |
 | 80 | 3 | Shot | 3 | ja |
 
-## Areal 28 — NEED RIGHT KEY 
+## Areal 28 — VAULT VESTIBULE
 
 - Skala: 16 · Objekter: 43 (entrance ×3 · cube ×11 · sensor ×1 · wall ×7 · polygon ×1 · polygon ×20) · Med FCL: 30
-- Nøgler: obj 11 → nøgle 10, obj 11 → nøgle 4
+- Nøgler: obj 11 → nøgle 4
 - Sensorer (type 2): obj 125
 - Lokale entrances: id 1, id 255, id 4
 
@@ -875,7 +862,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 29 | 19 | Collided | 4 | nej |
 | 29 | 19 | Shot | 4 | ja |
 
-## Areal 29 —  HIGH SPIRITS  
+## Areal 29 — PENTACLE VAULT 
 
 - Skala: 16 · Objekter: 29 (entrance ×4 · cube ×5 · wall ×5 · pyramid ×10 · polygon ×4 · polygon ×1) · Med FCL: 16
 - Nøgler: obj 2 → nøgle 3
@@ -897,7 +884,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 29 | 20 | Collided | 22 | nej |
 | 30 | 6 | Collided | 14 | nej |
 
-## Areal 30 —   RIGHT LEDGE  
+## Areal 30 —   GUARD ROOM   
 
 - Skala: 16 · Objekter: 16 (entrance ×4 · cube ×6 · wall ×2 · polygon ×4) · Med FCL: 6
 - Lokale entrances: id 1, id 255, id 4, id 16
@@ -918,7 +905,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 29 | 20 | Collided | 16 | nej |
 | 30 | 6 | Collided | 4 | nej |
 
-## Areal 31 —  WIZARD'S HUT  
+## Areal 31 —  CELLAR STEPS  
 
 - Skala: 9 · Objekter: 11 (entrance ×2 · cube ×5 · wall ×3 · polygon ×1) · Med FCL: 6
 - Lokale entrances: id 255, id 1
@@ -939,7 +926,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 104 | 2 | Collided | 229 | nej |
 | 104 | 2 | Shot | 229 | ja |
 
-## Areal 32 — A POTION FOR...
+## Areal 32 —     LARDER     
 
 - Skala: 16 · Objekter: 23 (entrance ×2 · cube ×13 · pyramid ×3 · pyramid ×3 · polygon ×2) · Med FCL: 11
 - Lokale entrances: id 1, id 255
@@ -956,7 +943,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 17 | 6 | Collided | 1 | nej |
 | 17 | 6 | Shot | 1 | ja |
 
-## Areal 33 —  CASTLE MASTER 
+## Areal 33 —  S.EAST TOWER  
 
 - Skala: 7 · Objekter: 23 (entrance ×6 · cube ×7 · wall ×9 · pyramid ×1) · Med FCL: 15
 - Lokale entrances: id 1, id 255, id 4, id 5, id 8, id 10
@@ -990,7 +977,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 47 | 2 | Collided | 10 | nej |
 | 47 | 2 | Shot | 10 | ja |
 
-## Areal 34 —    NO ENTRY    
+## Areal 34 —  EAST PASSAGE  
 
 - Skala: 4 · Objekter: 7 (entrance ×3 · cube ×1 · wall ×3) · Med FCL: 4
 - Lokale entrances: id 1, id 255, id 4
@@ -1012,7 +999,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 35 | 2 | Collided | 1 | nej |
 | 35 | 2 | Shot | 1 | ja |
 
-## Areal 35 —   FATAL FALL   
+## Areal 35 —  N.EAST TOWER  
 
 - Skala: 7 · Objekter: 12 (entrance ×4 · cube ×3 · wall ×4 · group ×1) · Med FCL: 5
 - Grupper (type 15): obj 10 (1 børn)
@@ -1038,7 +1025,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 36 | 2 | Collided | 4 | nej |
 | 36 | 2 | Shot | 4 | ja |
 
-## Areal 36 —    NO EFFECT   
+## Areal 36 —  NORTH PASSAGE 
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1059,7 +1046,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 37 | 2 | Collided | 4 | nej |
 | 37 | 2 | Shot | 4 | ja |
 
-## Areal 37 —  YOU DID IT !  
+## Areal 37 —  N.WEST TOWER  
 
 - Skala: 7 · Objekter: 28 (entrance ×8 · cube ×9 · wall ×10 · group ×1) · Med FCL: 14
 - Grupper (type 15): obj 18 (1 børn)
@@ -1098,7 +1085,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 77 | 4 | Collided | 8 | nej |
 | 77 | 4 | Shot | 8 | ja |
 
-## Areal 38 —   WAY BLOCKED  
+## Areal 38 —  WEST PASSAGE  
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1119,7 +1106,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 39 | 2 | Collided | 4 | nej |
 | 39 | 2 | Shot | 4 | ja |
 
-## Areal 39 —  OUT OF REACH  
+## Areal 39 —  S.WEST TOWER  
 
 - Skala: 7 · Objekter: 11 (entrance ×5 · cube ×1 · wall ×4 · pyramid ×1) · Med FCL: 7
 - Lokale entrances: id 1, id 255, id 3, id 6, id 8
@@ -1147,7 +1134,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 40 | 2 | Collided | 3 | nej |
 | 40 | 2 | Shot | 3 | ja |
 
-## Areal 40 —   DOOR TO...   
+## Areal 40 —   LEFT LEDGE   
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · cube ×1 · wall ×2) · Med FCL: 2
 - Lokale entrances: id 1, id 255, id 5
@@ -1167,7 +1154,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 39 | 4 | Collided | 1 | nej |
 | 39 | 4 | Shot | 1 | ja |
 
-## Areal 41 —    BRILLIANT   
+## Areal 41 —   RIGHT LEDGE  
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · cube ×1 · wall ×2) · Med FCL: 2
 - Lokale entrances: id 1, id 255, id 5
@@ -1188,7 +1175,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 33 | 6 | Collided | 1 | nej |
 | 33 | 6 | Shot | 1 | ja |
 
-## Areal 42 — CHOMP CHOMP AHH
+## Areal 42 —   CURING ROOM  
 
 - Skala: 20 · Objekter: 43 (entrance ×3 · cube ×20 · sensor ×1 · wall ×5 · pyramid ×1 · pyramid ×1 · pyramid ×3 · polygon ×3 · polygon ×2 · polygon ×2 · polygon ×2) · Med FCL: 15
 - Sensorer (type 2): obj 125
@@ -1210,7 +1197,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 77 | 3 | Collided | 41 | nej |
 | 77 | 3 | Shot | 41 | ja |
 
-## Areal 43 —  DRAGON'S LAIR 
+## Areal 43 —    GYMNASIUM   
 
 - Skala: 16 · Objekter: 38 (entrance ×5 · cube ×19 · sensor ×1 · wall ×5 · pyramid ×6 · polygon ×2) · Med FCL: 4
 - Sensorer (type 2): obj 126
@@ -1235,7 +1222,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 78 | 3 | Collided | 48 | nej |
 | 78 | 3 | Shot | 48 | ja |
 
-## Areal 44 — IGOR'S CHAMBER 
+## Areal 44 —     LIBRARY    
 
 - Skala: 16 · Objekter: 46 (entrance ×11 · cube ×26 · wall ×2 · polygon ×2 · polygon ×5) · Med FCL: 4
 - Lokale entrances: id 1, id 255, id 4, id 34, id 35, id 36, id 37, id 38, id 39, id 40, id 47
@@ -1281,7 +1268,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 45 | 9 | Collided | 34 | nej |
 | 45 | 9 | Collided | 47 | nej |
 
-## Areal 45 —   LEFT ATRIUM  
+## Areal 45 —     SHRINE     
 
 - Skala: 16 · Objekter: 40 (entrance ×9 · cube ×16 · wall ×4 · pyramid ×5 · pyramid ×5 · polygon ×1) · Med FCL: 16
 - Nøgler: obj 35 → nøgle 6
@@ -1322,7 +1309,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 45 | 9 | Collided | 4 | nej |
 | 45 | 9 | Collided | 3 | nej |
 
-## Areal 46 —  WEST PASSAGE  
+## Areal 46 —     POTTERY    
 
 - Skala: 16 · Objekter: 40 (entrance ×2 · cube ×18 · wall ×2 · pyramid ×6 · pyramid ×6 · polygon ×2 · polygon ×2 · polygon ×2) · Med FCL: 21
 - Lokale entrances: id 1, id 255
@@ -1339,7 +1326,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 33 | 7 | Collided | 1 | nej |
 | 33 | 7 | Shot | 1 | ja |
 
-## Areal 47 —     STABLES    
+## Areal 47 —    WASHROOM    
 
 - Skala: 16 · Objekter: 45 (entrance ×5 · cube ×16 · wall ×11 · pyramid ×1 · polygon ×9 · polygon ×3) · Med FCL: 9
 - Lokale entrances: id 1, id 255, id 4, id 41, id 42
@@ -1362,7 +1349,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 48 | 2 | Shot | 41 | ja |
 | 48 | 2 | Shot | 42 | ja |
 
-## Areal 48 —    STAIRWELL   
+## Areal 48 —    GARDEROBE   
 
 - Skala: 24 · Objekter: 30 (entrance ×2 · cube ×8 · wall ×10 · pyramid ×2 · pyramid ×2 · polygon ×2 · polygon ×4) · Med FCL: 12
 - Lokale entrances: id 1, id 255
@@ -1381,7 +1368,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 47 | 3 | Collided | 1 | ja |
 | 47 | 5 | Collided | 1 | ja |
 
-## Areal 49 —  CASTLE MASTER 
+## Areal 49 —  S.EAST TOWER  
 
 - Skala: 7 · Objekter: 23 (entrance ×6 · cube ×4 · wall ×13) · Med FCL: 14
 - Lokale entrances: id 1, id 255, id 4, id 5, id 9, id 10
@@ -1413,7 +1400,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 57 | 2 | Collided | 9 | nej |
 | 57 | 2 | Shot | 9 | ja |
 
-## Areal 50 —    NO ENTRY    
+## Areal 50 —  EAST PASSAGE  
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1433,7 +1420,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 49 | 3 | Shot | 1 | ja |
 | 51 | 2 | Collided | 4 | nej |
 
-## Areal 51 —   FATAL FALL   
+## Areal 51 —  N.EAST TOWER  
 
 - Skala: 7 · Objekter: 21 (entrance ×5 · cube ×7 · wall ×7 · group ×2) · Med FCL: 9
 - Grupper (type 15): obj 12 (1 børn), obj 18 (1 børn)
@@ -1461,7 +1448,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 64 | 2 | Collided | 8 | nej |
 | 64 | 2 | Shot | 8 | ja |
 
-## Areal 52 —    NO EFFECT   
+## Areal 52 —  NORTH PASSAGE 
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1482,7 +1469,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 53 | 2 | Collided | 4 | nej |
 | 53 | 2 | Shot | 4 | ja |
 
-## Areal 53 —  YOU DID IT !  
+## Areal 53 —  N.WEST TOWER  
 
 - Skala: 7 · Objekter: 25 (entrance ×7 · cube ×9 · wall ×8 · pyramid ×1) · Med FCL: 14
 - Lokale entrances: id 1, id 255, id 3, id 5, id 8, id 11, id 12
@@ -1516,7 +1503,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 68 | 11 | Collided | 11 | nej |
 | 68 | 11 | Collided | 12 | nej |
 
-## Areal 54 —   WAY BLOCKED  
+## Areal 54 —  WEST PASSAGE  
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1537,7 +1524,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 55 | 2 | Collided | 4 | nej |
 | 55 | 2 | Shot | 4 | ja |
 
-## Areal 55 —  OUT OF REACH  
+## Areal 55 —  S.WEST TOWER  
 
 - Skala: 7 · Objekter: 9 (entrance ×4 · cube ×1 · wall ×3 · group ×1) · Med FCL: 4
 - Grupper (type 15): obj 8 (1 børn)
@@ -1562,7 +1549,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 56 | 3 | Shot | 4 | ja |
 | 59 | 2 | Collided | 5 | nej |
 
-## Areal 56 — NOT ENOUGH ROOM
+## Areal 56 —  SOUTH PASSAGE 
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · wall ×2 · pyramid ×1) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 4
@@ -1582,7 +1569,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 55 | 3 | Collided | 4 | nej |
 | 55 | 3 | Shot | 4 | ja |
 
-## Areal 57 —  S.EAST TOWER  
+## Areal 57 —   CARPENTER'S  
 
 - Skala: 16 · Objekter: 49 (entrance ×2 · cube ×30 · wall ×3 · pyramid ×2 · polygon ×10 · polygon ×2) · Med FCL: 4
 - Lokale entrances: id 1, id 255
@@ -1599,7 +1586,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 49 | 7 | Collided | 1 | nej |
 | 49 | 7 | Shot | 1 | ja |
 
-## Areal 58 —  S.WEST TOWER  
+## Areal 58 — DRAGON'S HOARD 
 
 - Skala: 16 · Objekter: 30 (entrance ×2 · cube ×4 · wall ×3 · pyramid ×1 · pyramid ×6 · pyramid ×1 · polygon ×1 · polygon ×12) · Med FCL: 21
 - Lokale entrances: id 1, id 255
@@ -1616,7 +1603,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 21 | 3 | Collided | 1 | nej |
 | 21 | 3 | Shot | 1 | ja |
 
-## Areal 59 —  N.WEST TOWER  
+## Areal 59 —    BALLROOM    
 
 - Skala: 6 · Objekter: 30 (entrance ×4 · cube ×10 · wall ×16) · Med FCL: 5
 - Lokale entrances: id 255, id 24, id 26, id 1
@@ -1640,7 +1627,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 70 | 8 | Collided | 26 | nej |
 | 70 | 8 | Shot | 26 | ja |
 
-## Areal 60 — THE DOOR OPENS 
+## Areal 60 — DISPLAY CHAMBER
 
 - Skala: 8 · Objekter: 35 (entrance ×4 · cube ×10 · wall ×4 · pyramid ×4 · pyramid ×4 · polygon ×9) · Med FCL: 25
 - Lokale entrances: id 1, id 255, id 6, id 7
@@ -1658,7 +1645,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 53 | 6 | Collided | 1 | nej |
 | 53 | 6 | Shot | 1 | ja |
 
-## Areal 61 — THE DOOR CLOSES
+## Areal 61 —    JUNK ROOM   
 
 - Skala: 8 · Objekter: 23 (entrance ×2 · cube ×13 · wall ×1 · pyramid ×3 · pyramid ×3 · polygon ×1) · Med FCL: 2
 - Lokale entrances: id 1, id 255
@@ -1675,7 +1662,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 53 | 7 | Collided | 1 | nej |
 | 53 | 7 | Shot | 1 | ja |
 
-## Areal 62 —      CLICK     
+## Areal 62 —     STORES     
 
 - Skala: 16 · Objekter: 38 (entrance ×4 · cube ×28 · sensor ×1 · wall ×4 · pyramid ×1) · Med FCL: 6
 - Sensorer (type 2): obj 125
@@ -1700,7 +1687,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 82 | 4 | Collided | 5 | nej |
 | 82 | 4 | Shot | 5 | ja |
 
-## Areal 63 — YOU HEAR A CRY 
+## Areal 63 —   PRIEST HOLE  
 
 - Skala: 16 · Objekter: 43 (entrance ×2 · cube ×28 · wall ×2 · polygon ×4 · polygon ×5 · group ×2) · Med FCL: 8
 - Grupper (type 15): obj 16 (3 børn), obj 23 (2 børn)
@@ -1717,7 +1704,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 |---|---|---|---|---|
 | 62 | 3 | Collided | 1 | nej |
 
-## Areal 64 —  SOUTH PASSAGE 
+## Areal 64 —       INN      
 
 - Skala: 8 · Objekter: 47 (entrance ×2 · cube ×25 · wall ×4 · pyramid ×11 · pyramid ×3 · polygon ×2) · Med FCL: 21
 - Lokale entrances: id 1, id 255
@@ -1733,7 +1720,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 |---|---|---|---|---|
 | 51 | 9 | Collided | 1 | nej |
 
-## Areal 65 —  CASTLE MASTER 
+## Areal 65 —  S.EAST TOWER  
 
 - Skala: 7 · Objekter: 44 (entrance ×6 · cube ×16 · wall ×15 · pyramid ×1 · pyramid ×1 · polygon ×4 · group ×1) · Med FCL: 21
 - Grupper (type 15): obj 25 (2 børn)
@@ -1766,7 +1753,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 73 | 2 | Collided | 10 | nej |
 | 73 | 2 | Shot | 10 | ja |
 
-## Areal 66 —    NO ENTRY    
+## Areal 66 —  EAST PASSAGE  
 
 - Skala: 4 · Objekter: 7 (entrance ×3 · wall ×4) · Med FCL: 5
 - Lokale entrances: id 1, id 255, id 4
@@ -1787,7 +1774,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 67 | 2 | Collided | 4 | nej |
 | 67 | 2 | Shot | 4 | ja |
 
-## Areal 67 —   FATAL FALL   
+## Areal 67 —  N.EAST TOWER  
 
 - Skala: 7 · Objekter: 24 (entrance ×4 · cube ×9 · wall ×9 · polygon ×1 · group ×1) · Med FCL: 11
 - Grupper (type 15): obj 9 (1 børn)
@@ -1813,7 +1800,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 75 | 2 | Collided | 6 | nej |
 | 75 | 2 | Shot | 6 | ja |
 
-## Areal 68 —  YOU DID IT !  
+## Areal 68 —  N.WEST TOWER  
 
 - Skala: 7 · Objekter: 13 (entrance ×6 · cube ×1 · wall ×6) · Med FCL: 8
 - Lokale entrances: id 1, id 255, id 3, id 6, id 7, id 8
@@ -1851,7 +1838,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 76 | 6 | Collided | 8 | nej |
 | 76 | 6 | Shot | 8 | ja |
 
-## Areal 69 —   WAY BLOCKED  
+## Areal 69 —  WEST PASSAGE  
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 3
@@ -1872,7 +1859,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 70 | 2 | Collided | 3 | nej |
 | 70 | 2 | Shot | 3 | ja |
 
-## Areal 70 —  OUT OF REACH  
+## Areal 70 —  S.WEST TOWER  
 
 - Skala: 7 · Objekter: 11 (entrance ×5 · wall ×4 · pyramid ×2) · Med FCL: 7
 - Lokale entrances: id 1, id 255, id 3, id 6, id 7
@@ -1901,7 +1888,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 71 | 4 | Collided | 3 | nej |
 | 71 | 4 | Shot | 3 | ja |
 
-## Areal 71 — NOT ENOUGH ROOM
+## Areal 71 —  SOUTH PASSAGE 
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 2
 - Lokale entrances: id 1, id 255, id 3
@@ -1920,7 +1907,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 70 | 4 | Collided | 3 | nej |
 | 70 | 4 | Shot | 3 | ja |
 
-## Areal 72 —    NO EFFECT   
+## Areal 72 —  NORTH PASSAGE 
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 3
@@ -1940,7 +1927,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 68 | 2 | Collided | 1 | nej |
 | 68 | 2 | Shot | 1 | ja |
 
-## Areal 73 — HELP ME HELP ME
+## Areal 73 —    MAGISTER    
 
 - Skala: 16 · Objekter: 57 (entrance ×3 · cube ×10 · sensor ×1 · wall ×9 · pyramid ×5 · pyramid ×3 · pyramid ×1 · pyramid ×1 · polygon ×24) · Med FCL: 7
 - Sensorer (type 2): obj 57
@@ -1961,7 +1948,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 74 | 2 | Collided | 4 | nej |
 | 74 | 2 | Shot | 4 | ja |
 
-## Areal 74 — SHOWS LEVEL NO.
+## Areal 74 —     CAPTIVE    
 
 - Skala: 16 · Objekter: 3 (entrance ×2 · wall ×1) · Med FCL: 1
 - **VIND-areal** (Castle Master vindes ved at træde ind her).
@@ -1978,7 +1965,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 |---|---|---|---|---|
 | 73 | 3 | Collided | 1 | nej |
 
-## Areal 75 —  BOLTED INSIDE 
+## Areal 75 —    BARRACKS    
 
 - Skala: 8 · Objekter: 42 (entrance ×3 · cube ×27 · wall ×4 · pyramid ×8) · Med FCL: 5
 - Lokale entrances: id 1, id 255, id 4
@@ -1999,7 +1986,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 82 | 3 | Collided | 4 | nej |
 | 82 | 3 | Shot | 4 | ja |
 
-## Areal 76 —  YOU DID IT !  
+## Areal 76 —  N.WEST TOWER  
 
 - Skala: 16 · Objekter: 18 (entrance ×5 · cube ×2 · sensor ×1 · wall ×6 · polygon ×4) · Med FCL: 4
 - Sensorer (type 2): obj 127
@@ -2030,7 +2017,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 68 | 10 | Collided | 2 | nej |
 | 68 | 10 | Shot | 2 | ja |
 
-## Areal 77 —  EAST PASSAGE  
+## Areal 77 —     ARMOURY    
 
 - Skala: 16 · Objekter: 35 (entrance ×3 · cube ×2 · sensor ×1 · wall ×3 · polygon ×3 · polygon ×5 · polygon ×12 · polygon ×5 · polygon ×1) · Med FCL: 12
 - Sensorer (type 2): obj 126
@@ -2052,7 +2039,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 42 | 40 | Collided | 1 | nej |
 | 42 | 40 | Shot | 1 | ja |
 
-## Areal 78 —      OUCH!     
+## Areal 78 — SPIRITS' ABODE 
 
 - Skala: 16 · Objekter: 9 (entrance ×3 · sensor ×3 · wall ×2 · group ×1) · Med FCL: 2
 - Sensorer (type 2): obj 127, obj 126, obj 125
@@ -2075,7 +2062,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 43 | 46 | Collided | 1 | nej |
 | 43 | 46 | Shot | 1 | ja |
 
-## Areal 80 —    YURRGGHH!   
+## Areal 80 —    STAIRCASE   
 
 - Skala: 9 · Objekter: 15 (entrance ×2 · cube ×6 · wall ×7) · Med FCL: 10
 - Lokale entrances: id 255, id 1
@@ -2100,7 +2087,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 103 | 10 | Collided | 1 | nej |
 | 103 | 10 | Shot | 1 | ja |
 
-## Areal 81 —    YURRGGHH!   
+## Areal 81 —    STAIRCASE   
 
 - Skala: 9 · Objekter: 16 (entrance ×3 · cube ×3 · wall ×10) · Med FCL: 12
 - Lokale entrances: id 1, id 255, id 10
@@ -2129,7 +2116,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 103 | 12 | Collided | 10 | nej |
 | 103 | 12 | Shot | 10 | ja |
 
-## Areal 82 —    YURRGGHH!   
+## Areal 82 —    STAIRCASE   
 
 - Skala: 9 · Objekter: 17 (entrance ×2 · cube ×1 · wall ×12 · polygon ×2) · Med FCL: 16
 - Lokale entrances: id 1, id 255
@@ -2154,7 +2141,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 81 | 3 | Collided | 229 | nej |
 | 81 | 3 | Shot | 229 | ja |
 
-## Areal 83 —     GRANARY    
+## Areal 83 —     CHAPEL     
 
 - Skala: 4 · Objekter: 34 (entrance ×4 · cube ×22 · wall ×5 · pyramid ×1 · pyramid ×2) · Med FCL: 4
 - Lokale entrances: id 1, id 255, id 28, id 32
@@ -2177,7 +2164,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 102 | 2 | Collided | 32 | nej |
 | 102 | 2 | Shot | 32 | ja |
 
-## Areal 84 —    STRENGTH    
+## Areal 84 —     CAVERN     
 
 - Skala: 8 · Objekter: 5 (entrance ×2 · sensor ×1 · polygon ×1 · polygon ×1) · Med FCL: 3
 - Sensorer (type 2): obj 126
@@ -2196,7 +2183,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 85 | 11 | Collided | 242 | nej |
 | 85 | 11 | Shot | 242 | ja |
 
-## Areal 85 —  N.EAST TOWER  
+## Areal 85 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 10 (entrance ×4 · cube ×1 · wall ×3 · polygon ×1 · polygon ×1) · Med FCL: 6
 - Lokale entrances: id 1, id 255, id 5, id 7
@@ -2229,7 +2216,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 104 | 3 | Collided | 134 | nej |
 | 104 | 3 | Shot | 134 | ja |
 
-## Areal 86 —  N.EAST TOWER  
+## Areal 86 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 5 (entrance ×2 · wall ×3) · Med FCL: 4
 - Lokale entrances: id 1, id 255
@@ -2254,7 +2241,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 91 | 3 | Collided | 136 | nej |
 | 91 | 3 | Shot | 136 | ja |
 
-## Areal 87 —  N.EAST TOWER  
+## Areal 87 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 7 (entrance ×3 · wall ×2 · polygon ×1 · polygon ×1) · Med FCL: 5
 - Lokale entrances: id 255, id 1, id 4
@@ -2283,7 +2270,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 98 | 23 | Collided | 134 | nej |
 | 98 | 23 | Shot | 134 | ja |
 
-## Areal 88 —  N.EAST TOWER  
+## Areal 88 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 6 (entrance ×3 · wall ×2 · polygon ×1) · Med FCL: 4
 - Lokale entrances: id 1, id 255, id 4
@@ -2308,7 +2295,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 95 | 8 | Collided | 134 | nej |
 | 95 | 8 | Shot | 134 | ja |
 
-## Areal 89 —  N.EAST TOWER  
+## Areal 89 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 9 (entrance ×3 · cube ×2 · wall ×4) · Med FCL: 6
 - Lokale entrances: id 1, id 255, id 5
@@ -2334,7 +2321,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 91 | 2 | Collided | 5 | nej |
 | 91 | 2 | Shot | 5 | ja |
 
-## Areal 90 —  N.EAST TOWER  
+## Areal 90 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 5 (entrance ×3 · wall ×1 · polygon ×1) · Med FCL: 3
 - Lokale entrances: id 1, id 255, id 5
@@ -2355,7 +2342,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 96 | 7 | Collided | 5 | nej |
 | 96 | 7 | Shot | 5 | ja |
 
-## Areal 91 —  N.EAST TOWER  
+## Areal 91 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 8 (entrance ×3 · wall ×3 · pyramid ×1 · polygon ×1) · Med FCL: 6
 - Lokale entrances: id 1, id 255, id 6
@@ -2384,7 +2371,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 93 | 12 | Collided | 6 | nej |
 | 93 | 12 | Shot | 6 | ja |
 
-## Areal 92 —  N.EAST TOWER  
+## Areal 92 —    CATACOMBS   
 
 - Skala: 4 · Objekter: 4 (entrance ×2 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 1, id 255
@@ -2405,7 +2392,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 91 | 4 | Collided | 135 | nej |
 | 91 | 4 | Shot | 135 | ja |
 
-## Areal 93 —    STRENGTH    
+## Areal 93 —     CAVERN     
 
 - Skala: 8 · Objekter: 13 (entrance ×2 · sensor ×1 · wall ×1 · pyramid ×1 · polygon ×2 · polygon ×4 · polygon ×1 · polygon ×1) · Med FCL: 4
 - Sensorer (type 2): obj 126
@@ -2425,7 +2412,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 91 | 7 | Collided | 242 | nej |
 | 91 | 7 | Shot | 242 | ja |
 
-## Areal 94 —    STRENGTH    
+## Areal 94 —     CAVERN     
 
 - Skala: 8 · Objekter: 15 (entrance ×2 · cube ×1 · sensor ×1 · wall ×1 · polygon ×2 · polygon ×4 · polygon ×1 · polygon ×3) · Med FCL: 6
 - Sensorer (type 2): obj 126
@@ -2444,7 +2431,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 87 | 7 | Collided | 242 | nej |
 | 87 | 7 | Shot | 242 | ja |
 
-## Areal 95 —    STRENGTH    
+## Areal 95 —     CAVERN     
 
 - Skala: 8 · Objekter: 9 (entrance ×2 · sensor ×1 · pyramid ×2 · pyramid ×2 · polygon ×1 · polygon ×1) · Med FCL: 7
 - Sensorer (type 2): obj 126
@@ -2463,7 +2450,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 88 | 6 | Collided | 242 | nej |
 | 88 | 6 | Shot | 242 | ja |
 
-## Areal 96 —    STRENGTH    
+## Areal 96 —     CAVERN     
 
 - Skala: 8 · Objekter: 8 (entrance ×2 · sensor ×1 · pyramid ×2 · pyramid ×1 · polygon ×1 · polygon ×1) · Med FCL: 6
 - Sensorer (type 2): obj 126
@@ -2482,7 +2469,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 90 | 4 | Collided | 242 | nej |
 | 90 | 4 | Shot | 242 | ja |
 
-## Areal 97 —    HOSPITAL    
+## Areal 97 —    OUBLIETTE   
 
 - Skala: 28 · Objekter: 30 (entrance ×1 · cube ×11 · wall ×5 · pyramid ×1 · pyramid ×1 · pyramid ×2 · polygon ×6 · polygon ×1 · polygon ×2) · Med FCL: 17
 - Lokale entrances: id 1
@@ -2495,7 +2482,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 11 | 11 | Shot | 1 | ja |
 | 89 | 6 | Collided | 1 | nej |
 
-## Areal 98 —  RIGHT ATRIUM  
+## Areal 98 — CELLAR CORRIDOR
 
 - Skala: 4 · Objekter: 25 (entrance ×7 · cube ×5 · wall ×4 · polygon ×6 · polygon ×2 · polygon ×1) · Med FCL: 7
 - Lokale entrances: id 255, id 1, id 4, id 19, id 20, id 21, id 22
@@ -2528,7 +2515,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 101 | 2 | Collided | 21 | nej |
 | 101 | 2 | Shot | 21 | ja |
 
-## Areal 99 —    HOT BATHS   
+## Areal 99 — TORTURE CHAMBER
 
 - Skala: 24 · Objekter: 54 (entrance ×4 · cube ×13 · sensor ×1 · wall ×9 · pyramid ×5 · pyramid ×6 · pyramid ×6 · polygon ×6 · polygon ×4) · Med FCL: 21
 - Sensorer (type 2): obj 127
@@ -2550,7 +2537,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 99 | 3 | Collided | 18 | nej |
 | 99 | 3 | Collided | 17 | nej |
 
-## Areal 100 — VAULT VESTIBULE
+## Areal 100 —   WINE CELLAR  
 
 - Skala: 24 · Objekter: 43 (entrance ×2 · cube ×17 · sensor ×1 · wall ×3 · pyramid ×2 · pyramid ×6 · pyramid ×6 · polygon ×6) · Med FCL: 15
 - Sensorer (type 2): obj 127
@@ -2568,7 +2555,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 98 | 5 | Collided | 1 | nej |
 | 98 | 5 | Shot | 1 | ja |
 
-## Areal 101 — PENTACLE VAULT 
+## Areal 101 —     DUNGEON    
 
 - Skala: 24 · Objekter: 46 (entrance ×2 · cube ×10 · sensor ×1 · wall ×17 · pyramid ×1 · pyramid ×5 · pyramid ×2 · polygon ×5 · polygon ×2 · group ×1) · Med FCL: 5
 - Sensorer (type 2): obj 12
@@ -2587,7 +2574,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 98 | 7 | Collided | 1 | nej |
 | 98 | 7 | Shot | 1 | ja |
 
-## Areal 102 —   LEFT LEDGE   
+## Areal 102 —    BELLTOWER   
 
 - Skala: 11 · Objekter: 20 (entrance ×2 · cube ×7 · wall ×1 · polygon ×4 · polygon ×4 · polygon ×1 · polygon ×1) · Med FCL: 4
 - Lokale entrances: id 255, id 1
@@ -2604,7 +2591,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 83 | 30 | Collided | 1 | nej |
 | 83 | 30 | Shot | 1 | ja |
 
-## Areal 103 —   CURING ROOM  
+## Areal 103 — BELOW STAIRCASE
 
 - Skala: 4 · Objekter: 21 (entrance ×3 · cube ×12 · wall ×3 · polygon ×2 · polygon ×1) · Med FCL: 5
 - Lokale entrances: id 16, id 1, id 20
@@ -2629,7 +2616,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 81 | 9 | Collided | 16 | nej |
 | 81 | 9 | Shot | 16 | ja |
 
-## Areal 104 —  WIZARD'S HUT  
+## Areal 104 —  CELLAR STEPS  
 
 - Skala: 9 · Objekter: 4 (entrance ×2 · wall ×2) · Med FCL: 3
 - Lokale entrances: id 255, id 1
@@ -2650,7 +2637,7 @@ Entrances, som GOTO-mål ofte peger på, ligger her — ikke i mål-arealets ege
 | 85 | 3 | Collided | 229 | nej |
 | 85 | 3 | Shot | 229 | ja |
 
-## Areal 255 —     LIBRARY    
+## Areal 255 —   STRONG  
 
 - Skala: 1 · Objekter: 127 (entrance ×11 · cube ×74 · wall ×9 · pyramid ×1 · pyramid ×5 · pyramid ×5 · pyramid ×2 · polygon ×7 · polygon ×6 · polygon ×2 · polygon ×1 · group ×4) · Med FCL: 20
 - Grupper (type 15): obj 182 (3 børn), obj 191 (3 børn), obj 195 (3 børn), obj 212 (3 børn)

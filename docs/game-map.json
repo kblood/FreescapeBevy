@@ -316,47 +316,11 @@
       "id": 1,
       "keys": [
         {
-          "key": 1,
-          "obj": 55
-        },
-        {
-          "key": 2,
-          "obj": 55
-        },
-        {
-          "key": 3,
-          "obj": 55
-        },
-        {
-          "key": 4,
-          "obj": 55
-        },
-        {
-          "key": 5,
-          "obj": 55
-        },
-        {
-          "key": 6,
-          "obj": 55
-        },
-        {
-          "key": 7,
-          "obj": 55
-        },
-        {
-          "key": 8,
-          "obj": 55
-        },
-        {
-          "key": 9,
-          "obj": 55
-        },
-        {
           "key": 10,
           "obj": 55
         }
       ],
-      "name": " PRESS ANY KEY ",
+      "name": "  WILDERNESS   ",
       "objects": 60,
       "scale": 1,
       "sensors": []
@@ -477,7 +441,7 @@
       "groups": [],
       "id": 16,
       "keys": [],
-      "name": "  WAY BLOCKED  ",
+      "name": " WEST PASSAGE  ",
       "objects": 9,
       "scale": 4,
       "sensors": []
@@ -596,7 +560,7 @@
       "groups": [],
       "id": 23,
       "keys": [],
-      "name": "    CRUSHED    ",
+      "name": "   STAIRWELL   ",
       "objects": 29,
       "scale": 8,
       "sensors": []
@@ -687,7 +651,7 @@
       "groups": [],
       "id": 25,
       "keys": [],
-      "name": " AAAAAARRRGH!  ",
+      "name": "  LEFT ATRIUM  ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -779,7 +743,7 @@
       "groups": [],
       "id": 26,
       "keys": [],
-      "name": " KEY COLLECTED ",
+      "name": " RIGHT ATRIUM  ",
       "objects": 9,
       "scale": 4,
       "sensors": []
@@ -883,7 +847,7 @@
       "groups": [],
       "id": 30,
       "keys": [],
-      "name": "  RIGHT LEDGE  ",
+      "name": "  GUARD ROOM   ",
       "objects": 16,
       "scale": 16,
       "sensors": []
@@ -972,7 +936,7 @@
       "groups": [],
       "id": 36,
       "keys": [],
-      "name": "   NO EFFECT   ",
+      "name": " NORTH PASSAGE ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -1061,7 +1025,7 @@
       "groups": [],
       "id": 38,
       "keys": [],
-      "name": "  WAY BLOCKED  ",
+      "name": " WEST PASSAGE  ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -1151,7 +1115,7 @@
       "groups": [],
       "id": 40,
       "keys": [],
-      "name": "  DOOR TO...   ",
+      "name": "  LEFT LEDGE   ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -1241,7 +1205,7 @@
       "groups": [],
       "id": 41,
       "keys": [],
-      "name": "   BRILLIANT   ",
+      "name": "  RIGHT LEDGE  ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -1330,7 +1294,7 @@
       "groups": [],
       "id": 50,
       "keys": [],
-      "name": "   NO ENTRY    ",
+      "name": " EAST PASSAGE  ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -1419,7 +1383,7 @@
       "groups": [],
       "id": 52,
       "keys": [],
-      "name": "   NO EFFECT   ",
+      "name": " NORTH PASSAGE ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -1508,7 +1472,7 @@
       "groups": [],
       "id": 54,
       "keys": [],
-      "name": "  WAY BLOCKED  ",
+      "name": " WEST PASSAGE  ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -1636,7 +1600,7 @@
       ],
       "id": 55,
       "keys": [],
-      "name": " OUT OF REACH  ",
+      "name": " S.WEST TOWER  ",
       "objects": 9,
       "scale": 7,
       "sensors": []
@@ -1726,7 +1690,7 @@
       "groups": [],
       "id": 56,
       "keys": [],
-      "name": "NOT ENOUGH ROOM",
+      "name": " SOUTH PASSAGE ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -1790,7 +1754,7 @@
       "groups": [],
       "id": 61,
       "keys": [],
-      "name": "THE DOOR CLOSES",
+      "name": "   JUNK ROOM   ",
       "objects": 23,
       "scale": 8,
       "sensors": []
@@ -1903,7 +1867,7 @@
       "groups": [],
       "id": 62,
       "keys": [],
-      "name": "     CLICK     ",
+      "name": "    STORES     ",
       "objects": 38,
       "scale": 16,
       "sensors": [
@@ -1987,7 +1951,7 @@
       ],
       "id": 63,
       "keys": [],
-      "name": "YOU HEAR A CRY ",
+      "name": "  PRIEST HOLE  ",
       "objects": 43,
       "scale": 16,
       "sensors": []
@@ -2076,7 +2040,7 @@
       "groups": [],
       "id": 69,
       "keys": [],
-      "name": "  WAY BLOCKED  ",
+      "name": " WEST PASSAGE  ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -2165,7 +2129,7 @@
       "groups": [],
       "id": 72,
       "keys": [],
-      "name": "   NO EFFECT   ",
+      "name": " NORTH PASSAGE ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -2225,7 +2189,7 @@
       "groups": [],
       "id": 74,
       "keys": [],
-      "name": "SHOWS LEVEL NO.",
+      "name": "    CAPTIVE    ",
       "objects": 3,
       "scale": 16,
       "sensors": []
@@ -2287,7 +2251,7 @@
       "groups": [],
       "id": 84,
       "keys": [],
-      "name": "   STRENGTH    ",
+      "name": "    CAVERN     ",
       "objects": 5,
       "scale": 8,
       "sensors": [
@@ -2552,7 +2516,7 @@
       ],
       "id": 20,
       "keys": [],
-      "name": "  WILDERNESS   ",
+      "name": "   GATEHOUSE   ",
       "objects": 34,
       "scale": 4,
       "sensors": []
@@ -2671,7 +2635,7 @@
       "groups": [],
       "id": 47,
       "keys": [],
-      "name": "    STABLES    ",
+      "name": "   WASHROOM    ",
       "objects": 45,
       "scale": 16,
       "sensors": []
@@ -2752,7 +2716,7 @@
       "groups": [],
       "id": 48,
       "keys": [],
-      "name": "   STAIRWELL   ",
+      "name": "   GARDEROBE   ",
       "objects": 30,
       "scale": 24,
       "sensors": []
@@ -2844,7 +2808,7 @@
       "groups": [],
       "id": 86,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -2950,7 +2914,7 @@
       "groups": [],
       "id": 88,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -3064,7 +3028,7 @@
       "groups": [],
       "id": 89,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 9,
       "scale": 4,
       "sensors": []
@@ -3154,7 +3118,7 @@
       "groups": [],
       "id": 90,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -3277,7 +3241,7 @@
       "groups": [],
       "id": 91,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 8,
       "scale": 4,
       "sensors": []
@@ -3353,7 +3317,7 @@
       "groups": [],
       "id": 92,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 4,
       "scale": 4,
       "sensors": []
@@ -3419,7 +3383,7 @@
       "groups": [],
       "id": 93,
       "keys": [],
-      "name": "   STRENGTH    ",
+      "name": "    CAVERN     ",
       "objects": 13,
       "scale": 8,
       "sensors": [
@@ -3487,7 +3451,7 @@
       "groups": [],
       "id": 94,
       "keys": [],
-      "name": "   STRENGTH    ",
+      "name": "    CAVERN     ",
       "objects": 15,
       "scale": 8,
       "sensors": [
@@ -3553,7 +3517,7 @@
       "groups": [],
       "id": 95,
       "keys": [],
-      "name": "   STRENGTH    ",
+      "name": "    CAVERN     ",
       "objects": 9,
       "scale": 8,
       "sensors": [
@@ -3619,7 +3583,7 @@
       "groups": [],
       "id": 96,
       "keys": [],
-      "name": "   STRENGTH    ",
+      "name": "    CAVERN     ",
       "objects": 8,
       "scale": 8,
       "sensors": [
@@ -3687,7 +3651,7 @@
       "groups": [],
       "id": 58,
       "keys": [],
-      "name": " S.WEST TOWER  ",
+      "name": "DRAGON'S HOARD ",
       "objects": 30,
       "scale": 16,
       "sensors": []
@@ -3724,7 +3688,7 @@
       "groups": [],
       "id": 97,
       "keys": [],
-      "name": "   HOSPITAL    ",
+      "name": "   OUBLIETTE   ",
       "objects": 30,
       "scale": 28,
       "sensors": []
@@ -3856,7 +3820,7 @@
       "groups": [],
       "id": 11,
       "keys": [],
-      "name": "    CRUSHED    ",
+      "name": "   STAIRWELL   ",
       "objects": 25,
       "scale": 8,
       "sensors": []
@@ -4112,7 +4076,7 @@
           "obj": 35
         }
       ],
-      "name": "  LEFT ATRIUM  ",
+      "name": "    SHRINE     ",
       "objects": 40,
       "scale": 16,
       "sensors": []
@@ -4305,7 +4269,7 @@
       "groups": [],
       "id": 98,
       "keys": [],
-      "name": " RIGHT ATRIUM  ",
+      "name": "CELLAR CORRIDOR",
       "objects": 25,
       "scale": 4,
       "sensors": []
@@ -4428,7 +4392,7 @@
       "groups": [],
       "id": 87,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 7,
       "scale": 4,
       "sensors": []
@@ -4537,7 +4501,7 @@
       "groups": [],
       "id": 99,
       "keys": [],
-      "name": "   HOT BATHS   ",
+      "name": "TORTURE CHAMBER",
       "objects": 54,
       "scale": 24,
       "sensors": [
@@ -4605,7 +4569,7 @@
       "groups": [],
       "id": 100,
       "keys": [],
-      "name": "VAULT VESTIBULE",
+      "name": "  WINE CELLAR  ",
       "objects": 43,
       "scale": 24,
       "sensors": [
@@ -4672,7 +4636,7 @@
       "groups": [],
       "id": 102,
       "keys": [],
-      "name": "  LEFT LEDGE   ",
+      "name": "   BELLTOWER   ",
       "objects": 20,
       "scale": 11,
       "sensors": []
@@ -4765,7 +4729,7 @@
       "groups": [],
       "id": 80,
       "keys": [],
-      "name": "   YURRGGHH!   ",
+      "name": "   STAIRCASE   ",
       "objects": 15,
       "scale": 9,
       "sensors": []
@@ -4873,7 +4837,7 @@
       "groups": [],
       "id": 103,
       "keys": [],
-      "name": "  CURING ROOM  ",
+      "name": "BELOW STAIRCASE",
       "objects": 21,
       "scale": 4,
       "sensors": []
@@ -4963,7 +4927,7 @@
       "groups": [],
       "id": 9,
       "keys": [],
-      "name": "   NO EFFECT   ",
+      "name": " NORTH PASSAGE ",
       "objects": 6,
       "scale": 4,
       "sensors": []
@@ -5057,15 +5021,11 @@
       "id": 28,
       "keys": [
         {
-          "key": 10,
-          "obj": 11
-        },
-        {
           "key": 4,
           "obj": 11
         }
       ],
-      "name": "NEED RIGHT KEY ",
+      "name": "VAULT VESTIBULE",
       "objects": 43,
       "scale": 16,
       "sensors": [
@@ -5178,7 +5138,7 @@
           "obj": 2
         }
       ],
-      "name": " HIGH SPIRITS  ",
+      "name": "PENTACLE VAULT ",
       "objects": 29,
       "scale": 16,
       "sensors": []
@@ -5281,7 +5241,7 @@
       "groups": [],
       "id": 12,
       "keys": [],
-      "name": "   NO ENTRY    ",
+      "name": " EAST PASSAGE  ",
       "objects": 7,
       "scale": 4,
       "sensors": []
@@ -5403,7 +5363,7 @@
       "groups": [],
       "id": 81,
       "keys": [],
-      "name": "   YURRGGHH!   ",
+      "name": "   STAIRCASE   ",
       "objects": 16,
       "scale": 9,
       "sensors": []
@@ -5497,7 +5457,7 @@
       "groups": [],
       "id": 82,
       "keys": [],
-      "name": "   YURRGGHH!   ",
+      "name": "   STAIRCASE   ",
       "objects": 17,
       "scale": 9,
       "sensors": []
@@ -5625,7 +5585,7 @@
       ],
       "id": 35,
       "keys": [],
-      "name": "  FATAL FALL   ",
+      "name": " N.EAST TOWER  ",
       "objects": 12,
       "scale": 7,
       "sensors": []
@@ -5716,7 +5676,7 @@
       "groups": [],
       "id": 14,
       "keys": [],
-      "name": " RUN SELECTED  ",
+      "name": "   HOSPITAL    ",
       "objects": 34,
       "scale": 6,
       "sensors": [
@@ -5816,7 +5776,7 @@
       "groups": [],
       "id": 34,
       "keys": [],
-      "name": "   NO ENTRY    ",
+      "name": " EAST PASSAGE  ",
       "objects": 7,
       "scale": 4,
       "sensors": []
@@ -5927,7 +5887,7 @@
       "groups": [],
       "id": 59,
       "keys": [],
-      "name": " N.WEST TOWER  ",
+      "name": "   BALLROOM    ",
       "objects": 30,
       "scale": 6,
       "sensors": []
@@ -6077,7 +6037,7 @@
       "groups": [],
       "id": 76,
       "keys": [],
-      "name": " YOU DID IT !  ",
+      "name": " N.WEST TOWER  ",
       "objects": 18,
       "scale": 16,
       "sensors": [
@@ -6175,7 +6135,7 @@
       "groups": [],
       "id": 77,
       "keys": [],
-      "name": " EAST PASSAGE  ",
+      "name": "    ARMOURY    ",
       "objects": 35,
       "scale": 16,
       "sensors": [
@@ -6278,7 +6238,7 @@
       ],
       "id": 78,
       "keys": [],
-      "name": "     OUCH!     ",
+      "name": "SPIRITS' ABODE ",
       "objects": 9,
       "scale": 16,
       "sensors": [
@@ -6373,7 +6333,7 @@
       "groups": [],
       "id": 75,
       "keys": [],
-      "name": " BOLTED INSIDE ",
+      "name": "   BARRACKS    ",
       "objects": 42,
       "scale": 8,
       "sensors": []
@@ -6452,7 +6412,7 @@
       "groups": [],
       "id": 18,
       "keys": [],
-      "name": "GLUG GLUG GLUG ",
+      "name": " KING'S SOLAR  ",
       "objects": 28,
       "scale": 16,
       "sensors": [
@@ -6579,7 +6539,7 @@
       "groups": [],
       "id": 24,
       "keys": [],
-      "name": "    CRUSHED    ",
+      "name": "   STAIRWELL   ",
       "objects": 26,
       "scale": 8,
       "sensors": []
@@ -6668,7 +6628,7 @@
       "groups": [],
       "id": 66,
       "keys": [],
-      "name": "   NO ENTRY    ",
+      "name": " EAST PASSAGE  ",
       "objects": 7,
       "scale": 4,
       "sensors": []
@@ -6749,7 +6709,7 @@
       "groups": [],
       "id": 71,
       "keys": [],
-      "name": "NOT ENOUGH ROOM",
+      "name": " SOUTH PASSAGE ",
       "objects": 5,
       "scale": 4,
       "sensors": []
@@ -6823,15 +6783,11 @@
       "id": 4,
       "keys": [
         {
-          "key": 2,
-          "obj": 14
-        },
-        {
           "key": 1,
           "obj": 14
         }
       ],
-      "name": "  OVERPOWERED  ",
+      "name": " WIZARD'S HUT  ",
       "objects": 22,
       "scale": 16,
       "sensors": []
@@ -6948,7 +6904,7 @@
       "groups": [],
       "id": 6,
       "keys": [],
-      "name": "PENTACLE FOUND ",
+      "name": "  GREAT HALL   ",
       "objects": 39,
       "scale": 6,
       "sensors": [
@@ -7072,7 +7028,7 @@
       "groups": [],
       "id": 15,
       "keys": [],
-      "name": " OUT OF REACH  ",
+      "name": " S.WEST TOWER  ",
       "objects": 25,
       "scale": 7,
       "sensors": []
@@ -7271,7 +7227,7 @@
       "groups": [],
       "id": 53,
       "keys": [],
-      "name": " YOU DID IT !  ",
+      "name": " N.WEST TOWER  ",
       "objects": 25,
       "scale": 7,
       "sensors": []
@@ -7488,7 +7444,7 @@
       "groups": [],
       "id": 68,
       "keys": [],
-      "name": " YOU DID IT !  ",
+      "name": " N.WEST TOWER  ",
       "objects": 13,
       "scale": 7,
       "sensors": []
@@ -7702,7 +7658,7 @@
       "groups": [],
       "id": 8,
       "keys": [],
-      "name": "  FATAL FALL   ",
+      "name": " N.EAST TOWER  ",
       "objects": 28,
       "scale": 7,
       "sensors": []
@@ -7800,7 +7756,7 @@
       "groups": [],
       "id": 60,
       "keys": [],
-      "name": "THE DOOR OPENS ",
+      "name": "DISPLAY CHAMBER",
       "objects": 35,
       "scale": 8,
       "sensors": []
@@ -7877,7 +7833,7 @@
           "obj": 18
         }
       ],
-      "name": " YOU COLLAPSE  ",
+      "name": "    STABLES    ",
       "objects": 25,
       "scale": 6,
       "sensors": []
@@ -7951,7 +7907,7 @@
       "groups": [],
       "id": 7,
       "keys": [],
-      "name": "REVITALISATION ",
+      "name": "    SMITHY     ",
       "objects": 28,
       "scale": 6,
       "sensors": []
@@ -8051,7 +8007,7 @@
           "obj": 29
         }
       ],
-      "name": "   OOOOFFF!    ",
+      "name": "    KITCHEN    ",
       "objects": 31,
       "scale": 14,
       "sensors": []
@@ -8114,7 +8070,7 @@
       "groups": [],
       "id": 32,
       "keys": [],
-      "name": "A POTION FOR...",
+      "name": "    LARDER     ",
       "objects": 23,
       "scale": 16,
       "sensors": []
@@ -8263,7 +8219,7 @@
       "groups": [],
       "id": 39,
       "keys": [],
-      "name": " OUT OF REACH  ",
+      "name": " S.WEST TOWER  ",
       "objects": 11,
       "scale": 7,
       "sensors": []
@@ -8361,7 +8317,7 @@
       "groups": [],
       "id": 42,
       "keys": [],
-      "name": "CHOMP CHOMP AHH",
+      "name": "  CURING ROOM  ",
       "objects": 43,
       "scale": 20,
       "sensors": [
@@ -8427,7 +8383,7 @@
       "groups": [],
       "id": 57,
       "keys": [],
-      "name": " S.EAST TOWER  ",
+      "name": "  CARPENTER'S  ",
       "objects": 49,
       "scale": 16,
       "sensors": []
@@ -8575,7 +8531,7 @@
       "groups": [],
       "id": 70,
       "keys": [],
-      "name": " OUT OF REACH  ",
+      "name": " S.WEST TOWER  ",
       "objects": 11,
       "scale": 7,
       "sensors": []
@@ -8688,7 +8644,7 @@
       "groups": [],
       "id": 83,
       "keys": [],
-      "name": "    GRANARY    ",
+      "name": "    CHAPEL     ",
       "objects": 34,
       "scale": 4,
       "sensors": []
@@ -8776,7 +8732,7 @@
       "groups": [],
       "id": 73,
       "keys": [],
-      "name": "HELP ME HELP ME",
+      "name": "   MAGISTER    ",
       "objects": 57,
       "scale": 16,
       "sensors": [
@@ -8913,7 +8869,7 @@
       ],
       "id": 21,
       "keys": [],
-      "name": "CRAWL SELECTED ",
+      "name": " DRAGON'S LAIR ",
       "objects": 36,
       "scale": 16,
       "sensors": [
@@ -8993,7 +8949,7 @@
       "groups": [],
       "id": 31,
       "keys": [],
-      "name": " WIZARD'S HUT  ",
+      "name": " CELLAR STEPS  ",
       "objects": 11,
       "scale": 9,
       "sensors": []
@@ -9146,7 +9102,7 @@
       "groups": [],
       "id": 85,
       "keys": [],
-      "name": " N.EAST TOWER  ",
+      "name": "   CATACOMBS   ",
       "objects": 10,
       "scale": 4,
       "sensors": []
@@ -9222,7 +9178,7 @@
       "groups": [],
       "id": 104,
       "keys": [],
-      "name": " WIZARD'S HUT  ",
+      "name": " CELLAR STEPS  ",
       "objects": 4,
       "scale": 9,
       "sensors": []
@@ -9621,23 +9577,15 @@
       "id": 2,
       "keys": [
         {
-          "key": 4,
-          "obj": 11
-        },
-        {
           "key": 10,
           "obj": 11
-        },
-        {
-          "key": 1,
-          "obj": 56
         },
         {
           "key": 2,
           "obj": 56
         }
       ],
-      "name": "  ROCK TRAVEL  ",
+      "name": "   COURTYARD   ",
       "objects": 59,
       "scale": 2,
       "sensors": [
@@ -9729,7 +9677,7 @@
           "obj": 31
         }
       ],
-      "name": " NORTH PASSAGE ",
+      "name": "   HAY BARN    ",
       "objects": 35,
       "scale": 6,
       "sensors": [
@@ -9958,7 +9906,7 @@
       ],
       "id": 10,
       "keys": [],
-      "name": " YOU DID IT !  ",
+      "name": " N.WEST TOWER  ",
       "objects": 33,
       "scale": 7,
       "sensors": []
@@ -10182,7 +10130,7 @@
       ],
       "id": 13,
       "keys": [],
-      "name": " CASTLE MASTER ",
+      "name": " S.EAST TOWER  ",
       "objects": 37,
       "scale": 7,
       "sensors": []
@@ -10312,7 +10260,7 @@
       ],
       "id": 19,
       "keys": [],
-      "name": "   TOO WEAK    ",
+      "name": "    GRANARY    ",
       "objects": 49,
       "scale": 16,
       "sensors": [
@@ -10421,7 +10369,7 @@
           "obj": 37
         }
       ],
-      "name": " WALK SELECTED ",
+      "name": "IGOR'S CHAMBER ",
       "objects": 48,
       "scale": 16,
       "sensors": [
@@ -10559,7 +10507,7 @@
       ],
       "id": 27,
       "keys": [],
-      "name": " NO KEYS FOUND ",
+      "name": "   HOT BATHS   ",
       "objects": 30,
       "scale": 6,
       "sensors": [
@@ -10739,7 +10687,7 @@
       "groups": [],
       "id": 33,
       "keys": [],
-      "name": " CASTLE MASTER ",
+      "name": " S.EAST TOWER  ",
       "objects": 23,
       "scale": 7,
       "sensors": []
@@ -10959,7 +10907,7 @@
       ],
       "id": 37,
       "keys": [],
-      "name": " YOU DID IT !  ",
+      "name": " N.WEST TOWER  ",
       "objects": 28,
       "scale": 7,
       "sensors": []
@@ -11086,7 +11034,7 @@
       "groups": [],
       "id": 43,
       "keys": [],
-      "name": " DRAGON'S LAIR ",
+      "name": "   GYMNASIUM   ",
       "objects": 38,
       "scale": 16,
       "sensors": [
@@ -11380,7 +11328,7 @@
       "groups": [],
       "id": 44,
       "keys": [],
-      "name": "IGOR'S CHAMBER ",
+      "name": "    LIBRARY    ",
       "objects": 46,
       "scale": 16,
       "sensors": []
@@ -11446,7 +11394,7 @@
       "groups": [],
       "id": 46,
       "keys": [],
-      "name": " WEST PASSAGE  ",
+      "name": "    POTTERY    ",
       "objects": 40,
       "scale": 16,
       "sensors": []
@@ -11607,7 +11555,7 @@
       "groups": [],
       "id": 49,
       "keys": [],
-      "name": " CASTLE MASTER ",
+      "name": " S.EAST TOWER  ",
       "objects": 23,
       "scale": 7,
       "sensors": []
@@ -11755,7 +11703,7 @@
       ],
       "id": 51,
       "keys": [],
-      "name": "  FATAL FALL   ",
+      "name": " N.EAST TOWER  ",
       "objects": 21,
       "scale": 7,
       "sensors": []
@@ -11819,7 +11767,7 @@
       "groups": [],
       "id": 64,
       "keys": [],
-      "name": " SOUTH PASSAGE ",
+      "name": "      INN      ",
       "objects": 47,
       "scale": 8,
       "sensors": []
@@ -12001,7 +11949,7 @@
       ],
       "id": 65,
       "keys": [],
-      "name": " CASTLE MASTER ",
+      "name": " S.EAST TOWER  ",
       "objects": 44,
       "scale": 7,
       "sensors": []
@@ -12122,7 +12070,7 @@
       ],
       "id": 67,
       "keys": [],
-      "name": "  FATAL FALL   ",
+      "name": " N.EAST TOWER  ",
       "objects": 24,
       "scale": 7,
       "sensors": []
@@ -12200,7 +12148,7 @@
       ],
       "id": 101,
       "keys": [],
-      "name": "PENTACLE VAULT ",
+      "name": "    DUNGEON    ",
       "objects": 46,
       "scale": 24,
       "sensors": [
@@ -12418,7 +12366,7 @@
       ],
       "id": 255,
       "keys": [],
-      "name": "    LIBRARY    ",
+      "name": "  STRONG  ",
       "objects": 127,
       "scale": 1,
       "sensors": []

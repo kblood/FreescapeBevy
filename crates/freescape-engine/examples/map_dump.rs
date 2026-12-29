@@ -23,7 +23,8 @@ fn main() {
 
     let mut areas = Vec::new();
     for h in &db.areas {
-        let name = strings.get(h.name_index as usize).cloned().unwrap_or_default();
+        // ScummVM 8bitBinaryLoader.cpp (DOS): name = _messagesList[idx + 41].
+        let name = strings.get(h.name_index as usize + 41).cloned().unwrap_or_default();
         let Ok(objs) = parse_area_objects(&dec, h.offset, h.object_count, h.scale) else {
             continue;
         };
@@ -54,11 +55,20 @@ fn main() {
             }
             fcl_objects += 1;
             let instrs = parse_fcl(&o.fcl_bytes);
-            for (idx, i) in instrs.iter().enumerate() {
-                // Key pickup: opcode 20 (ADDVAR), source var 32, id 1..=10.
-                if i.opcode == 20 && i.source == 32 && (1..=10).contains(&(i.destination as i32)) {
-                    keys.push(serde_json::json!({"obj": o.id, "key": i.destination}));
+            // Key pickup: opcode 20 (SETVAR), source var 32, id 1..=10.
+            // A stream may set var 32 several times (e.g. area 1 obj 55:
+            // SETVAR 32,1 … 32,10 in sequence) — only the LAST write
+            // survives when the stream runs, so only that key is granted.
+            let mut last_key: Option<i32> = None;
+            for i in &instrs {
+                if i.opcode == 20 && i.source == 32 && (1..=10).contains(&i.destination) {
+                    last_key = Some(i.destination);
                 }
+            }
+            if let Some(k) = last_key {
+                keys.push(serde_json::json!({"obj": o.id, "key": k}));
+            }
+            for (idx, i) in instrs.iter().enumerate() {
                 // Navigation edge: opcode 18 (GOTO), any condition.
                 if i.opcode == 18 {
                     let guarded = instrs[..idx].iter().any(|p| {

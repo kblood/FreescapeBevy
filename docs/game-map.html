@@ -4,145 +4,132 @@
 <style>body{font-family:system-ui,sans-serif;max-width:1100px;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse;width:100%;margin:.5rem 0 1rem}th,td{border:1px solid #bbb;padding:.3rem .5rem;text-align:left;vertical-align:top}th{background:#eee}.mono{font-family:ui-monospace,monospace;font-size:.82em;word-break:break-word}.badge{display:inline-block;padding:.1rem .5rem;border-radius:1rem;color:#fff;margin-right:.4rem}.badge.win{background:#b30000}.badge.start{background:#0a7a2f}.area{margin-bottom:2.5rem}input{padding:.4rem .6rem;width:20rem;margin:.5rem 0}.facts{margin:.3rem 0}.hidden{display:none}</style></head><body>
 <h1>Castle Master — areal-kort</h1>
 <p>Genereret fra CMEDF/CMLE af <code>map_dump</code> + <code>make_game_map.py</code>. "Guard" = en BETINGELSE står før GOTO'en i samme FCL-stream.</p>
-<p><b>104</b> arealer · <b>2533</b> objekter · <b>558</b> GOTO-edges (310 ubetingede, 248 guarded) · <b>24</b> nøgle-steder · 27 sensorer · 33 grupper. Start: areal 1 (entrance 26); vind: areal 74.</p>
+<p><b>104</b> arealer · <b>2533</b> objekter · <b>558</b> GOTO-edges (310 ubetingede, 248 guarded) · <b>11</b> nøgle-steder · 27 sensorer · 33 grupper. Start: areal 1 (entrance 26); vind: areal 74.</p>
 <input id="filter" placeholder="Filtrér arealer (id eller navn)…" oninput="filterAreas(this.value)">
 <h2>Nøgler</h2><table><tr><th>Areal</th><th>Obj</th><th>Nøgle</th></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>1</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>2</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>3</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>4</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>5</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>6</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>7</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>8</td></tr>
-<tr><td><a href="#area-1">1</a></td><td>55</td><td>9</td></tr>
 <tr><td><a href="#area-1">1</a></td><td>55</td><td>10</td></tr>
-<tr><td><a href="#area-2">2</a></td><td>11</td><td>4</td></tr>
 <tr><td><a href="#area-2">2</a></td><td>11</td><td>10</td></tr>
-<tr><td><a href="#area-2">2</a></td><td>56</td><td>1</td></tr>
 <tr><td><a href="#area-2">2</a></td><td>56</td><td>2</td></tr>
 <tr><td><a href="#area-3">3</a></td><td>31</td><td>8</td></tr>
-<tr><td><a href="#area-4">4</a></td><td>14</td><td>2</td></tr>
 <tr><td><a href="#area-4">4</a></td><td>14</td><td>1</td></tr>
 <tr><td><a href="#area-5">5</a></td><td>18</td><td>7</td></tr>
 <tr><td><a href="#area-17">17</a></td><td>29</td><td>9</td></tr>
 <tr><td><a href="#area-22">22</a></td><td>37</td><td>5</td></tr>
-<tr><td><a href="#area-28">28</a></td><td>11</td><td>10</td></tr>
 <tr><td><a href="#area-28">28</a></td><td>11</td><td>4</td></tr>
 <tr><td><a href="#area-29">29</a></td><td>2</td><td>3</td></tr>
 <tr><td><a href="#area-45">45</a></td><td>35</td><td>6</td></tr>
 </table>
 <h2>Global entrance-pool (areal 255)</h2><p>11 entrances: id 227 @ [55, 2, 3], id 228 @ [3, 42, 16], id 229 @ [79, 2, 16], id 230 @ [7, 42, 3], id 242 @ [61, 2, 10], id 134 @ [4, 2, 5], id 135 @ [122, 2, 5], id 136 @ [63, 2, 122], id 137 @ [65, 2, 92], id 138 @ [65, 51, 92], id 139 @ [52, 25, 97]</p>
 <nav><ul>
-<li><a href="#area-1">Areal 1 —  PRESS ANY KEY </a></li>
-<li><a href="#area-2">Areal 2 —   ROCK TRAVEL  </a></li>
-<li><a href="#area-3">Areal 3 —  NORTH PASSAGE </a></li>
-<li><a href="#area-4">Areal 4 —   OVERPOWERED  </a></li>
-<li><a href="#area-5">Areal 5 —  YOU COLLAPSE  </a></li>
-<li><a href="#area-6">Areal 6 — PENTACLE FOUND </a></li>
-<li><a href="#area-7">Areal 7 — REVITALISATION </a></li>
-<li><a href="#area-8">Areal 8 —   FATAL FALL   </a></li>
-<li><a href="#area-9">Areal 9 —    NO EFFECT   </a></li>
-<li><a href="#area-10">Areal 10 —  YOU DID IT !  </a></li>
-<li><a href="#area-11">Areal 11 —     CRUSHED    </a></li>
-<li><a href="#area-12">Areal 12 —    NO ENTRY    </a></li>
-<li><a href="#area-13">Areal 13 —  CASTLE MASTER </a></li>
-<li><a href="#area-14">Areal 14 —  RUN SELECTED  </a></li>
-<li><a href="#area-15">Areal 15 —  OUT OF REACH  </a></li>
-<li><a href="#area-16">Areal 16 —   WAY BLOCKED  </a></li>
-<li><a href="#area-17">Areal 17 —    OOOOFFF!    </a></li>
-<li><a href="#area-18">Areal 18 — GLUG GLUG GLUG </a></li>
-<li><a href="#area-19">Areal 19 —    TOO WEAK    </a></li>
-<li><a href="#area-20">Areal 20 —   WILDERNESS   </a></li>
-<li><a href="#area-21">Areal 21 — CRAWL SELECTED </a></li>
-<li><a href="#area-22">Areal 22 —  WALK SELECTED </a></li>
-<li><a href="#area-23">Areal 23 —     CRUSHED    </a></li>
-<li><a href="#area-24">Areal 24 —     CRUSHED    </a></li>
-<li><a href="#area-25">Areal 25 —  AAAAAARRRGH!  </a></li>
-<li><a href="#area-26">Areal 26 —  KEY COLLECTED </a></li>
-<li><a href="#area-27">Areal 27 —  NO KEYS FOUND </a></li>
-<li><a href="#area-28">Areal 28 — NEED RIGHT KEY </a></li>
-<li><a href="#area-29">Areal 29 —  HIGH SPIRITS  </a></li>
-<li><a href="#area-30">Areal 30 —   RIGHT LEDGE  </a></li>
-<li><a href="#area-31">Areal 31 —  WIZARD&#x27;S HUT  </a></li>
-<li><a href="#area-32">Areal 32 — A POTION FOR...</a></li>
-<li><a href="#area-33">Areal 33 —  CASTLE MASTER </a></li>
-<li><a href="#area-34">Areal 34 —    NO ENTRY    </a></li>
-<li><a href="#area-35">Areal 35 —   FATAL FALL   </a></li>
-<li><a href="#area-36">Areal 36 —    NO EFFECT   </a></li>
-<li><a href="#area-37">Areal 37 —  YOU DID IT !  </a></li>
-<li><a href="#area-38">Areal 38 —   WAY BLOCKED  </a></li>
-<li><a href="#area-39">Areal 39 —  OUT OF REACH  </a></li>
-<li><a href="#area-40">Areal 40 —   DOOR TO...   </a></li>
-<li><a href="#area-41">Areal 41 —    BRILLIANT   </a></li>
-<li><a href="#area-42">Areal 42 — CHOMP CHOMP AHH</a></li>
-<li><a href="#area-43">Areal 43 —  DRAGON&#x27;S LAIR </a></li>
-<li><a href="#area-44">Areal 44 — IGOR&#x27;S CHAMBER </a></li>
-<li><a href="#area-45">Areal 45 —   LEFT ATRIUM  </a></li>
-<li><a href="#area-46">Areal 46 —  WEST PASSAGE  </a></li>
-<li><a href="#area-47">Areal 47 —     STABLES    </a></li>
-<li><a href="#area-48">Areal 48 —    STAIRWELL   </a></li>
-<li><a href="#area-49">Areal 49 —  CASTLE MASTER </a></li>
-<li><a href="#area-50">Areal 50 —    NO ENTRY    </a></li>
-<li><a href="#area-51">Areal 51 —   FATAL FALL   </a></li>
-<li><a href="#area-52">Areal 52 —    NO EFFECT   </a></li>
-<li><a href="#area-53">Areal 53 —  YOU DID IT !  </a></li>
-<li><a href="#area-54">Areal 54 —   WAY BLOCKED  </a></li>
-<li><a href="#area-55">Areal 55 —  OUT OF REACH  </a></li>
-<li><a href="#area-56">Areal 56 — NOT ENOUGH ROOM</a></li>
-<li><a href="#area-57">Areal 57 —  S.EAST TOWER  </a></li>
-<li><a href="#area-58">Areal 58 —  S.WEST TOWER  </a></li>
-<li><a href="#area-59">Areal 59 —  N.WEST TOWER  </a></li>
-<li><a href="#area-60">Areal 60 — THE DOOR OPENS </a></li>
-<li><a href="#area-61">Areal 61 — THE DOOR CLOSES</a></li>
-<li><a href="#area-62">Areal 62 —      CLICK     </a></li>
-<li><a href="#area-63">Areal 63 — YOU HEAR A CRY </a></li>
-<li><a href="#area-64">Areal 64 —  SOUTH PASSAGE </a></li>
-<li><a href="#area-65">Areal 65 —  CASTLE MASTER </a></li>
-<li><a href="#area-66">Areal 66 —    NO ENTRY    </a></li>
-<li><a href="#area-67">Areal 67 —   FATAL FALL   </a></li>
-<li><a href="#area-68">Areal 68 —  YOU DID IT !  </a></li>
-<li><a href="#area-69">Areal 69 —   WAY BLOCKED  </a></li>
-<li><a href="#area-70">Areal 70 —  OUT OF REACH  </a></li>
-<li><a href="#area-71">Areal 71 — NOT ENOUGH ROOM</a></li>
-<li><a href="#area-72">Areal 72 —    NO EFFECT   </a></li>
-<li><a href="#area-73">Areal 73 — HELP ME HELP ME</a></li>
-<li><a href="#area-74">Areal 74 — SHOWS LEVEL NO.</a></li>
-<li><a href="#area-75">Areal 75 —  BOLTED INSIDE </a></li>
-<li><a href="#area-76">Areal 76 —  YOU DID IT !  </a></li>
-<li><a href="#area-77">Areal 77 —  EAST PASSAGE  </a></li>
-<li><a href="#area-78">Areal 78 —      OUCH!     </a></li>
-<li><a href="#area-80">Areal 80 —    YURRGGHH!   </a></li>
-<li><a href="#area-81">Areal 81 —    YURRGGHH!   </a></li>
-<li><a href="#area-82">Areal 82 —    YURRGGHH!   </a></li>
-<li><a href="#area-83">Areal 83 —     GRANARY    </a></li>
-<li><a href="#area-84">Areal 84 —    STRENGTH    </a></li>
-<li><a href="#area-85">Areal 85 —  N.EAST TOWER  </a></li>
-<li><a href="#area-86">Areal 86 —  N.EAST TOWER  </a></li>
-<li><a href="#area-87">Areal 87 —  N.EAST TOWER  </a></li>
-<li><a href="#area-88">Areal 88 —  N.EAST TOWER  </a></li>
-<li><a href="#area-89">Areal 89 —  N.EAST TOWER  </a></li>
-<li><a href="#area-90">Areal 90 —  N.EAST TOWER  </a></li>
-<li><a href="#area-91">Areal 91 —  N.EAST TOWER  </a></li>
-<li><a href="#area-92">Areal 92 —  N.EAST TOWER  </a></li>
-<li><a href="#area-93">Areal 93 —    STRENGTH    </a></li>
-<li><a href="#area-94">Areal 94 —    STRENGTH    </a></li>
-<li><a href="#area-95">Areal 95 —    STRENGTH    </a></li>
-<li><a href="#area-96">Areal 96 —    STRENGTH    </a></li>
-<li><a href="#area-97">Areal 97 —    HOSPITAL    </a></li>
-<li><a href="#area-98">Areal 98 —  RIGHT ATRIUM  </a></li>
-<li><a href="#area-99">Areal 99 —    HOT BATHS   </a></li>
-<li><a href="#area-100">Areal 100 — VAULT VESTIBULE</a></li>
-<li><a href="#area-101">Areal 101 — PENTACLE VAULT </a></li>
-<li><a href="#area-102">Areal 102 —   LEFT LEDGE   </a></li>
-<li><a href="#area-103">Areal 103 —   CURING ROOM  </a></li>
-<li><a href="#area-104">Areal 104 —  WIZARD&#x27;S HUT  </a></li>
-<li><a href="#area-255">Areal 255 —     LIBRARY    </a></li>
+<li><a href="#area-1">Areal 1 —   WILDERNESS   </a></li>
+<li><a href="#area-2">Areal 2 —    COURTYARD   </a></li>
+<li><a href="#area-3">Areal 3 —    HAY BARN    </a></li>
+<li><a href="#area-4">Areal 4 —  WIZARD&#x27;S HUT  </a></li>
+<li><a href="#area-5">Areal 5 —     STABLES    </a></li>
+<li><a href="#area-6">Areal 6 —   GREAT HALL   </a></li>
+<li><a href="#area-7">Areal 7 —     SMITHY     </a></li>
+<li><a href="#area-8">Areal 8 —  N.EAST TOWER  </a></li>
+<li><a href="#area-9">Areal 9 —  NORTH PASSAGE </a></li>
+<li><a href="#area-10">Areal 10 —  N.WEST TOWER  </a></li>
+<li><a href="#area-11">Areal 11 —    STAIRWELL   </a></li>
+<li><a href="#area-12">Areal 12 —  EAST PASSAGE  </a></li>
+<li><a href="#area-13">Areal 13 —  S.EAST TOWER  </a></li>
+<li><a href="#area-14">Areal 14 —    HOSPITAL    </a></li>
+<li><a href="#area-15">Areal 15 —  S.WEST TOWER  </a></li>
+<li><a href="#area-16">Areal 16 —  WEST PASSAGE  </a></li>
+<li><a href="#area-17">Areal 17 —     KITCHEN    </a></li>
+<li><a href="#area-18">Areal 18 —  KING&#x27;S SOLAR  </a></li>
+<li><a href="#area-19">Areal 19 —     GRANARY    </a></li>
+<li><a href="#area-20">Areal 20 —    GATEHOUSE   </a></li>
+<li><a href="#area-21">Areal 21 —  DRAGON&#x27;S LAIR </a></li>
+<li><a href="#area-22">Areal 22 — IGOR&#x27;S CHAMBER </a></li>
+<li><a href="#area-23">Areal 23 —    STAIRWELL   </a></li>
+<li><a href="#area-24">Areal 24 —    STAIRWELL   </a></li>
+<li><a href="#area-25">Areal 25 —   LEFT ATRIUM  </a></li>
+<li><a href="#area-26">Areal 26 —  RIGHT ATRIUM  </a></li>
+<li><a href="#area-27">Areal 27 —    HOT BATHS   </a></li>
+<li><a href="#area-28">Areal 28 — VAULT VESTIBULE</a></li>
+<li><a href="#area-29">Areal 29 — PENTACLE VAULT </a></li>
+<li><a href="#area-30">Areal 30 —   GUARD ROOM   </a></li>
+<li><a href="#area-31">Areal 31 —  CELLAR STEPS  </a></li>
+<li><a href="#area-32">Areal 32 —     LARDER     </a></li>
+<li><a href="#area-33">Areal 33 —  S.EAST TOWER  </a></li>
+<li><a href="#area-34">Areal 34 —  EAST PASSAGE  </a></li>
+<li><a href="#area-35">Areal 35 —  N.EAST TOWER  </a></li>
+<li><a href="#area-36">Areal 36 —  NORTH PASSAGE </a></li>
+<li><a href="#area-37">Areal 37 —  N.WEST TOWER  </a></li>
+<li><a href="#area-38">Areal 38 —  WEST PASSAGE  </a></li>
+<li><a href="#area-39">Areal 39 —  S.WEST TOWER  </a></li>
+<li><a href="#area-40">Areal 40 —   LEFT LEDGE   </a></li>
+<li><a href="#area-41">Areal 41 —   RIGHT LEDGE  </a></li>
+<li><a href="#area-42">Areal 42 —   CURING ROOM  </a></li>
+<li><a href="#area-43">Areal 43 —    GYMNASIUM   </a></li>
+<li><a href="#area-44">Areal 44 —     LIBRARY    </a></li>
+<li><a href="#area-45">Areal 45 —     SHRINE     </a></li>
+<li><a href="#area-46">Areal 46 —     POTTERY    </a></li>
+<li><a href="#area-47">Areal 47 —    WASHROOM    </a></li>
+<li><a href="#area-48">Areal 48 —    GARDEROBE   </a></li>
+<li><a href="#area-49">Areal 49 —  S.EAST TOWER  </a></li>
+<li><a href="#area-50">Areal 50 —  EAST PASSAGE  </a></li>
+<li><a href="#area-51">Areal 51 —  N.EAST TOWER  </a></li>
+<li><a href="#area-52">Areal 52 —  NORTH PASSAGE </a></li>
+<li><a href="#area-53">Areal 53 —  N.WEST TOWER  </a></li>
+<li><a href="#area-54">Areal 54 —  WEST PASSAGE  </a></li>
+<li><a href="#area-55">Areal 55 —  S.WEST TOWER  </a></li>
+<li><a href="#area-56">Areal 56 —  SOUTH PASSAGE </a></li>
+<li><a href="#area-57">Areal 57 —   CARPENTER&#x27;S  </a></li>
+<li><a href="#area-58">Areal 58 — DRAGON&#x27;S HOARD </a></li>
+<li><a href="#area-59">Areal 59 —    BALLROOM    </a></li>
+<li><a href="#area-60">Areal 60 — DISPLAY CHAMBER</a></li>
+<li><a href="#area-61">Areal 61 —    JUNK ROOM   </a></li>
+<li><a href="#area-62">Areal 62 —     STORES     </a></li>
+<li><a href="#area-63">Areal 63 —   PRIEST HOLE  </a></li>
+<li><a href="#area-64">Areal 64 —       INN      </a></li>
+<li><a href="#area-65">Areal 65 —  S.EAST TOWER  </a></li>
+<li><a href="#area-66">Areal 66 —  EAST PASSAGE  </a></li>
+<li><a href="#area-67">Areal 67 —  N.EAST TOWER  </a></li>
+<li><a href="#area-68">Areal 68 —  N.WEST TOWER  </a></li>
+<li><a href="#area-69">Areal 69 —  WEST PASSAGE  </a></li>
+<li><a href="#area-70">Areal 70 —  S.WEST TOWER  </a></li>
+<li><a href="#area-71">Areal 71 —  SOUTH PASSAGE </a></li>
+<li><a href="#area-72">Areal 72 —  NORTH PASSAGE </a></li>
+<li><a href="#area-73">Areal 73 —    MAGISTER    </a></li>
+<li><a href="#area-74">Areal 74 —     CAPTIVE    </a></li>
+<li><a href="#area-75">Areal 75 —    BARRACKS    </a></li>
+<li><a href="#area-76">Areal 76 —  N.WEST TOWER  </a></li>
+<li><a href="#area-77">Areal 77 —     ARMOURY    </a></li>
+<li><a href="#area-78">Areal 78 — SPIRITS&#x27; ABODE </a></li>
+<li><a href="#area-80">Areal 80 —    STAIRCASE   </a></li>
+<li><a href="#area-81">Areal 81 —    STAIRCASE   </a></li>
+<li><a href="#area-82">Areal 82 —    STAIRCASE   </a></li>
+<li><a href="#area-83">Areal 83 —     CHAPEL     </a></li>
+<li><a href="#area-84">Areal 84 —     CAVERN     </a></li>
+<li><a href="#area-85">Areal 85 —    CATACOMBS   </a></li>
+<li><a href="#area-86">Areal 86 —    CATACOMBS   </a></li>
+<li><a href="#area-87">Areal 87 —    CATACOMBS   </a></li>
+<li><a href="#area-88">Areal 88 —    CATACOMBS   </a></li>
+<li><a href="#area-89">Areal 89 —    CATACOMBS   </a></li>
+<li><a href="#area-90">Areal 90 —    CATACOMBS   </a></li>
+<li><a href="#area-91">Areal 91 —    CATACOMBS   </a></li>
+<li><a href="#area-92">Areal 92 —    CATACOMBS   </a></li>
+<li><a href="#area-93">Areal 93 —     CAVERN     </a></li>
+<li><a href="#area-94">Areal 94 —     CAVERN     </a></li>
+<li><a href="#area-95">Areal 95 —     CAVERN     </a></li>
+<li><a href="#area-96">Areal 96 —     CAVERN     </a></li>
+<li><a href="#area-97">Areal 97 —    OUBLIETTE   </a></li>
+<li><a href="#area-98">Areal 98 — CELLAR CORRIDOR</a></li>
+<li><a href="#area-99">Areal 99 — TORTURE CHAMBER</a></li>
+<li><a href="#area-100">Areal 100 —   WINE CELLAR  </a></li>
+<li><a href="#area-101">Areal 101 —     DUNGEON    </a></li>
+<li><a href="#area-102">Areal 102 —    BELLTOWER   </a></li>
+<li><a href="#area-103">Areal 103 — BELOW STAIRCASE</a></li>
+<li><a href="#area-104">Areal 104 —  CELLAR STEPS  </a></li>
+<li><a href="#area-255">Areal 255 —   STRONG  </a></li>
 </ul></nav>
 <section class="area" id="area-1">
-<h2>Areal 1 —  PRESS ANY KEY </h2>
+<h2>Areal 1 —   WILDERNESS   </h2>
 <p class="meta"><span class="badge start">START</span> Skala 1 · 60 objekter (entrance ×10 · cube ×12 · wall ×19 · pyramid ×5 · pyramid ×2 · polygon ×2 · polygon ×4 · polygon ×2 · group ×4) · 18 med FCL</p>
-<ul class="facts"><li>Nøgler: obj 55 → nøgle 1, obj 55 → nøgle 2, obj 55 → nøgle 3, obj 55 → nøgle 4, obj 55 → nøgle 5, obj 55 → nøgle 6, obj 55 → nøgle 7, obj 55 → nøgle 8, obj 55 → nøgle 9, obj 55 → nøgle 10</li><li>Grupper: obj 44 (1 børn), obj 45 (1 børn), obj 47 (1 børn), obj 49 (1 børn)</li><li>Lokale entrances: id 6, id 1, id 26, id 18, id 42, id 32, id 33, id 34, id 58, id 27</li></ul>
+<ul class="facts"><li>Nøgler: obj 55 → nøgle 10</li><li>Grupper: obj 44 (1 børn), obj 45 (1 børn), obj 47 (1 børn), obj 49 (1 børn)</li><li>Lokale entrances: id 6, id 1, id 26, id 18, id 42, id 32, id 33, id 34, id 58, id 27</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
 <tr><td>3</td><td>Collided</td><td><a href="#area-1">1</a></td><td>42</td><td>nej</td><td class="mono">SOUND[Collided 19,0] GOTO[Collided 1,42] REDRAW[Collided 0,0] PRINT[Collided 16,0] DELAY[Collided 25,0] PRINT[Collided 25,0] DELAY[Collided 100,0] ADDVAR[Collided 29,-128] BITNOTEQ[Shot 32,1] PRINT[Shot 8,0]</td></tr>
 <tr><td>24</td><td>Collided</td><td><a href="#area-4">4</a></td><td>2</td><td>nej</td><td class="mono">GOTO[Collided 4,2] CLEARBIT[Collided 11,0] BITNOTEQ[Shot 30,1] GOTO[Shot 4,2]</td></tr>
@@ -177,9 +164,9 @@
 </table>
 </section>
 <section class="area" id="area-2">
-<h2>Areal 2 —   ROCK TRAVEL  </h2>
+<h2>Areal 2 —    COURTYARD   </h2>
 <p class="meta"> Skala 2 · 59 objekter (entrance ×15 · cube ×14 · sensor ×1 · wall ×11 · pyramid ×6 · pyramid ×1 · polygon ×6 · polygon ×2 · polygon ×1 · polygon ×1 · group ×1) · 18 med FCL</p>
-<ul class="facts"><li>Nøgler: obj 11 → nøgle 4, obj 11 → nøgle 10, obj 56 → nøgle 1, obj 56 → nøgle 2</li><li>Sensorer: obj 51</li><li>Grupper: obj 50 (1 børn)</li><li>Lokale entrances: id 255, id 7, id 37, id 38, id 39, id 42, id 44, id 45, id 47, id 23, id 54, id 55, id 17, id 53, id 48</li></ul>
+<ul class="facts"><li>Nøgler: obj 11 → nøgle 10, obj 56 → nøgle 2</li><li>Sensorer: obj 51</li><li>Grupper: obj 50 (1 børn)</li><li>Lokale entrances: id 255, id 7, id 37, id 38, id 39, id 42, id 44, id 45, id 47, id 23, id 54, id 55, id 17, id 53, id 48</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
 <tr><td>11</td><td>Collided</td><td><a href="#area-93">93</a></td><td>139</td><td>ja</td><td class="mono">BITNOTEQ[Activated 19,0] BITNOTEQ[Activated 32,0] SETVAR[Activated 32,4] ELSE[Activated 0,0] SETVAR[Activated 32,10] ENDIF[Activated 0,0] SOUND[Activated 21,0] PRINT[Activated 17,0] SETBIT[Activated 19,0] ADDVAR[Activated 61,80000] GOTO[Collided 93,139] BITNOTEQ[Shot 30,1] GOTO[Shot 93,139]</td></tr>
 <tr><td>11</td><td>Shot</td><td><a href="#area-93">93</a></td><td>139</td><td>ja</td><td class="mono">BITNOTEQ[Activated 19,0] BITNOTEQ[Activated 32,0] SETVAR[Activated 32,4] ELSE[Activated 0,0] SETVAR[Activated 32,10] ENDIF[Activated 0,0] SOUND[Activated 21,0] PRINT[Activated 17,0] SETBIT[Activated 19,0] ADDVAR[Activated 61,80000] GOTO[Collided 93,139] BITNOTEQ[Shot 30,1] GOTO[Shot 93,139]</td></tr>
@@ -229,7 +216,7 @@
 </table>
 </section>
 <section class="area" id="area-3">
-<h2>Areal 3 —  NORTH PASSAGE </h2>
+<h2>Areal 3 —    HAY BARN    </h2>
 <p class="meta"> Skala 6 · 35 objekter (entrance ×2 · cube ×16 · sensor ×1 · wall ×1 · polygon ×6 · polygon ×3 · polygon ×4 · group ×2) · 11 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 31 → nøgle 8</li><li>Sensorer: obj 9</li><li>Grupper: obj 7 (3 børn), obj 8 (3 børn)</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -242,9 +229,9 @@
 </table>
 </section>
 <section class="area" id="area-4">
-<h2>Areal 4 —   OVERPOWERED  </h2>
+<h2>Areal 4 —  WIZARD&#x27;S HUT  </h2>
 <p class="meta"> Skala 16 · 22 objekter (entrance ×2 · cube ×5 · wall ×7 · pyramid ×3 · polygon ×2 · polygon ×2 · polygon ×1) · 10 med FCL</p>
-<ul class="facts"><li>Nøgler: obj 14 → nøgle 2, obj 14 → nøgle 1</li><li>Lokale entrances: id 255, id 2</li></ul>
+<ul class="facts"><li>Nøgler: obj 14 → nøgle 1</li><li>Lokale entrances: id 255, id 2</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
 <tr><td>1</td><td>Collided</td><td><a href="#area-1">1</a></td><td>27</td><td>nej</td><td class="mono">GOTO[Collided 1,27] BITNOTEQ[Shot 30,1] GOTO[Shot 1,27]</td></tr>
 <tr><td>1</td><td>Shot</td><td><a href="#area-1">1</a></td><td>27</td><td>ja</td><td class="mono">GOTO[Collided 1,27] BITNOTEQ[Shot 30,1] GOTO[Shot 1,27]</td></tr>
@@ -256,7 +243,7 @@
 </table>
 </section>
 <section class="area" id="area-5">
-<h2>Areal 5 —  YOU COLLAPSE  </h2>
+<h2>Areal 5 —     STABLES    </h2>
 <p class="meta"> Skala 6 · 25 objekter (entrance ×2 · cube ×10 · wall ×3 · pyramid ×2 · pyramid ×6 · pyramid ×2) · 7 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 18 → nøgle 7</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -270,7 +257,7 @@
 </table>
 </section>
 <section class="area" id="area-6">
-<h2>Areal 6 — PENTACLE FOUND </h2>
+<h2>Areal 6 —   GREAT HALL   </h2>
 <p class="meta"> Skala 6 · 39 objekter (entrance ×4 · cube ×19 · sensor ×1 · wall ×8 · pyramid ×2 · pyramid ×1 · pyramid ×1 · polygon ×1 · polygon ×2) · 6 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 125</li><li>Lokale entrances: id 255, id 2, id 4, id 8</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -290,7 +277,7 @@
 </table>
 </section>
 <section class="area" id="area-7">
-<h2>Areal 7 — REVITALISATION </h2>
+<h2>Areal 7 —     SMITHY     </h2>
 <p class="meta"> Skala 6 · 28 objekter (entrance ×2 · cube ×11 · wall ×7 · pyramid ×2 · pyramid ×3 · pyramid ×1 · pyramid ×1 · polygon ×1) · 9 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -304,7 +291,7 @@
 </table>
 </section>
 <section class="area" id="area-8">
-<h2>Areal 8 —   FATAL FALL   </h2>
+<h2>Areal 8 —  N.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 28 objekter (entrance ×8 · cube ×11 · wall ×4 · pyramid ×1 · polygon ×2 · polygon ×2) · 12 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 16, id 4, id 6, id 2, id 9, id 10</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -334,7 +321,7 @@
 </table>
 </section>
 <section class="area" id="area-9">
-<h2>Areal 9 —    NO EFFECT   </h2>
+<h2>Areal 9 —  NORTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · cube ×1 · polygon ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -351,7 +338,7 @@
 </table>
 </section>
 <section class="area" id="area-10">
-<h2>Areal 10 —  YOU DID IT !  </h2>
+<h2>Areal 10 —  N.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 33 objekter (entrance ×9 · cube ×8 · wall ×12 · pyramid ×1 · polygon ×2 · group ×1) · 19 med FCL</p>
 <ul class="facts"><li>Grupper: obj 13 (1 børn)</li><li>Lokale entrances: id 255, id 4, id 6, id 8, id 10, id 1, id 20, id 26, id 27</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -383,7 +370,7 @@
 </table>
 </section>
 <section class="area" id="area-11">
-<h2>Areal 11 —     CRUSHED    </h2>
+<h2>Areal 11 —    STAIRWELL   </h2>
 <p class="meta"> Skala 8 · 25 objekter (entrance ×5 · cube ×7 · wall ×13) · 14 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 21, id 23, id 24, id 3</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -402,7 +389,7 @@
 </table>
 </section>
 <section class="area" id="area-12">
-<h2>Areal 12 —    NO ENTRY    </h2>
+<h2>Areal 12 —  EAST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 7 objekter (entrance ×4 · wall ×1 · polygon ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -420,7 +407,7 @@
 </table>
 </section>
 <section class="area" id="area-13">
-<h2>Areal 13 —  CASTLE MASTER </h2>
+<h2>Areal 13 —  S.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 37 objekter (entrance ×7 · cube ×11 · wall ×14 · pyramid ×1 · polygon ×2 · group ×2) · 23 med FCL</p>
 <ul class="facts"><li>Grupper: obj 19 (1 børn), obj 27 (1 børn)</li><li>Lokale entrances: id 255, id 1, id 4, id 6, id 7, id 8, id 12</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -453,7 +440,7 @@
 </table>
 </section>
 <section class="area" id="area-14">
-<h2>Areal 14 —  RUN SELECTED  </h2>
+<h2>Areal 14 —    HOSPITAL    </h2>
 <p class="meta"> Skala 6 · 34 objekter (entrance ×3 · cube ×25 · sensor ×1 · wall ×5) · 2 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 125</li><li>Lokale entrances: id 1, id 255, id 32</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -470,7 +457,7 @@
 </table>
 </section>
 <section class="area" id="area-15">
-<h2>Areal 15 —  OUT OF REACH  </h2>
+<h2>Areal 15 —  S.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 25 objekter (entrance ×4 · cube ×7 · wall ×4 · pyramid ×4 · polygon ×3 · polygon ×3) · 16 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1, id 4, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -491,7 +478,7 @@
 </table>
 </section>
 <section class="area" id="area-16">
-<h2>Areal 16 —   WAY BLOCKED  </h2>
+<h2>Areal 16 —  WEST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 9 objekter (entrance ×4 · wall ×1 · pyramid ×1 · pyramid ×1 · polygon ×2) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1, id 4, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -512,7 +499,7 @@
 </table>
 </section>
 <section class="area" id="area-17">
-<h2>Areal 17 —    OOOOFFF!    </h2>
+<h2>Areal 17 —     KITCHEN    </h2>
 <p class="meta"> Skala 14 · 31 objekter (entrance ×3 · cube ×9 · wall ×6 · pyramid ×4 · pyramid ×2 · polygon ×5 · polygon ×1 · polygon ×1) · 11 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 29 → nøgle 9</li><li>Lokale entrances: id 255, id 1, id 25</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -529,7 +516,7 @@
 </table>
 </section>
 <section class="area" id="area-18">
-<h2>Areal 18 — GLUG GLUG GLUG </h2>
+<h2>Areal 18 —  KING&#x27;S SOLAR  </h2>
 <p class="meta"> Skala 16 · 28 objekter (entrance ×3 · cube ×9 · sensor ×1 · wall ×7 · pyramid ×2 · pyramid ×2 · pyramid ×2 · polygon ×2) · 7 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 255, id 1, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -542,7 +529,7 @@
 </table>
 </section>
 <section class="area" id="area-19">
-<h2>Areal 19 —    TOO WEAK    </h2>
+<h2>Areal 19 —     GRANARY    </h2>
 <p class="meta"> Skala 16 · 49 objekter (entrance ×4 · cube ×9 · sensor ×1 · wall ×6 · pyramid ×1 · pyramid ×1 · pyramid ×18 · pyramid ×2 · polygon ×2 · polygon ×3 · group ×2) · 29 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 11</li><li>Grupper: obj 6 (3 børn), obj 10 (3 børn)</li><li>Lokale entrances: id 255, id 1, id 13, id 50</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -560,7 +547,7 @@
 </table>
 </section>
 <section class="area" id="area-20">
-<h2>Areal 20 —   WILDERNESS   </h2>
+<h2>Areal 20 —    GATEHOUSE   </h2>
 <p class="meta"> Skala 4 · 34 objekter (entrance ×11 · cube ×8 · wall ×5 · pyramid ×1 · pyramid ×1 · polygon ×4 · polygon ×3 · group ×1) · 8 med FCL</p>
 <ul class="facts"><li>Grupper: obj 11 (1 børn)</li><li>Lokale entrances: id 255, id 4, id 1, id 6, id 8, id 2, id 14, id 18, id 16, id 23, id 24</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -592,7 +579,7 @@
 </table>
 </section>
 <section class="area" id="area-21">
-<h2>Areal 21 — CRAWL SELECTED </h2>
+<h2>Areal 21 —  DRAGON&#x27;S LAIR </h2>
 <p class="meta"> Skala 16 · 36 objekter (entrance ×5 · cube ×3 · sensor ×1 · wall ×2 · pyramid ×1 · pyramid ×4 · pyramid ×4 · pyramid ×6 · polygon ×7 · polygon ×1 · polygon ×1 · group ×1) · 8 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 32</li><li>Grupper: obj 28 (3 børn)</li><li>Lokale entrances: id 255, id 1, id 4, id 26, id 27</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -608,7 +595,7 @@
 </table>
 </section>
 <section class="area" id="area-22">
-<h2>Areal 22 —  WALK SELECTED </h2>
+<h2>Areal 22 — IGOR&#x27;S CHAMBER </h2>
 <p class="meta"> Skala 16 · 48 objekter (entrance ×3 · cube ×9 · sensor ×1 · wall ×4 · pyramid ×3 · pyramid ×2 · pyramid ×6 · pyramid ×1 · pyramid ×2 · pyramid ×2 · polygon ×3 · polygon ×6 · polygon ×4 · group ×2) · 10 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 37 → nøgle 5</li><li>Sensorer: obj 43</li><li>Grupper: obj 41 (2 børn), obj 42 (2 børn)</li><li>Lokale entrances: id 255, id 4, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -621,7 +608,7 @@
 </table>
 </section>
 <section class="area" id="area-23">
-<h2>Areal 23 —     CRUSHED    </h2>
+<h2>Areal 23 —    STAIRWELL   </h2>
 <p class="meta"> Skala 8 · 29 objekter (entrance ×4 · cube ×9 · wall ×16) · 15 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -640,7 +627,7 @@
 </table>
 </section>
 <section class="area" id="area-24">
-<h2>Areal 24 —     CRUSHED    </h2>
+<h2>Areal 24 —    STAIRWELL   </h2>
 <p class="meta"> Skala 8 · 26 objekter (entrance ×5 · cube ×6 · wall ×13 · polygon ×2) · 18 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 5, id 7</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -659,7 +646,7 @@
 </table>
 </section>
 <section class="area" id="area-25">
-<h2>Areal 25 —  AAAAAARRRGH!  </h2>
+<h2>Areal 25 —   LEFT ATRIUM  </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · cube ×1 · wall ×1 · polygon ×1) · 2 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -676,7 +663,7 @@
 </table>
 </section>
 <section class="area" id="area-26">
-<h2>Areal 26 —  KEY COLLECTED </h2>
+<h2>Areal 26 —  RIGHT ATRIUM  </h2>
 <p class="meta"> Skala 4 · 9 objekter (entrance ×3 · cube ×1 · wall ×2 · polygon ×2 · polygon ×1) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -693,7 +680,7 @@
 </table>
 </section>
 <section class="area" id="area-27">
-<h2>Areal 27 —  NO KEYS FOUND </h2>
+<h2>Areal 27 —    HOT BATHS   </h2>
 <p class="meta"> Skala 6 · 30 objekter (entrance ×4 · cube ×17 · sensor ×1 · wall ×6 · group ×2) · 7 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 127</li><li>Grupper: obj 21 (1 børn), obj 22 (1 børn)</li><li>Lokale entrances: id 255, id 3, id 1, id 28</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -713,9 +700,9 @@
 </table>
 </section>
 <section class="area" id="area-28">
-<h2>Areal 28 — NEED RIGHT KEY </h2>
+<h2>Areal 28 — VAULT VESTIBULE</h2>
 <p class="meta"> Skala 16 · 43 objekter (entrance ×3 · cube ×11 · sensor ×1 · wall ×7 · polygon ×1 · polygon ×20) · 30 med FCL</p>
-<ul class="facts"><li>Nøgler: obj 11 → nøgle 10, obj 11 → nøgle 4</li><li>Sensorer: obj 125</li><li>Lokale entrances: id 1, id 255, id 4</li></ul>
+<ul class="facts"><li>Nøgler: obj 11 → nøgle 4</li><li>Sensorer: obj 125</li><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
 <tr><td>2</td><td>Collided</td><td><a href="#area-10">10</a></td><td>4</td><td>nej</td><td class="mono">GOTO[Collided 10,4] BITNOTEQ[Shot 30,1] GOTO[Shot 10,4]</td></tr>
 <tr><td>2</td><td>Shot</td><td><a href="#area-10">10</a></td><td>4</td><td>ja</td><td class="mono">GOTO[Collided 10,4] BITNOTEQ[Shot 30,1] GOTO[Shot 10,4]</td></tr>
@@ -730,7 +717,7 @@
 </table>
 </section>
 <section class="area" id="area-29">
-<h2>Areal 29 —  HIGH SPIRITS  </h2>
+<h2>Areal 29 — PENTACLE VAULT </h2>
 <p class="meta"> Skala 16 · 29 objekter (entrance ×4 · cube ×5 · wall ×5 · pyramid ×10 · polygon ×4 · polygon ×1) · 16 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 2 → nøgle 3</li><li>Lokale entrances: id 255, id 14, id 1, id 22</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -747,7 +734,7 @@
 </table>
 </section>
 <section class="area" id="area-30">
-<h2>Areal 30 —   RIGHT LEDGE  </h2>
+<h2>Areal 30 —   GUARD ROOM   </h2>
 <p class="meta"> Skala 16 · 16 objekter (entrance ×4 · cube ×6 · wall ×2 · polygon ×4) · 6 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 16</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -764,7 +751,7 @@
 </table>
 </section>
 <section class="area" id="area-31">
-<h2>Areal 31 —  WIZARD&#x27;S HUT  </h2>
+<h2>Areal 31 —  CELLAR STEPS  </h2>
 <p class="meta"> Skala 9 · 11 objekter (entrance ×2 · cube ×5 · wall ×3 · polygon ×1) · 6 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -781,7 +768,7 @@
 </table>
 </section>
 <section class="area" id="area-32">
-<h2>Areal 32 — A POTION FOR...</h2>
+<h2>Areal 32 —     LARDER     </h2>
 <p class="meta"> Skala 16 · 23 objekter (entrance ×2 · cube ×13 · pyramid ×3 · pyramid ×3 · polygon ×2) · 11 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -794,7 +781,7 @@
 </table>
 </section>
 <section class="area" id="area-33">
-<h2>Areal 33 —  CASTLE MASTER </h2>
+<h2>Areal 33 —  S.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 23 objekter (entrance ×6 · cube ×7 · wall ×9 · pyramid ×1) · 15 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 5, id 8, id 10</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -824,7 +811,7 @@
 </table>
 </section>
 <section class="area" id="area-34">
-<h2>Areal 34 —    NO ENTRY    </h2>
+<h2>Areal 34 —  EAST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 7 objekter (entrance ×3 · cube ×1 · wall ×3) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -842,7 +829,7 @@
 </table>
 </section>
 <section class="area" id="area-35">
-<h2>Areal 35 —   FATAL FALL   </h2>
+<h2>Areal 35 —  N.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 12 objekter (entrance ×4 · cube ×3 · wall ×4 · group ×1) · 5 med FCL</p>
 <ul class="facts"><li>Grupper: obj 10 (1 børn)</li><li>Lokale entrances: id 1, id 255, id 4, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -863,7 +850,7 @@
 </table>
 </section>
 <section class="area" id="area-36">
-<h2>Areal 36 —    NO EFFECT   </h2>
+<h2>Areal 36 —  NORTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -880,7 +867,7 @@
 </table>
 </section>
 <section class="area" id="area-37">
-<h2>Areal 37 —  YOU DID IT !  </h2>
+<h2>Areal 37 —  N.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 28 objekter (entrance ×8 · cube ×9 · wall ×10 · group ×1) · 14 med FCL</p>
 <ul class="facts"><li>Grupper: obj 18 (1 børn)</li><li>Lokale entrances: id 1, id 255, id 3, id 6, id 8, id 10, id 22, id 23</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -914,7 +901,7 @@
 </table>
 </section>
 <section class="area" id="area-38">
-<h2>Areal 38 —   WAY BLOCKED  </h2>
+<h2>Areal 38 —  WEST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -931,7 +918,7 @@
 </table>
 </section>
 <section class="area" id="area-39">
-<h2>Areal 39 —  OUT OF REACH  </h2>
+<h2>Areal 39 —  S.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 11 objekter (entrance ×5 · cube ×1 · wall ×4 · pyramid ×1) · 7 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3, id 6, id 8</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -955,7 +942,7 @@
 </table>
 </section>
 <section class="area" id="area-40">
-<h2>Areal 40 —   DOOR TO...   </h2>
+<h2>Areal 40 —   LEFT LEDGE   </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · cube ×1 · wall ×2) · 2 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -971,7 +958,7 @@
 </table>
 </section>
 <section class="area" id="area-41">
-<h2>Areal 41 —    BRILLIANT   </h2>
+<h2>Areal 41 —   RIGHT LEDGE  </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · cube ×1 · wall ×2) · 2 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -988,7 +975,7 @@
 </table>
 </section>
 <section class="area" id="area-42">
-<h2>Areal 42 — CHOMP CHOMP AHH</h2>
+<h2>Areal 42 —   CURING ROOM  </h2>
 <p class="meta"> Skala 20 · 43 objekter (entrance ×3 · cube ×20 · sensor ×1 · wall ×5 · pyramid ×1 · pyramid ×1 · pyramid ×3 · polygon ×3 · polygon ×2 · polygon ×2 · polygon ×2) · 15 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 125</li><li>Lokale entrances: id 255, id 1, id 41</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1005,7 +992,7 @@
 </table>
 </section>
 <section class="area" id="area-43">
-<h2>Areal 43 —  DRAGON&#x27;S LAIR </h2>
+<h2>Areal 43 —    GYMNASIUM   </h2>
 <p class="meta"> Skala 16 · 38 objekter (entrance ×5 · cube ×19 · sensor ×1 · wall ×5 · pyramid ×6 · polygon ×2) · 4 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255, id 47, id 48, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1025,7 +1012,7 @@
 </table>
 </section>
 <section class="area" id="area-44">
-<h2>Areal 44 — IGOR&#x27;S CHAMBER </h2>
+<h2>Areal 44 —     LIBRARY    </h2>
 <p class="meta"> Skala 16 · 46 objekter (entrance ×11 · cube ×26 · wall ×2 · polygon ×2 · polygon ×5) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 34, id 35, id 36, id 37, id 38, id 39, id 40, id 47</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1067,7 +1054,7 @@
 </table>
 </section>
 <section class="area" id="area-45">
-<h2>Areal 45 —   LEFT ATRIUM  </h2>
+<h2>Areal 45 —     SHRINE     </h2>
 <p class="meta"> Skala 16 · 40 objekter (entrance ×9 · cube ×16 · wall ×4 · pyramid ×5 · pyramid ×5 · polygon ×1) · 16 med FCL</p>
 <ul class="facts"><li>Nøgler: obj 35 → nøgle 6</li><li>Lokale entrances: id 1, id 255, id 3, id 4, id 5, id 6, id 7, id 8, id 39</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1103,7 +1090,7 @@
 </table>
 </section>
 <section class="area" id="area-46">
-<h2>Areal 46 —  WEST PASSAGE  </h2>
+<h2>Areal 46 —     POTTERY    </h2>
 <p class="meta"> Skala 16 · 40 objekter (entrance ×2 · cube ×18 · wall ×2 · pyramid ×6 · pyramid ×6 · polygon ×2 · polygon ×2 · polygon ×2) · 21 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1116,7 +1103,7 @@
 </table>
 </section>
 <section class="area" id="area-47">
-<h2>Areal 47 —     STABLES    </h2>
+<h2>Areal 47 —    WASHROOM    </h2>
 <p class="meta"> Skala 16 · 45 objekter (entrance ×5 · cube ×16 · wall ×11 · pyramid ×1 · polygon ×9 · polygon ×3) · 9 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 41, id 42</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1135,7 +1122,7 @@
 </table>
 </section>
 <section class="area" id="area-48">
-<h2>Areal 48 —    STAIRWELL   </h2>
+<h2>Areal 48 —    GARDEROBE   </h2>
 <p class="meta"> Skala 24 · 30 objekter (entrance ×2 · cube ×8 · wall ×10 · pyramid ×2 · pyramid ×2 · polygon ×2 · polygon ×4) · 12 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1150,7 +1137,7 @@
 </table>
 </section>
 <section class="area" id="area-49">
-<h2>Areal 49 —  CASTLE MASTER </h2>
+<h2>Areal 49 —  S.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 23 objekter (entrance ×6 · cube ×4 · wall ×13) · 14 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4, id 5, id 9, id 10</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1178,7 +1165,7 @@
 </table>
 </section>
 <section class="area" id="area-50">
-<h2>Areal 50 —    NO ENTRY    </h2>
+<h2>Areal 50 —  EAST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1194,7 +1181,7 @@
 </table>
 </section>
 <section class="area" id="area-51">
-<h2>Areal 51 —   FATAL FALL   </h2>
+<h2>Areal 51 —  N.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 21 objekter (entrance ×5 · cube ×7 · wall ×7 · group ×2) · 9 med FCL</p>
 <ul class="facts"><li>Grupper: obj 12 (1 børn), obj 18 (1 børn)</li><li>Lokale entrances: id 1, id 255, id 3, id 5, id 8</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1217,7 +1204,7 @@
 </table>
 </section>
 <section class="area" id="area-52">
-<h2>Areal 52 —    NO EFFECT   </h2>
+<h2>Areal 52 —  NORTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1234,7 +1221,7 @@
 </table>
 </section>
 <section class="area" id="area-53">
-<h2>Areal 53 —  YOU DID IT !  </h2>
+<h2>Areal 53 —  N.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 25 objekter (entrance ×7 · cube ×9 · wall ×8 · pyramid ×1) · 14 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3, id 5, id 8, id 11, id 12</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1264,7 +1251,7 @@
 </table>
 </section>
 <section class="area" id="area-54">
-<h2>Areal 54 —   WAY BLOCKED  </h2>
+<h2>Areal 54 —  WEST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1281,7 +1268,7 @@
 </table>
 </section>
 <section class="area" id="area-55">
-<h2>Areal 55 —  OUT OF REACH  </h2>
+<h2>Areal 55 —  S.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 9 objekter (entrance ×4 · cube ×1 · wall ×3 · group ×1) · 4 med FCL</p>
 <ul class="facts"><li>Grupper: obj 8 (1 børn)</li><li>Lokale entrances: id 1, id 255, id 4, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1301,7 +1288,7 @@
 </table>
 </section>
 <section class="area" id="area-56">
-<h2>Areal 56 — NOT ENOUGH ROOM</h2>
+<h2>Areal 56 —  SOUTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · wall ×2 · pyramid ×1) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1317,7 +1304,7 @@
 </table>
 </section>
 <section class="area" id="area-57">
-<h2>Areal 57 —  S.EAST TOWER  </h2>
+<h2>Areal 57 —   CARPENTER&#x27;S  </h2>
 <p class="meta"> Skala 16 · 49 objekter (entrance ×2 · cube ×30 · wall ×3 · pyramid ×2 · polygon ×10 · polygon ×2) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1330,7 +1317,7 @@
 </table>
 </section>
 <section class="area" id="area-58">
-<h2>Areal 58 —  S.WEST TOWER  </h2>
+<h2>Areal 58 — DRAGON&#x27;S HOARD </h2>
 <p class="meta"> Skala 16 · 30 objekter (entrance ×2 · cube ×4 · wall ×3 · pyramid ×1 · pyramid ×6 · pyramid ×1 · polygon ×1 · polygon ×12) · 21 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1343,7 +1330,7 @@
 </table>
 </section>
 <section class="area" id="area-59">
-<h2>Areal 59 —  N.WEST TOWER  </h2>
+<h2>Areal 59 —    BALLROOM    </h2>
 <p class="meta"> Skala 6 · 30 objekter (entrance ×4 · cube ×10 · wall ×16) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 24, id 26, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1363,7 +1350,7 @@
 </table>
 </section>
 <section class="area" id="area-60">
-<h2>Areal 60 — THE DOOR OPENS </h2>
+<h2>Areal 60 — DISPLAY CHAMBER</h2>
 <p class="meta"> Skala 8 · 35 objekter (entrance ×4 · cube ×10 · wall ×4 · pyramid ×4 · pyramid ×4 · polygon ×9) · 25 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 6, id 7</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1377,7 +1364,7 @@
 </table>
 </section>
 <section class="area" id="area-61">
-<h2>Areal 61 — THE DOOR CLOSES</h2>
+<h2>Areal 61 —    JUNK ROOM   </h2>
 <p class="meta"> Skala 8 · 23 objekter (entrance ×2 · cube ×13 · wall ×1 · pyramid ×3 · pyramid ×3 · polygon ×1) · 2 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1390,7 +1377,7 @@
 </table>
 </section>
 <section class="area" id="area-62">
-<h2>Areal 62 —      CLICK     </h2>
+<h2>Areal 62 —     STORES     </h2>
 <p class="meta"> Skala 16 · 38 objekter (entrance ×4 · cube ×28 · sensor ×1 · wall ×4 · pyramid ×1) · 6 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 125</li><li>Lokale entrances: id 1, id 255, id 4, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1410,7 +1397,7 @@
 </table>
 </section>
 <section class="area" id="area-63">
-<h2>Areal 63 — YOU HEAR A CRY </h2>
+<h2>Areal 63 —   PRIEST HOLE  </h2>
 <p class="meta"> Skala 16 · 43 objekter (entrance ×2 · cube ×28 · wall ×2 · polygon ×4 · polygon ×5 · group ×2) · 8 med FCL</p>
 <ul class="facts"><li>Grupper: obj 16 (3 børn), obj 23 (2 børn)</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1422,7 +1409,7 @@
 </table>
 </section>
 <section class="area" id="area-64">
-<h2>Areal 64 —  SOUTH PASSAGE </h2>
+<h2>Areal 64 —       INN      </h2>
 <p class="meta"> Skala 8 · 47 objekter (entrance ×2 · cube ×25 · wall ×4 · pyramid ×11 · pyramid ×3 · polygon ×2) · 21 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1434,7 +1421,7 @@
 </table>
 </section>
 <section class="area" id="area-65">
-<h2>Areal 65 —  CASTLE MASTER </h2>
+<h2>Areal 65 —  S.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 44 objekter (entrance ×6 · cube ×16 · wall ×15 · pyramid ×1 · pyramid ×1 · polygon ×4 · group ×1) · 21 med FCL</p>
 <ul class="facts"><li>Grupper: obj 25 (2 børn)</li><li>Lokale entrances: id 1, id 255, id 4, id 5, id 10, id 8</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1462,7 +1449,7 @@
 </table>
 </section>
 <section class="area" id="area-66">
-<h2>Areal 66 —    NO ENTRY    </h2>
+<h2>Areal 66 —  EAST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 7 objekter (entrance ×3 · wall ×4) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1479,7 +1466,7 @@
 </table>
 </section>
 <section class="area" id="area-67">
-<h2>Areal 67 —   FATAL FALL   </h2>
+<h2>Areal 67 —  N.EAST TOWER  </h2>
 <p class="meta"> Skala 7 · 24 objekter (entrance ×4 · cube ×9 · wall ×9 · polygon ×1 · group ×1) · 11 med FCL</p>
 <ul class="facts"><li>Grupper: obj 9 (1 børn)</li><li>Lokale entrances: id 1, id 255, id 3, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1500,7 +1487,7 @@
 </table>
 </section>
 <section class="area" id="area-68">
-<h2>Areal 68 —  YOU DID IT !  </h2>
+<h2>Areal 68 —  N.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 13 objekter (entrance ×6 · cube ×1 · wall ×6) · 8 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3, id 6, id 7, id 8</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1534,7 +1521,7 @@
 </table>
 </section>
 <section class="area" id="area-69">
-<h2>Areal 69 —   WAY BLOCKED  </h2>
+<h2>Areal 69 —  WEST PASSAGE  </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1551,7 +1538,7 @@
 </table>
 </section>
 <section class="area" id="area-70">
-<h2>Areal 70 —  OUT OF REACH  </h2>
+<h2>Areal 70 —  S.WEST TOWER  </h2>
 <p class="meta"> Skala 7 · 11 objekter (entrance ×5 · wall ×4 · pyramid ×2) · 7 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3, id 6, id 7</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1576,7 +1563,7 @@
 </table>
 </section>
 <section class="area" id="area-71">
-<h2>Areal 71 — NOT ENOUGH ROOM</h2>
+<h2>Areal 71 —  SOUTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 2 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1591,7 +1578,7 @@
 </table>
 </section>
 <section class="area" id="area-72">
-<h2>Areal 72 —    NO EFFECT   </h2>
+<h2>Areal 72 —  NORTH PASSAGE </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 3</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1607,7 +1594,7 @@
 </table>
 </section>
 <section class="area" id="area-73">
-<h2>Areal 73 — HELP ME HELP ME</h2>
+<h2>Areal 73 —    MAGISTER    </h2>
 <p class="meta"> Skala 16 · 57 objekter (entrance ×3 · cube ×10 · sensor ×1 · wall ×9 · pyramid ×5 · pyramid ×3 · pyramid ×1 · pyramid ×1 · polygon ×24) · 7 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 57</li><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1623,7 +1610,7 @@
 </table>
 </section>
 <section class="area" id="area-74">
-<h2>Areal 74 — SHOWS LEVEL NO.</h2>
+<h2>Areal 74 —     CAPTIVE    </h2>
 <p class="meta"><span class="badge win">VIND</span> Skala 16 · 3 objekter (entrance ×2 · wall ×1) · 1 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1635,7 +1622,7 @@
 </table>
 </section>
 <section class="area" id="area-75">
-<h2>Areal 75 —  BOLTED INSIDE </h2>
+<h2>Areal 75 —    BARRACKS    </h2>
 <p class="meta"> Skala 8 · 42 objekter (entrance ×3 · cube ×27 · wall ×4 · pyramid ×8) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1652,7 +1639,7 @@
 </table>
 </section>
 <section class="area" id="area-76">
-<h2>Areal 76 —  YOU DID IT !  </h2>
+<h2>Areal 76 —  N.WEST TOWER  </h2>
 <p class="meta"> Skala 16 · 18 objekter (entrance ×5 · cube ×2 · sensor ×1 · wall ×6 · polygon ×4) · 4 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 127</li><li>Lokale entrances: id 1, id 255, id 2, id 3, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1678,7 +1665,7 @@
 </table>
 </section>
 <section class="area" id="area-77">
-<h2>Areal 77 —  EAST PASSAGE  </h2>
+<h2>Areal 77 —     ARMOURY    </h2>
 <p class="meta"> Skala 16 · 35 objekter (entrance ×3 · cube ×2 · sensor ×1 · wall ×3 · polygon ×3 · polygon ×5 · polygon ×12 · polygon ×5 · polygon ×1) · 12 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255, id 2</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1695,7 +1682,7 @@
 </table>
 </section>
 <section class="area" id="area-78">
-<h2>Areal 78 —      OUCH!     </h2>
+<h2>Areal 78 — SPIRITS&#x27; ABODE </h2>
 <p class="meta"> Skala 16 · 9 objekter (entrance ×3 · sensor ×3 · wall ×2 · group ×1) · 2 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 127, obj 126, obj 125</li><li>Grupper: obj 10 (3 børn)</li><li>Lokale entrances: id 255, id 2, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1712,7 +1699,7 @@
 </table>
 </section>
 <section class="area" id="area-80">
-<h2>Areal 80 —    YURRGGHH!   </h2>
+<h2>Areal 80 —    STAIRCASE   </h2>
 <p class="meta"> Skala 9 · 15 objekter (entrance ×2 · cube ×6 · wall ×7) · 10 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1733,7 +1720,7 @@
 </table>
 </section>
 <section class="area" id="area-81">
-<h2>Areal 81 —    YURRGGHH!   </h2>
+<h2>Areal 81 —    STAIRCASE   </h2>
 <p class="meta"> Skala 9 · 16 objekter (entrance ×3 · cube ×3 · wall ×10) · 12 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 10</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1758,7 +1745,7 @@
 </table>
 </section>
 <section class="area" id="area-82">
-<h2>Areal 82 —    YURRGGHH!   </h2>
+<h2>Areal 82 —    STAIRCASE   </h2>
 <p class="meta"> Skala 9 · 17 objekter (entrance ×2 · cube ×1 · wall ×12 · polygon ×2) · 16 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1779,7 +1766,7 @@
 </table>
 </section>
 <section class="area" id="area-83">
-<h2>Areal 83 —     GRANARY    </h2>
+<h2>Areal 83 —     CHAPEL     </h2>
 <p class="meta"> Skala 4 · 34 objekter (entrance ×4 · cube ×22 · wall ×5 · pyramid ×1 · pyramid ×2) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 28, id 32</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1798,7 +1785,7 @@
 </table>
 </section>
 <section class="area" id="area-84">
-<h2>Areal 84 —    STRENGTH    </h2>
+<h2>Areal 84 —     CAVERN     </h2>
 <p class="meta"> Skala 8 · 5 objekter (entrance ×2 · sensor ×1 · polygon ×1 · polygon ×1) · 3 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1812,7 +1799,7 @@
 </table>
 </section>
 <section class="area" id="area-85">
-<h2>Areal 85 —  N.EAST TOWER  </h2>
+<h2>Areal 85 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 10 objekter (entrance ×4 · cube ×1 · wall ×3 · polygon ×1 · polygon ×1) · 6 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5, id 7</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1841,7 +1828,7 @@
 </table>
 </section>
 <section class="area" id="area-86">
-<h2>Areal 86 —  N.EAST TOWER  </h2>
+<h2>Areal 86 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×2 · wall ×3) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1862,7 +1849,7 @@
 </table>
 </section>
 <section class="area" id="area-87">
-<h2>Areal 87 —  N.EAST TOWER  </h2>
+<h2>Areal 87 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 7 objekter (entrance ×3 · wall ×2 · polygon ×1 · polygon ×1) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1887,7 +1874,7 @@
 </table>
 </section>
 <section class="area" id="area-88">
-<h2>Areal 88 —  N.EAST TOWER  </h2>
+<h2>Areal 88 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 6 objekter (entrance ×3 · wall ×2 · polygon ×1) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 4</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1908,7 +1895,7 @@
 </table>
 </section>
 <section class="area" id="area-89">
-<h2>Areal 89 —  N.EAST TOWER  </h2>
+<h2>Areal 89 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 9 objekter (entrance ×3 · cube ×2 · wall ×4) · 6 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1930,7 +1917,7 @@
 </table>
 </section>
 <section class="area" id="area-90">
-<h2>Areal 90 —  N.EAST TOWER  </h2>
+<h2>Areal 90 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 5 objekter (entrance ×3 · wall ×1 · polygon ×1) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 5</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1947,7 +1934,7 @@
 </table>
 </section>
 <section class="area" id="area-91">
-<h2>Areal 91 —  N.EAST TOWER  </h2>
+<h2>Areal 91 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 8 objekter (entrance ×3 · wall ×3 · pyramid ×1 · polygon ×1) · 6 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255, id 6</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1972,7 +1959,7 @@
 </table>
 </section>
 <section class="area" id="area-92">
-<h2>Areal 92 —  N.EAST TOWER  </h2>
+<h2>Areal 92 —    CATACOMBS   </h2>
 <p class="meta"> Skala 4 · 4 objekter (entrance ×2 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -1989,7 +1976,7 @@
 </table>
 </section>
 <section class="area" id="area-93">
-<h2>Areal 93 —    STRENGTH    </h2>
+<h2>Areal 93 —     CAVERN     </h2>
 <p class="meta"> Skala 8 · 13 objekter (entrance ×2 · sensor ×1 · wall ×1 · pyramid ×1 · polygon ×2 · polygon ×4 · polygon ×1 · polygon ×1) · 4 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2004,7 +1991,7 @@
 </table>
 </section>
 <section class="area" id="area-94">
-<h2>Areal 94 —    STRENGTH    </h2>
+<h2>Areal 94 —     CAVERN     </h2>
 <p class="meta"> Skala 8 · 15 objekter (entrance ×2 · cube ×1 · sensor ×1 · wall ×1 · polygon ×2 · polygon ×4 · polygon ×1 · polygon ×3) · 6 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2018,7 +2005,7 @@
 </table>
 </section>
 <section class="area" id="area-95">
-<h2>Areal 95 —    STRENGTH    </h2>
+<h2>Areal 95 —     CAVERN     </h2>
 <p class="meta"> Skala 8 · 9 objekter (entrance ×2 · sensor ×1 · pyramid ×2 · pyramid ×2 · polygon ×1 · polygon ×1) · 7 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2032,7 +2019,7 @@
 </table>
 </section>
 <section class="area" id="area-96">
-<h2>Areal 96 —    STRENGTH    </h2>
+<h2>Areal 96 —     CAVERN     </h2>
 <p class="meta"> Skala 8 · 8 objekter (entrance ×2 · sensor ×1 · pyramid ×2 · pyramid ×1 · polygon ×1 · polygon ×1) · 6 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 126</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2046,7 +2033,7 @@
 </table>
 </section>
 <section class="area" id="area-97">
-<h2>Areal 97 —    HOSPITAL    </h2>
+<h2>Areal 97 —    OUBLIETTE   </h2>
 <p class="meta"> Skala 28 · 30 objekter (entrance ×1 · cube ×11 · wall ×5 · pyramid ×1 · pyramid ×1 · pyramid ×2 · polygon ×6 · polygon ×1 · polygon ×2) · 17 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 1</li></ul>
 <h3>Indgående exits</h3><table><tr><th>Fra areal</th><th>Obj</th><th>Betingelse</th><th>Entrance</th><th>Guard</th></tr>
@@ -2057,7 +2044,7 @@
 </table>
 </section>
 <section class="area" id="area-98">
-<h2>Areal 98 —  RIGHT ATRIUM  </h2>
+<h2>Areal 98 — CELLAR CORRIDOR</h2>
 <p class="meta"> Skala 4 · 25 objekter (entrance ×7 · cube ×5 · wall ×4 · polygon ×6 · polygon ×2 · polygon ×1) · 7 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1, id 4, id 19, id 20, id 21, id 22</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2086,7 +2073,7 @@
 </table>
 </section>
 <section class="area" id="area-99">
-<h2>Areal 99 —    HOT BATHS   </h2>
+<h2>Areal 99 — TORTURE CHAMBER</h2>
 <p class="meta"> Skala 24 · 54 objekter (entrance ×4 · cube ×13 · sensor ×1 · wall ×9 · pyramid ×5 · pyramid ×6 · pyramid ×6 · polygon ×6 · polygon ×4) · 21 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 127</li><li>Lokale entrances: id 255, id 1, id 17, id 18</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2103,7 +2090,7 @@
 </table>
 </section>
 <section class="area" id="area-100">
-<h2>Areal 100 — VAULT VESTIBULE</h2>
+<h2>Areal 100 —   WINE CELLAR  </h2>
 <p class="meta"> Skala 24 · 43 objekter (entrance ×2 · cube ×17 · sensor ×1 · wall ×3 · pyramid ×2 · pyramid ×6 · pyramid ×6 · polygon ×6) · 15 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 127</li><li>Lokale entrances: id 1, id 255</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2116,7 +2103,7 @@
 </table>
 </section>
 <section class="area" id="area-101">
-<h2>Areal 101 — PENTACLE VAULT </h2>
+<h2>Areal 101 —     DUNGEON    </h2>
 <p class="meta"> Skala 24 · 46 objekter (entrance ×2 · cube ×10 · sensor ×1 · wall ×17 · pyramid ×1 · pyramid ×5 · pyramid ×2 · polygon ×5 · polygon ×2 · group ×1) · 5 med FCL</p>
 <ul class="facts"><li>Sensorer: obj 12</li><li>Grupper: obj 28 (3 børn)</li><li>Lokale entrances: id 255, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2129,7 +2116,7 @@
 </table>
 </section>
 <section class="area" id="area-102">
-<h2>Areal 102 —   LEFT LEDGE   </h2>
+<h2>Areal 102 —    BELLTOWER   </h2>
 <p class="meta"> Skala 11 · 20 objekter (entrance ×2 · cube ×7 · wall ×1 · polygon ×4 · polygon ×4 · polygon ×1 · polygon ×1) · 4 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2142,7 +2129,7 @@
 </table>
 </section>
 <section class="area" id="area-103">
-<h2>Areal 103 —   CURING ROOM  </h2>
+<h2>Areal 103 — BELOW STAIRCASE</h2>
 <p class="meta"> Skala 4 · 21 objekter (entrance ×3 · cube ×12 · wall ×3 · polygon ×2 · polygon ×1) · 5 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 16, id 1, id 20</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2163,7 +2150,7 @@
 </table>
 </section>
 <section class="area" id="area-104">
-<h2>Areal 104 —  WIZARD&#x27;S HUT  </h2>
+<h2>Areal 104 —  CELLAR STEPS  </h2>
 <p class="meta"> Skala 9 · 4 objekter (entrance ×2 · wall ×2) · 3 med FCL</p>
 <ul class="facts"><li>Lokale entrances: id 255, id 1</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
@@ -2180,7 +2167,7 @@
 </table>
 </section>
 <section class="area" id="area-255">
-<h2>Areal 255 —     LIBRARY    </h2>
+<h2>Areal 255 —   STRONG  </h2>
 <p class="meta"> Skala 1 · 127 objekter (entrance ×11 · cube ×74 · wall ×9 · pyramid ×1 · pyramid ×5 · pyramid ×5 · pyramid ×2 · polygon ×7 · polygon ×6 · polygon ×2 · polygon ×1 · group ×4) · 20 med FCL</p>
 <ul class="facts"><li>Grupper: obj 182 (3 børn), obj 191 (3 børn), obj 195 (3 børn), obj 212 (3 børn)</li><li>Lokale entrances: id 227, id 228, id 229, id 230, id 242, id 134, id 135, id 136, id 137, id 138, id 139</li></ul>
 <h3>Udgående exits</h3><table><tr><th>Obj</th><th>Betingelse</th><th>→ Areal</th><th>Entrance</th><th>Guard</th><th>FCL-stream</th></tr>
