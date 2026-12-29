@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 freescape-data = { path = "../freescape-data" }
+serde_json = "1"
 # Same feature diet as OpenCityBevy: no audio/UI/fonts yet (milestone 1 is
 # geometry + walk only; HUD comes with the FCL/message work).
 image = "0.25.10"
