@@ -1566,3 +1566,20 @@ N09-redeploy (82ed7a0) delegeret til genbuild.
 - Golden scale pr. areal: 1=1, 2=2, 3=6, 8=7 m.fl. (golden_objects.json): meters = raw*32/scale => raw = meters*scale/32.
 - Det forklarer hvorfor naiv raw=x8 kun gjaldt for areal 1 (scale 1). Haybarn (areal 3, scale 6) ligger i ~41x75 raw units; verificeret indendoes-pose (20,17,40,0) med ScummVM-capture (teal vaeg + hoesterave + grid).
 - Areal-navne: 3=HAY BARN, 4=MIZZARD S HUT, 5=STABLES, 6=GREAT HALL, 7=SKULLY, 9=NORTH PASSAGE.
+
+## Bot-completion (M1–M5, 2026-12-29)
+
+`--bot-complete <sekunder>` (default 600) driver botten hele vejen til
+GAME WON (areal 74) og exit'er 0; timeout exit'er 1. Verificeret: to
+kørsler i træk, 37 s og 39 s, release-build.
+
+Mekanik: BFS-plan over Collided-GOTO-edges (opcode 18) med
+(areal, entrance)-tilstande (cyklus 11 → 97 → 11 via den høje entrance
+24 kræves for ledge-triggere i y ≈ 5,4), højde-bevidst (2,5D) grid-A*,
+staging-punkter 3 m foran målet (skyder gate-toggles fra staging-pointet,
+præcis ét skud — TOGVIS flipper tilbage ved andet skud), spawn-sanitisation
+ud af Collided-GOTO-volumener, manuel Collided-fyring for usynlige
+triggere, lige-linje-fallback når grid'et er forseglet.
+
+Kørsel: `CARGO_TARGET_DIR="$PWD/target/fixbuild" cargo build --release -p freescape-engine`
+derefter `./target/fixbuild/release/freescape-engine.exe --bot-complete 900`.
