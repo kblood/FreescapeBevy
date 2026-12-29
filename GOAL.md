@@ -1593,3 +1593,17 @@ triggere, lige-linje-fallback når grid'et er forseglet.
 
 Kørsel: `CARGO_TARGET_DIR="$PWD/target/fixbuild" cargo build --release -p freescape-engine`
 derefter `./target/fixbuild/release/freescape-engine.exe --bot-complete 900`.
+
+## Six rule fixes found by the Blood port (2026-12-29)
+
+Found while porting to `../FreescapeBlood`, whose `tools/parity.sh` now runs both engines through the same
+random play with no exceptions:
+1. Ghost groups imported from area 255 step: `step_area_groups` used `area_geo`, which lacks them.
+2. Crawling lowers the eye by 1.0 (`CRAWL_DROP`); `EYE_CRAWL` 2.0 was above the standing eye.
+3. A restart loads the areas anew, so colour remaps and group animations start over.
+4. All areas are loaded at the start: FCL can change objects in areas not visited yet.
+5. No crush check in the step of a GOTO: it tested the old area's boxes at the new position.
+6. Near and far faces of cubes wind like the other four, so `FREESCAPE_CULL_MODE` can cull them right.
+
+`parity.sh` compares with a fixed commit of this repo and reads functions from `main.rs` by the names in
+`../FreescapeBlood/tools/rust-dump/build.rs`: a renamed one must be changed there when that commit is moved.

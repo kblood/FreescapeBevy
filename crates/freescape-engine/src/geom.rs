@@ -75,9 +75,9 @@ fn cube(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
     // (our oz, the far face). Verified turn 101: the wall id 10 rendered
     // its far face (row 21) instead of the near face (row 17).
     // colours[4]: raw north (z = z1)
-    quad(out, [ox, y1, z1], [x1, y1, z1], [x1, oy, z1], [ox, oy, z1], c[4]);
+    quad(out, [ox, y1, z1], [ox, oy, z1], [x1, oy, z1], [x1, y1, z1], c[4]);
     // colours[5]: raw south (z = oz)
-    quad(out, [ox, oy, oz], [x1, oy, oz], [x1, y1, oz], [ox, y1, oz], c[5]);
+    quad(out, [ox, oy, oz], [ox, y1, oz], [x1, y1, oz], [x1, oy, oz], c[5]);
     for t in &mut out[first..] {
         t.cube = true;
     }
@@ -454,6 +454,13 @@ mod winding_audit {
             if dot > 0.0 { out += 1; } else if dot < 0.0 { inn += 1; }
         }
         (out, inn)
+    }
+
+    #[test]
+    fn all_cube_faces_wind_the_same_way() {
+        let cube = mk(1, [10, 10, 10], [4, 4, 4], vec![1, 2, 3, 4, 5, 6], vec![]);
+        // Clockwise from outside, so Face::Front is the side to cull.
+        assert_eq!(counts(&cube), (0, 12));
     }
 
     #[test]

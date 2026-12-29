@@ -51,11 +51,11 @@ mod sfx {
 const EYE_HEIGHT: f32 = 1.75;
 /// Walk speed, metres per second.
 const SPEED: f32 = 14.0;
-/// Crawl stance: half speed (JS stance speeds 50 vs 100), 2.5-unit box
-/// and a 2.0-unit eye (standing eye is 3.5).
+/// Crawl stance: half speed (JS stance speeds 50 vs 100) and a 2.5-unit box.
 const CRAWL_SPEED_FRAC: f32 = 0.5;
 const CRAWL_HEIGHT: f32 = 1.25;
-const EYE_CRAWL: f32 = 2.0;
+/// Crawling lowers the eye by this much (ScummVM: _playerHeight 32*(n+1), n=0).
+const CRAWL_DROP: f32 = 1.0;
 /// Mouse sensitivity.
 const SENS: f32 = 0.0022;
 /// TIMEOUT trigger period, seconds (ScummVM: ~10 s).
@@ -1091,6 +1091,14 @@ fn area_data(gd: &GameData, gs: &mut GameState, area_id: u8) -> Option<()> {
     Some(())
 }
 
+/// Every area is known from the start: FCL changes objects in areas the player has
+/// not visited yet, and EngineView::object knows loaded areas only.
+fn load_all_areas(gd: &GameData, gs: &mut GameState) {
+    for a in &gd.db.areas {
+        area_data(gd, gs, a.area_id);
+    }
+}
+
 /// Area scale lookup helper.
 fn area_scale(gd: &GameData, area_id: u8) -> u8 {
     gd.db.areas.iter().find(|a| a.area_id == area_id).map(|a| a.scale).unwrap_or(1)
@@ -1341,10 +1349,8 @@ fn build_area_meshes(
                 spawn_pair_mesh(commands, meshes, materials, images, &mut pair_tex_cache, ci as u8, sec, ot, None);
             }
         }
-        // Cube faces have reversed winding after the z-reflection; the
-        // rest (pyramids/apertures) do not. Spawn them as two meshes so
-        // cubes can cull Face::Front (hides interiors behind key faces)
-        // while the rest render unculled.
+        // Closed solids (cubes, pyramids) can be culled, the two-sided rest
+        // cannot: separate meshes.
         let (cube_tris, rest): (Vec<_>, Vec<_>) = flat.into_iter().partition(|t| t.cube);
         let (pyr_tris, other_tris): (Vec<_>, Vec<_>) = rest.into_iter().partition(|t| t.pyramid);
         for (tris, cull) in [(cube_tris, solid_cull()), (pyr_tris, solid_cull()), (other_tris, None)] {
@@ -2279,7 +2285,7 @@ fn setup(
         inside_ids: HashSet::new(),
         stand_ids: HashSet::new(),
     };
-    area_data(&gd, &mut gs, want);
+    load_all_areas(&gd, &mut gs);
     // The controls hint moved to intro-dismiss (JS vr-intro.js shows the
     // welcome message there; folding both into one HUD line keeps the
     // original's "no visible way to learn the controls" UX aid).
@@ -3271,10 +3277,10 @@ fn crushed_by_groups(
 
 /// initGameState() + gotoArea(_startArea, _startEntrance)
 /// (freescape.cpp:785-788): fresh FCL state, start area, start placement.
-/// Cached AreaData stays (areas map); meshes rebuild via needs_rebuild.
+/// The areas are loaded anew: cached ones keep colour remaps and would get no
+/// group animations.
 fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
     let area_ids = gs.area_ids.clone();
-    let areas = std::mem::take(&mut gs.areas);
     *gs = GameState {
         fcl: FclState::default(),
         obj_states: HashMap::new(),
@@ -3282,7 +3288,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         spot_idx: 0,
         current_area: gd.db.start_area,
         area_ids,
-        areas,
+        areas: HashMap::new(),
         needs_rebuild: true,
         pending_goto: None,
         cinematic: None,
@@ -3313,7 +3319,7 @@ fn restart_game(gs: &mut GameState, gd: &GameData, player: &mut Player) {
         inside_ids: HashSet::new(),
         stand_ids: HashSet::new(),
     };
-    area_data(gd, gs, gd.db.start_area);
+    load_all_areas(gd, gs);
     if let Some(ad) = gs.areas.get(&gd.db.start_area) {
         // Same start semantics as setup: entrance placement + arrival seed.
         player.pos = entrance_spawn(ad, gd, gd.db.start_entrance, (player.pos.x, player.pos.z));
@@ -3395,26 +3401,26 @@ fn resolved_kids(objects: &[FObject], g: &FObject) -> Vec<usize> {
 /// -(pos_z + child0_size_z)); the size coupling cancels in the delta, so
 /// delta_z below is simply the file-space delta negated. The delta is stored
 /// relative to the FILE origin so re-assembling from a new base is stable.
-fn assemble_group(geo: &AreaGeo, g: &FObject, st: &mut GroupAnim) {
+fn assemble_group(objects: &[FObject], scale: u8, g: &FObject, st: &mut GroupAnim) {
     let Some(op) = g.group_ops.get(st.step as usize) else {
         return;
     };
-    let s = geo.scale.max(1) as f32;
+    let s = scale.max(1) as f32;
     let base = [
         op.position[0] as f32 / s,
         op.position[1] as f32 / s,
         op.position[2] as f32 / s,
     ];
-    let kids = resolved_kids(&geo.objects, g);
+    let kids = resolved_kids(objects, g);
     if kids.is_empty() {
         return;
     }
-    let o0 = file_origin(&geo.objects[kids[0]], s);
+    let o0 = file_origin(&objects[kids[0]], s);
     for (i, &ki) in kids.iter().enumerate() {
         if i >= st.deltas.len() {
             break;
         }
-        let ko = file_origin(&geo.objects[ki], s);
+        let ko = file_origin(&objects[ki], s);
         let new_origin = [
             base[0] + ko[0] - o0[0],
             base[1] + ko[1] - o0[1],
@@ -3472,12 +3478,15 @@ fn init_group_anims(gs: &mut GameState, ad: &AreaData) {
 /// any op ran (the caller flags a mesh rebuild).
 fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
     let area_id = gs.current_area;
-    let Ok(geo) = area_geo(gd, area_id) else {
+    // render_objects, not area_geo: the groups must include the ghosts imported
+    // from area 255, and init_group_anims resolved the children in this list.
+    let Some(ad) = gs.areas.get(&area_id) else {
         return false;
     };
+    let objects = ad.render_objects.clone();
+    let scale = area_scale(gd, area_id);
     // Which groups should step? (short-lived borrows of gs)
-    let todo: Vec<u8> = geo
-        .objects
+    let todo: Vec<u8> = objects
         .iter()
         .filter(|o| o.obj_type == 15 && !o.group_ops.is_empty())
         .filter(|g| {
@@ -3493,8 +3502,7 @@ fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
         .collect();
     let mut changed = false;
     for gid in todo {
-        let Some(g) = geo
-            .objects
+        let Some(g) = objects
             .iter()
             .find(|o| o.obj_type == 15 && o.id == gid)
         else {
@@ -3510,7 +3518,7 @@ fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
             continue;
         }
         // Op snapshot: file data is immutable, and the condition branch needs
-        // &mut gs for run_stream while `geo` (gd-level) stays borrowed.
+        // &mut gs for run_stream while `objects` stays borrowed.
         let op = g.group_ops[step_now as usize].clone();
         let mut rewound_stop = false;
         if op.opcode == 0x80 || op.opcode == 0xFF {
@@ -3532,14 +3540,14 @@ fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
             // 0x10: assemble + park + step++; 0x00: assemble only.
             if op.opcode & 0x10 != 0 {
                 if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
-                    assemble_group(&geo, g, st);
+                    assemble_group(&objects, scale, g, st);
                     st.active = false;
                     st.step += 1;
                 }
                 changed = true;
             } else if op.opcode == 0x00 {
                 if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
-                    assemble_group(&geo, g, st);
+                    assemble_group(&objects, scale, g, st);
                 }
                 changed = true;
             }
@@ -3550,7 +3558,7 @@ fn step_area_groups(gs: &mut GameState, gd: &GameData, sfx: &mut Sfx) -> bool {
                     .child_ids
                     .iter()
                     .copied()
-                    .filter(|cid| geo.objects.iter().any(|o| o.id == *cid))
+                    .filter(|cid| objects.iter().any(|o| o.id == *cid))
                     .collect();
                 if let Some(st) = gs.group_anims.get_mut(&(area_id, gid)) {
                     if op.opcode & 0x20 != 0 {
@@ -5764,6 +5772,7 @@ fn player_control(
     if keys.just_pressed(KeyCode::F5) {
         let spot_name = format!("spot{}", gs.spots.len() + 1);
         let spot_area = gs.current_area;
+        let crawl_drop = if gs.crawling { CRAWL_DROP } else { 0.0 };
         gs.spots.push(Spot {
             name: spot_name,
             area: spot_area,
@@ -5771,7 +5780,7 @@ fn player_control(
             z: player.pos.z,
             // spots store FEET level (shared file format with the ScummVM
             // patch, which sets the player origin at feet): subtract the eye.
-            y: player.pos.y - EYE_HEIGHT,
+            y: player.pos.y + crawl_drop - EYE_HEIGHT,
             yaw_deg: player.yaw.to_degrees(),
         });
         save_spots_to(&spots_path(), &gs.spots);
@@ -6099,6 +6108,7 @@ fn player_control(
                 );
             } else {
                 gs.crawling = false;
+                player.pos.y += CRAWL_DROP;
                 gs.fcl.vars[30] = 0;
                 set_hud(
                     &mut gs,
@@ -6108,6 +6118,7 @@ fn player_control(
             }
         } else {
             gs.crawling = true;
+            player.pos.y -= CRAWL_DROP;
             gs.fcl.vars[30] = 1;
             set_hud(
                 &mut gs,
@@ -6299,7 +6310,8 @@ fn player_control(
     // (n=1 standing) in raw units = 2.0 - 0.5/scale mesh units
     // (scale 1: 1.5, scale 2: 1.75). The old constant 1.75 matched
     // only scale 2 and put the gate eye 0.25 too high (turn 93).
-    let eye_off = 2.0 - 0.5 / area_scale(&gd, gs.current_area).max(1) as f32;
+    // Crawling is n=0: 1.0 lower.
+    let eye_off = (if gs.crawling { 2.0 - CRAWL_DROP } else { 2.0 }) - 0.5 / area_scale(&gd, gs.current_area).max(1) as f32;
     let mut moved = false;
     let mut collided_obj: Option<u8> = None;
     if dir.length_squared() > 0.0 {
@@ -6376,7 +6388,7 @@ fn player_control(
             }
         }
     }
-    player.pos.y = support + if gs.crawling { EYE_CRAWL } else { eye_off };
+    player.pos.y = support + eye_off;
 
     // Fall death (ScummVM movement.cpp:457-459): a drop from a raised
     // support onto the analytic floor kills when the player was
@@ -6520,6 +6532,7 @@ fn player_control(
     }
 
     // ── Apply pending GOTO: switch area ───────────────────────────────
+    let went = gs.pending_goto.is_some();
     if let Some((target, entrance)) = gs.pending_goto.take() {
         println!("GOTO → area {} entrance {}", target, entrance);
         gs.current_area = target;
@@ -6554,12 +6567,17 @@ fn player_control(
                 (player.pos.x, player.pos.z),
                 player.pos.y - EYE_HEIGHT,
             );
+            // The entrance gives the standing eye.
+            if gs.crawling {
+                player.pos.y -= CRAWL_DROP;
+            }
         }
         gs.needs_rebuild = true;
     }
 
     // ── Crush check (ScummVM area.cpp:438-448, freescape.cpp:931-938) ──
-    if !gs.game_over && !gs.game_won {
+    // Not in the step of a GOTO: the boxes here are those of the area just left.
+    if !went && !gs.game_over && !gs.game_won {
         const PR: f32 = 0.9; // blocked_by's PLAYER_RADIUS
         const PH: f32 = 5.0; // PLAYER_HEIGHT
         let pmin = [player.pos.x - PR, floor_y, player.pos.z - PR];
@@ -10120,17 +10138,31 @@ mod tests {
         assert!(!gs.under_fire);
     }
 
-    /// Synthetic AreaGeo for animation tests.
-    fn synth_geo(objects: Vec<freescape_data::FObject>, scale: u8) -> AreaGeo {
-        AreaGeo {
-            area_id: 1,
-            scale,
-            objects,
-            tris: Vec::new(),
-            sky: [0, 0, 0],
-            floor_y: 0.0,
-            centre: [0.0, 0.0],
-        }
+    #[test]
+    fn imported_ghost_groups_step() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.current_area = 62;
+        load_all_areas(&gd, &mut gs);
+        let before = gs.group_anims[&(62, 195)].step;
+        assert!(step_area_groups(&mut gs, &gd, &mut Sfx(None)));
+        assert_ne!(gs.group_anims[&(62, 195)].step, before);
+    }
+
+    #[test]
+    fn restart_clears_remaps_and_group_animations() {
+        let gd = load_game_data();
+        let mut gs = rules_gs();
+        gs.area_ids = gd.db.areas.iter().map(|a| a.area_id).collect();
+        load_all_areas(&gd, &mut gs);
+        gs.areas.get_mut(&62).unwrap().color_remaps.push((1, 2));
+        gs.group_anims.get_mut(&(62, 195)).unwrap().destroyed = true;
+        let mut player = Player { pos: Vec3::ZERO, yaw: 0.0, pitch: 0.0 };
+        restart_game(&mut gs, &gd, &mut player);
+        assert!(gs.areas[&62].color_remaps.is_empty());
+        assert!(!gs.group_anims[&(62, 195)].destroyed);
+        // FCL reaches objects of areas the player has not visited.
+        assert_eq!(gs.areas.len(), gd.db.areas.len());
     }
 
     #[test]
@@ -10147,14 +10179,14 @@ mod tests {
             position: [0, 32, 0],
             condition: Vec::new(),
         }];
-        let geo = synth_geo(vec![a, b, g.clone()], 1);
+        let objects = vec![a, b, g.clone()];
         let mut st = GroupAnim {
             step: 0,
             active: true,
             deltas: vec![[0.0; 3]; 2],
             destroyed: false,
         };
-        assemble_group(&geo, &g, &mut st);
+        assemble_group(&objects, 1, &g, &mut st);
         // Rigid: both children get the SAME delta = base - child0 origin
         // = [0,32,0] - [32,0,0] = [-32, 32, 0].
         assert_eq!(st.deltas[0], st.deltas[1]);
