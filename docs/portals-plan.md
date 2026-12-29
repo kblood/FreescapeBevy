@@ -110,3 +110,30 @@ minimal pose math, so A is enough for first validation.
 2. Is Quest/WebXR a hard target for portals (draw-call budget), or desktop-first?
 3. Should destination scenes react to state changes (object destroyed in the other
    room), or is staleness-until-travelled acceptable (the JS PoC accepts staleness)?
+
+## Review of the texture version (2026-12-29) and acceptance for its replacement
+
+The texture path (`portal_render`) is not a base to build on: it stretches a
+640x480-style image over the opening, rebuilds only when the portal list changes
+(so the view freezes while the player moves), and draws portals on closed doors.
+
+Its checks pass anyway, so they must be replaced too:
+
+- `smoke-portal` ("6/6 showing destination geometry") only requires one pixel that
+  is not sky. It covers the first 6 areas and never looks at closed doors.
+- `portal_pipeline` and `portal_stats` place the camera on the far side of the
+  doorway (`ctr + d * dist`; the comment says between centre and doorway, which is
+  `ctr - d * dist`). `portal_stats` prints MATCH because only the total is compared.
+- `--render-portal 73 --to 74` shows the final room through a73/o3, which starts
+  invisible (locked until key 3).
+
+The replacement must have tests for:
+
+- [ ] All 28 initially closed doors, a73/o3 included, give no portal; opening one at
+      runtime makes it appear without leaving the room.
+- [ ] Moving the camera sideways, with the portal list unchanged, changes the view
+      through the opening, and two eyes 64 mm apart get different, correct views.
+- [ ] Rotation counts per bucket (-90/0/90/180), not only the total, from a camera
+      inside the source room.
+- [ ] Pictures of a vertical door, an outdoor view, a nested view and a closed door,
+      looked at by a person or agent, not only counted in pixels.

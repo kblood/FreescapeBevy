@@ -8,6 +8,7 @@
 
 pub mod apertures;
 pub mod bin_img;
+pub mod cell_movement;
 pub mod connections;
 pub mod dos_db;
 pub mod fcl;
@@ -15,6 +16,7 @@ pub mod fcl_vm;
 pub mod global_fcl;
 pub mod lang;
 pub mod objects;
+pub mod rules;
 pub mod unpack;
 pub mod ghosts;
 pub mod riddles;
