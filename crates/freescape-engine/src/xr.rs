@@ -37,7 +37,9 @@ use bevy_mod_xr::spaces::XrSpaceLocationFlags;
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use crate::control::ControlIntent;
+use crate::messages::Kind;
 use crate::{GameData, GameState, MainCam, Player};
+use freescape_data::rules::Gait;
 
 mod panels;
 mod visuals;
@@ -335,6 +337,9 @@ struct Rig {
     anchor: Vec3,
     /// Head position handed to `player_control` this frame.
     offered: Option<Vec3>,
+    /// Head position whose step the game refused. It is not asked again until the head moves on,
+    /// or a player who leans on a wall would keep bumping into it.
+    refused: Option<Vec3>,
     /// Yaw written to the player this frame. A different value afterwards
     /// means the game turned the player.
     written_yaw: f32,
@@ -355,6 +360,7 @@ impl Default for Rig {
             head_rot: Quat::IDENTITY,
             anchor: Vec3::ZERO,
             offered: None,
+            refused: None,
             written_yaw: 0.0,
             area: None,
             tracked_for: None,
@@ -417,17 +423,19 @@ impl Rig {
     fn pending_step(&mut self) -> Option<Vec3> {
         let mut d = self.head - self.anchor;
         d.y = 0.0;
-        self.offered = (d.length() > STEP_MIN).then_some(self.head);
+        let again = self.refused.is_some_and(|r| (self.head - r).with_y(0.0).length() <= STEP_MIN);
+        self.offered = (d.length() > STEP_MIN && !again).then_some(self.head);
         self.offered
             .map(|_| yaw_quat(self.yaw) * (d * self.units_per_metre()))
     }
 
-    /// Follows what the game did to the player this frame.
-    fn after_control(&mut self, player_yaw: f32, area: u8, eye_offset: f32, step_taken: bool) {
+    /// Follows what the game did to the player this frame. `left` is the part of the offered step
+    /// it did not do, mesh units.
+    fn after_control(&mut self, player_yaw: f32, area: u8, eye_offset: f32, left: Option<Vec3>) {
         if let Some(head) = self.offered.take() {
-            if step_taken {
-                self.anchor = head;
-            }
+            let left = left.unwrap_or_default();
+            self.anchor = head - yaw_quat(-self.yaw) * left / self.units_per_metre();
+            self.refused = (left != Vec3::ZERO).then_some(head);
         }
         let turned = wrap_angle(player_yaw - self.written_yaw);
         let new_area = self.area.replace(area).is_some_and(|a| a != area);
@@ -437,6 +445,7 @@ impl Rig {
         if turned.abs() > 1e-4 || new_area {
             self.yaw = wrap_angle(self.yaw + turned);
             self.anchor = self.head;
+            self.refused = None;
         }
         self.written_yaw = player_yaw;
     }
@@ -517,7 +526,8 @@ struct Vr {
     /// Room pose of the open menu.
     menu: Option<Transform>,
     hover: Option<usize>,
-    run: bool,
+    /// The gait to ask the game for as soon as it runs.
+    ask: Option<Gait>,
     holstered: bool,
     cooldown: f32,
     /// Seconds left of the weapon flash.
@@ -558,26 +568,13 @@ fn panel_hit(panel: &Transform, size: Vec2, origin: Vec3, dir: Vec3) -> Option<(
     (uv.cmpge(Vec2::ZERO).all() && uv.cmple(Vec2::ONE).all()).then_some((uv, t * panel.scale.x))
 }
 
-/// Nearest thing a shot along the ray would hit, as a distance.
-fn aim_distance(gs: &GameState, origin: Vec3, dir: Vec3) -> Option<f32> {
-    let ad = gs.areas.get(&gs.current_area)?;
-    let mut states = ad.default_states.clone();
-    for (id, st) in states.iter_mut() {
-        if let Some(now) = gs.obj_states.get(&(ad.area_id, *id)) {
-            *st = *now;
-        }
-    }
-    let deltas = crate::group_delta_map(gs, ad);
-    let targets = crate::shift_shot_targets(&ad.ray_targets, &deltas);
-    crate::pick_ray_target(&targets, &states, origin, dir, crate::SHOT_RANGE).map(|(_, t)| t)
-}
-
 /// Turns controllers and head pose into the frame's `ControlIntent`.
 #[allow(clippy::too_many_arguments)]
 fn drive(
     time: Res<Time>,
     pads: Res<Pads>,
     gd: Res<GameData>,
+    play: Res<crate::Play>,
     mut gs: ResMut<GameState>,
     mut player: ResMut<Player>,
     mut vr: ResMut<Vr>,
@@ -603,6 +600,8 @@ fn drive(
     }
     if vr.rig.tracked_for.is_none() {
         vr.input.waking = [true; 2];
+        // The game starts running; a headset is easier at a walk.
+        vr.ask = Some(Gait::Walk);
     }
     if let Some(head) = head {
         vr.rig.track(head.translation, head.rotation, player.yaw, dt);
@@ -624,7 +623,7 @@ fn drive(
     vr.rig.ease_stance(eye, dt);
 
     let pad = vr.input.step(&pads, &vr.opts, dt);
-    let ended = gs.game_over || gs.game_won;
+    let ended = gs.ending.is_some();
     let playing = !gs.intro_active && !ended;
     vr.ended_for = if ended { vr.ended_for + dt } else { 0.0 };
     vr.cooldown = (vr.cooldown - dt).max(0.0);
@@ -663,7 +662,7 @@ fn drive(
                 vr.hover = hit.and_then(|(uv, _)| panels::menu_row(uv));
                 hit.map(|(_, t)| t)
             }
-            None => aim_distance(&gs, origin, dir),
+            None => crate::aim_distance(&play, origin, dir),
         };
         vr.laser = Some(match hit {
             Some(t) => (t / root.scale.x, true),
@@ -686,7 +685,7 @@ fn drive(
             }
             Some(MenuItem::Restart) => {
                 intent.restart = true;
-                vr.run = false;
+                vr.ask = Some(Gait::Walk);
                 vr.menu = None;
             }
             Some(MenuItem::Quit) => {
@@ -703,6 +702,9 @@ fn drive(
     player.yaw = heading(head_rot);
     player.pitch = (head_rot * Vec3::NEG_Z).y.clamp(-1.0, 1.0).asin().clamp(-1.5, 1.5);
     vr.rig.written_yaw = player.yaw;
+    if !playing || menu_involved {
+        vr.rig.refused = None;
+    }
     intent.step = vr.rig.pending_step();
     intent.aim = aim;
 
@@ -710,29 +712,22 @@ fn drive(
     intent.confirm = any_trigger && (gs.intro_active || vr.ended_for > END_READY);
 
     // Letting go counts in the menu too, or the player runs on afterwards.
-    if pad.run_hold == Some(false) {
-        vr.run = false;
+    if pad.run_hold == Some(false) && gs.gait == Gait::Run || !playing {
+        vr.ask = Some(Gait::Walk);
     }
     let mut walking = 0.0;
     if playing && !menu_involved {
         if pad.stance {
-            // Crawl -> walk -> run -> crawl.
-            if gs.crawling {
-                vr.run = false;
-                intent.toggle_crawl = true;
-            } else if vr.run {
-                vr.run = false;
-                intent.toggle_crawl = true;
-            } else {
-                vr.run = true;
-                let msg = crate::resolve_message(&gd.strings, &gd.riddles, 15);
-                crate::set_hud(&mut gs, &msg, 1.0);
-            }
+            vr.ask = Some(match gs.gait {
+                Gait::Crawl => Gait::Walk,
+                Gait::Walk => Gait::Run,
+                Gait::Run => Gait::Crawl,
+            });
         }
         if pad.run_hold == Some(true) {
-            vr.run = true;
-            intent.toggle_crawl |= gs.crawling;
+            vr.ask = Some(Gait::Run);
         }
+        intent.gait = vr.ask.take().filter(|g| *g != gs.gait);
         // Walk where the head looks; lying down, where the off hand points.
         let mut walk_yaw = player.yaw;
         if (head_rot * Vec3::Y).y < 0.5 {
@@ -744,17 +739,17 @@ fn drive(
         intent.move_dir = (yaw_quat(walk_yaw) * Vec3::new(pad.walk.x, 0.0, -pad.walk.y))
             .normalize_or_zero();
         intent.move_speed = walking
-            * match (gs.crawling, vr.run) {
-                (true, _) => CRAWL_SPEED,
-                (_, true) => RUN_SPEED,
-                _ => WALK_SPEED,
+            * match gs.gait {
+                Gait::Crawl => CRAWL_SPEED,
+                Gait::Walk => WALK_SPEED,
+                Gait::Run => RUN_SPEED,
             };
         if pad.main_grip {
             let hip = vr.rig.hip(if main == 1 { 1.0 } else { -1.0 });
             if vr.hands[main].grip.is_some_and(|g| g.translation.distance(hip) < 0.30) {
                 vr.holstered = !vr.holstered;
                 let text = if vr.holstered { "Weapon holstered" } else { "Weapon drawn" };
-                crate::set_hud(&mut gs, text, 1.2);
+                gs.messages.push(text, Kind::Notice);
             }
         }
         if pad.main_trigger && !vr.holstered && aim.is_some() && vr.cooldown == 0.0 {
@@ -778,7 +773,7 @@ fn release(mut vr: ResMut<Vr>, mut intent: ResMut<ControlIntent>, mut pads: ResM
         *pads = default();
         vr.menu = None;
         vr.input = default();
-        vr.run = false;
+        vr.ask = None;
         // The next session may use another room origin.
         vr.rig.tracked_for = None;
     }
@@ -799,7 +794,7 @@ fn sync_root(
         return;
     }
     let eye = crate::eye_offset(&gd, &gs);
-    vr.rig.after_control(player.yaw, gs.current_area, eye, intent.step.is_none());
+    vr.rig.after_control(player.yaw, gs.current_area, eye, intent.step);
     let at = vr.rig.root(player.pos, eye);
     look.head = Some(Transform {
         translation: at.transform_point(vr.rig.head),
@@ -909,7 +904,7 @@ struct FallbackNotice;
 
 fn show_notice(mut commands: Commands, mut gs: ResMut<GameState>) {
     if !gs.intro_active {
-        crate::set_hud(&mut gs, NO_HEADSET, 5.0);
+        gs.messages.push(NO_HEADSET, Kind::Story);
         commands.remove_resource::<FallbackNotice>();
     }
 }

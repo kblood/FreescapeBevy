@@ -5,7 +5,7 @@
 //! All positions are in the room's own mesh units with z already flipped.
 
 use bevy::prelude::*;
-use freescape_data::{AreaView, FObject, ObjState, ObjectConnection, object_connections, world_coord};
+use freescape_data::{FObject, ObjState, ObjectConnection, object_connections, world_coord};
 use std::collections::HashMap;
 
 use super::surface::object_tris;

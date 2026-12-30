@@ -3,6 +3,7 @@
 //! on the desktop it stays at its default and changes nothing.
 
 use bevy::prelude::*;
+use freescape_data::rules::Gait;
 
 /// What the player asks for this frame, already in world space and mesh units.
 /// Button fields are edges: true for exactly one frame per press.
@@ -24,7 +25,8 @@ pub struct ControlIntent {
     pub aim: Option<(Vec3, Vec3)>,
     pub shoot: bool,
     pub activate: bool,
-    pub toggle_crawl: bool,
+    /// Crawl, walk or run from now on. The rules may refuse to stand up.
+    pub gait: Option<Gait>,
     /// Dismiss the title plate or leave the end screen.
     pub confirm: bool,
     /// Restart the game from the menu.
@@ -41,6 +43,6 @@ pub fn controls_hint(intent: &ControlIntent) -> &'static str {
     if intent.active {
         "Left stick: walk (grip: run)\nRight stick: turn\nRight trigger: shoot   B: use\nX: crawl / walk / run   Y: menu"
     } else {
-        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · ESC: release · R: restart"
+        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · SHIFT: walk/run · ESC: release"
     }
 }

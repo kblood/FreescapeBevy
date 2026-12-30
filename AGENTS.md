@@ -85,19 +85,18 @@ cargo build -p freescape-engine --features xr
 # Headless smoke modes (NEVER launch the windowed binary from an agent shell):
 ./target/debug/freescape-engine --smoke               # full parse + 0 failures
 ./target/debug/freescape-engine --smoke-counts        # area/object count audit
-./target/debug/freescape-engine --smoke-reach         # nav reachability + win area
 ./target/debug/freescape-engine --smoke-fcl-coverage  # every opcode classified
 ./target/debug/freescape-engine --smoke-messages      # PRINT ids resolve
 ./target/debug/freescape-engine --smoke-anims         # STARTANIM targets (info)
-./target/debug/freescape-engine --smoke-activate      # F-interaction coverage
+./target/debug/freescape-engine --smoke-activate      # F reaches and works what it should
 ./target/debug/freescape-engine --smoke-exec-all      # all programs, real data
 ./target/debug/freescape-engine --render-view         # headless area render (BMP)
-./target/debug/freescape-engine --smoke-spawn-audit  # spawn safety: first-session hard gate + lethal-overlap info
+./target/debug/freescape-engine --smoke-spawn-audit   # every entrance by the rules: arrive, stand, live
 
-# Bot, headless: no window, no GPU, fixed 1/60 s step, about 1 s of CPU for the whole
-# game. Two runs of a build are identical, so one run is enough. Exit 0 = GAME WON.
-# Works with --bot-complete, --bot, --gate-test and --gate-walk; does not test drawing.
-./target/debug/freescape-engine --bot-complete 240 --headless
+# The game itself, headless: no window, no GPU, no sound. Player inputs from a file (or in
+# one argument) go in as key presses and mouse movement, the rules answer, and what happens
+# is printed. Exit 0 = GAME WON, 2 = inputs not understood, 3 = not over at the end, 4 = lost.
+./target/debug/freescape-engine --headless "walk w 2; turn 90; use; shoot; wait 1" --fps 60
 ```
 
 ### Visual verification: GPU readback is the truth, DWM capture is not
@@ -176,23 +175,27 @@ instead of relying on the user's eyes.
 is the Bevy camera one: **yaw 0 = −Z**; the area-1 gate from the spawn
 (14, −125) needs yaw ≈ 240 (the `--auto` sweep picks yaw 225 / pitch 20).
 
-### Bot test modes (added 2026-12-25, turn 79)
+### One set of rules
 
-`--bot [secs]` = random-walk bot (JS-bot parity, reproducible xorshift seed).
-`--gate-test` = deterministic gate sequence: position (68.5, 7.5, -110) facing
-+Z (the unit test's proven plaque line), one shot through the real raycast,
-FCL diagnostics for ids 2/3/16/28, then enter the arch volume and assert the
-area change; exit 0 = pass, 1 = fail. Walk-through COLLIDED volumes are 2D xz
-edge-detects (`inside_volumes` + `inside_ids` diff, colliders excluded), so
-the flat id-3/id-35 respawn traps catch any foot approach to the gate — the
-bot seeds `gs.inside_ids` with every object except id 2 to isolate the arch
-trigger. Findings A (shot picked wall 12 over plaque 28) and C (shot spam) were fixed
-in turn 80: the pick logic was fine — the bot's inputs were not. Player y
-snaps to ground+3.5 every tick and the bot look-block decayed pitch ×0.95
-each tick, so the aim collapsed before the shot; gate mode now stands on the
-ground, aims up, and skips the decay, and clears `shoot_now` on the tick
-after the fire frame (exactly one shot). Finding B (foot approach to the arch
-vs the id-3/id-35 trap volumes) remains open.
+`freescape_data::rules` (`World`, `Game`) is the port of ScummVM's movement, collision, FCL,
+sensors, clock, strength, winning and losing. The engine has none of its own:
+
+- `play.rs`: `Play` holds the `World` and the `Game`. `Play::advance` is the only way in. Keyboard,
+  VR and scripts all give it a `PlayerInput`; it moves and runs the clock in ticks of 1/50 s
+  whatever the frame rate. A paused menu does not call it, so time stops.
+- `GameState` and `Player` are a picture of the `Game` for drawing, sound and VR.
+  `Play::show` fills it after every frame. Writing to it changes nothing in the game.
+- `report` in main.rs turns the game's events into messages, sounds and the flash of a shot.
+  `messages.rs` decides which text is on screen for how long.
+- What a VR hand points at, and where its laser and the tracer of a rock end, is `Game::ray`.
+- `script.rs` is `--headless`: a list of inputs that become key presses, so a bot goes through
+  the same door as a player. There is no bot at the moment. It must be one of these scripts.
+- `tests.rs` and `checks.rs` (`--smoke*`) check this. A rule that is wrong is fixed in
+  `rules.rs`, with the place in ScummVM that shows it, never around it in the engine.
+
+Units: a position of the rules / 32 with z negated is a position in the picture; heading 0 is +x
+and 90 is +z of the original. `play::to_mesh`, `to_view` and their inverses are the only places
+that convert.
 
 **Kill hygiene (turn 83, user-reported):** never `taskkill //F //IM
 freescape-engine.exe` while the user may have the game open — `//IM` kills
@@ -201,32 +204,6 @@ manual test twice. Capture the PID at launch (`engine & PID=$!`) and kill
 that PID only. A cargo `error 5 (Adgang nægtet)` on `target/debug/freescape-
 engine.exe` means an instance is running and holding the file — ask before
 killing; or build aside with `--target-dir target/fixbuild`.
-
-**`--gate-walk` (turn 83, reshaped turn 84):** reproduces the HUMAN gate
-route headlessly — walk to a stand point IN FRONT of the gate, aim up at the
-plaque, ONE shot, walk through the arch (phases 0-3, 1 Hz trace). A game
-over en route is reported as the id-3 trap-parity line, not a failure.
-**Gate sequence (decoded turn 84, route decisions R1-R4):** id 3's plate is
-a drown trap by original data (signExtend8bit ADDVAR −128 + "GLUG GLUG
-GLUG" + GOTO 1,42), but ScummVM's collision conditions are raycasts, so a
-horizontal plate never fires on flat ground — only falls (R1: flat-in-Y
-plates inert on foot). The drawbridge slab id 16 (y 0..1, invisible at start,
-flags 0x80) is step-up walkable (R2) and standing on it fires its COLLIDED
-SETBIT 17 even while invisible (R3/R4: ScummVM collision geometry is
-visibility-independent; the JS invisible-skip is a comfort deviation).
-With bit 17 set, shooting plaque 28 passes BITNOTEQ[Shot 17,1] and its GOTO
-chain flies 1,32→1,33→1,34→2,23 — the area beyond the gate. Without bit 17
-the BITNOTEQ skips the whole region (no ENDIF) — "shoot the plate, nothing
-happens". `--gate-walk` verifies the full sequence headlessly (PASS = area 2).
-examples/fcl_dump.rs dumps the DB-wide bit/visibility evidence.
-
-**Shoot range is JS parity (turn 83):** `SHOT_RANGE = 256.0` m (= ScummVM's
-8192 raw units, movement.cpp:233). The old 24 m placeholder made every shot
-beyond ~24 m a guaranteed "Miss" — user-reported. Aperture quads must sit
-BEHIND the aperture plane (per-frame `tick_aperture_offset`): in front, they
-paint the destination's sky over a closed gate (the "red hole" report; the
-same bug class is documented in vr-render.js ~1008, "portal mask renders
-through the closed drawbridge").
 
 ### Parity screenshot pipeline (turn 16)
 
@@ -318,10 +295,8 @@ through the closed drawbridge").
   the JS parse before trusting any FCL decode.
 - Opcode 28 (SYNC SND) carries one argument byte; skipping it desyncs the
   whole stream (fixed in `fcl.rs`). Golden FCL counts are JS-verified.
-- Gate route truth: plaque (id 28) shot toggles 29/16/19/21/22 — panel 19
-  hiding is the visible gate opening; standing on bridge slab 16 (bit 17)
-  adds the cinematic fly-over chain. The id-3 drown plate is a y=0 plane over
-  the whole ground approach: walk routes must stay on slab height or avoid it.
+- Gate: a rock at the plaque (area 1, object 28) hides panel 19 and lowers the bridge; with bit 17
+  set (by the bridge slab 16) it flies over the wall into area 2 instead.
 
 ### Git remote (turn 87)
 
@@ -341,12 +316,7 @@ Bump VERSION on every release the user installs.
 Arch id 2's second instruction is opcode **31 = VISQ** ("skip if object is
 VISIBLE"), not INVISQ: while the drawbridge panel 19 is visible the whole
 hole-shot stream skips — shooting the hole is a deliberate no-op until the
-panel is down. The gate passage that works on foot is the bit-17 fly-over:
-stand on the invisible bridge slab (id 16) -> shoot plaque 28 -> cinematic
-GOTO chain 32/33/34/2,23. `--gate-walk` now runs: 12x activate at spawn
-(id 59 stream, var 16 -> VIS 36/37/55/56) -> stand on slab -> plaque shot
--> PASS. Unit test `hole_shot_teleports_with_bit30` covers both VISQ
-branches deterministically.
+panel is down.
 
 ### ScummVM comparison build (turn 87, in progress)
 
@@ -355,18 +325,6 @@ elevation). Portable route: cmake zip + SDL2-devel zip under
 C:\Devstuff\Tools\portable, winlibs mingw-w64 zip (portable gcc+make) for
 ScummVM's classic ./configure + make (ScummVM has no CMake support;
 dists/msvc needs create_project). Data: C:\Modding\CastleMaster\CastMa.
-
-### Gate truth decoded (turn 86)
-
-Nothing in area 1's FCL hides or animates the drawbridge panel (id 19) —
-INVISQ (opcode 30) is a GUARD, not an effect (JS vr-fcl.js:262 agrees).
-The bridge never opens on foot. The foot-gate route per data: shoot plate
-id 36 (SETBIT[Shot 30]) then shoot the hole above the panel (id 2's
-BITNOTEQ[Shot 30,1] + GOTO[Shot 20,14]) = teleport through. OPEN QUESTION:
-id 36 loads invisible (flags 0xc0) and no dumped stream makes it visible —
-the arming step must live elsewhere (global blocks / other areas' effects);
-trace every VIS/TOGVIS targeting 36 next turn. The west door (id 51,
-group 38-40/51-54) opens on Collided when shield >= 23 — different door.
 
 ### See-through portals (on by default)
 
@@ -379,17 +337,6 @@ themselves; game code never has to announce a change. Walking through is the
 game's own trigger rule, portals only draw. Checks: `portals/tests.rs`, `--smoke`,
 `--portal-stats`, and `--render-portals [dir]` (needs a GPU; saves pictures to
 look at and measures the cost).
-
-### Gate design (turn 85, user-stated)
-
-Shooting the plaque opens the gate (obj 22 toggles visible). Standing ON the
-bridge slab (id 16, invisible at start) while shooting is the special
-fly-over-the-wall sequence (GOTO 32/33/34 chain). OPEN QUESTION: a harness
-with `bits[17]=1` set directly skips the chain while the headless walk run
-(bit set via standing on slab 16) executed it — SETBIT/BITNOTEQ index
-alignment in the VM to be investigated. `--gate-walk` navigation proved
-timing-flaky in debug windowed runs; the deterministic unit test
-`plaque_shot_gate_open_vs_bridge_flyover` is the parity gate for now.
 
 ### Install layout & desktop shortcuts (added 2026-12-25, turn 78)
 
@@ -471,22 +418,6 @@ Launching".
 
 ### Engine parity lessons
 
-- **Start placement = traverseEntrance semantics** — `entrance_spawn(start_area,
-  start_entrance)` plus an `inside_ids` arrival seed. NEVER the bounding-box
-  centre (`area_start`): area 1's centre sits on the water plate (obj 3), whose
-  Collided program drowns the player instantly (ADDVAR v29 −128 → GAME OVER
-  seconds after launch — the 2026-12-24 N09 bug). The arrival seed doubles as
-  bounce-through suppression for benign plates under a spawn/arrival point.
-  Gate: `--smoke-spawn-audit` (hard check on the first-session spawn;
-  informational scan of all 408 entrance placements + 104 centres against
-  lethal volumes — the only overlaps are area 1's water plate, incl. entrance
-  42, the drowning GOTO's own destination).
-- **Timeout cadence = wall-clock 10 s (JS-port design)** — ScummVM fires
-  on countdown `seconds/10` boundaries (castle.cpp:1352) instead; the two
-  references differ ≤1 s in phase and are functionally equivalent. Do NOT
-  "fix" ours to countdown boundaries. Object-level TIMEOUT blocks must
-  never run (ScummVM hardcodes `timer=false` at object call sites) —
-  Timeout goes to area+global conditions only.
 - **Reference ports use stencil portals, not render targets** — the JS/Three.js
   port (and ScummVM) render see-through views via stencil masks into the same
   framebuffer. Ours needs neither: see "See-through portals" above.
@@ -597,7 +528,7 @@ traced a tinygl stipple-colour quirk through ScummVM's own source.)
   instead of fitting the colour.
 
 ### 6. Gate every step
-- `cargo test --target-dir target/fixbuild` green + `--gate-walk` PASS
+- `cargo test --target-dir target/fixbuild` and the `--smoke*` modes green
   before committing. Commit and push (`master`) every finished step.
 - Update GOAL.md (status, Danish session log) and `.pi/goal.json`
   (`nextAction` = the next concrete coding action, no open questions).

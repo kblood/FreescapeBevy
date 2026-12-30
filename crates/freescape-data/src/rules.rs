@@ -1559,6 +1559,11 @@ impl Game {
         &self.sim.events
     }
 
+    /// Whether [`Game::shoot`] would throw: the last rock has landed.
+    pub fn ready_to_shoot(&self) -> bool {
+        self.sim.ticks >= self.sim.shot_until
+    }
+
     /// Look at the object and use it. False, with nothing done, when it cannot be seen from here.
     pub fn activate_object(&mut self, w: &World, id: u8) -> bool {
         self.aim(w, id) && {
@@ -1809,6 +1814,22 @@ impl Game {
         // The projection mirrors x
         let ray = mad(mad(front, right, -ndc[0] * half), up, ndc[1] * half / ASPECT);
         self.pick_along(w, normalized(ray), front)
+    }
+
+    /// What a ray from anywhere in the area picks, by the same rules as [`Game::pick`], and how far
+    /// away it is in world units (infinite for nothing). For a hand that points.
+    pub fn ray(&self, w: &World, from: [f32; 3], direction: [f32; 3]) -> (Pick, f32) {
+        let ray = normalized(direction);
+        let mut there = self.clone();
+        there.sim.position = from;
+        let pick = there.pick_along(w, ray, ray);
+        let area = &w.areas[self.sim.area];
+        let part = match pick {
+            Pick::Nothing => None,
+            Pick::Floor => self.floor_hit(area, from, ray),
+            Pick::Object(id) => there.hit(w, area.slots[id as usize] as usize, from, ray),
+        };
+        (pick, part.map_or(f32::INFINITY, |d| d * RAY))
     }
 
     fn pick_along(&self, w: &World, ray: V3, front: V3) -> Pick {

@@ -1,7 +1,7 @@
 use super::harness::{Castle, before, desktop_viewer};
 use super::*;
 use doorway::UNIT;
-use freescape_data::{AreaView, ObjState};
+use freescape_data::ObjState;
 
 /// Turn and position of every doorway in the ThreeJS version, computed with
 /// its own parser and floor search: area, object, far area, entrance, kind, heading of the player

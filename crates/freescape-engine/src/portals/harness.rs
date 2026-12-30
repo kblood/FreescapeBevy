@@ -8,12 +8,11 @@ use bevy::render::diagnostic::RenderDiagnosticsPlugin;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 use bevy::time::TimeUpdateStrategy;
-use freescape_data::AreaView;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::{BorderCam, BotState, Sfx, control::ControlIntent};
+use crate::{BorderCam, Sfx, control::ControlIntent};
 
 /// Every room's doorways at the start of the game.
 pub struct Castle {
@@ -23,8 +22,7 @@ pub struct Castle {
 
 impl Castle {
     pub fn new(gd: &GameData) -> Self {
-        let mut gs = crate::stub_game_state();
-        crate::load_all_areas(gd, &mut gs);
+        let gs = GameState::new(gd);
         let openings = gs
             .areas
             .iter()
@@ -199,7 +197,6 @@ impl Studio {
         );
         crate::add_game(&mut app);
         app.add_plugins(RenderDiagnosticsPlugin)
-            .insert_resource(BotState::new(false, 0.0))
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(16_667)))
             .init_resource::<Captured>();
         while app.plugins_state() == PluginsState::Adding {
@@ -258,9 +255,7 @@ impl Studio {
         let mut gs = self.app.world_mut().resource_mut::<GameState>();
         gs.current_area = area;
         gs.needs_rebuild = true;
-        gs.hud_message.clear();
-        gs.hud_timer = 0.0;
-        gs.hud_queue.clear();
+        gs.messages.clear();
     }
 
     /// Shows or hides an object the way the game's own commands do.
@@ -469,9 +464,8 @@ pub fn render_portals() -> i32 {
 
     // A door that opens and shuts while the player looks.
     let closed = {
-        let mut gs = crate::stub_game_state();
         let gd = crate::load_game_data();
-        crate::load_all_areas(&gd, &mut gs);
+        let mut gs = GameState::new(&gd);
         gs.set_object(13, 32, freescape_data::ObjState { invisible: true, destroyed: false });
         let ad = &gs.areas[&13];
         let list = doorway::openings(&gd, &gs, ad, &HashMap::new());

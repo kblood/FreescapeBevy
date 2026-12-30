@@ -6,6 +6,10 @@ use bevy::text::FontSize;
 
 use super::visuals::screen_image;
 use super::*;
+use freescape_data::rules::Ending;
+
+/// Spirits to destroy (castle.cpp: _spiritsToKill).
+const SPIRITS: i32 = 26;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Panel {
@@ -41,10 +45,10 @@ impl Panel {
     }
 
     pub(super) fn visible(self, vr: &Vr, gs: &GameState) -> bool {
-        let big = gs.intro_active || gs.game_over || gs.game_won || vr.menu.is_some();
+        let big = gs.intro_active || gs.ending.is_some() || vr.menu.is_some();
         match self {
             Panel::Hud => !big,
-            Panel::Message => !big && gs.hud_timer > 0.0 && !gs.hud_message.is_empty(),
+            Panel::Message => !big && !gs.messages.text().is_empty(),
             Panel::Big => big,
         }
     }
@@ -295,41 +299,30 @@ fn slot_text(slot: Slot, vr: &Vr, gs: &GameState, gd: &GameData) -> String {
                 .to_string()
         }
         Slot::Strength => {
-            let mode = match (gs.crawling, vr.run) {
-                (true, _) => "crawling",
-                (_, true) => "running",
-                _ => "walking",
+            let mode = match gs.gait {
+                Gait::Crawl => "crawling",
+                Gait::Walk => "walking",
+                Gait::Run => "running",
             };
-            format!("Spirits {}/{}   {mode}", gs.fcl.vars[28].max(0), crate::CASTLE_SPIRITS_TO_KILL)
+            format!("Spirits {}/{SPIRITS}   {mode}", gs.spirits)
         }
         Slot::Stats => {
-            format!("Keys {}/10   Score {:07}", gs.keys_collected.len(), gs.fcl.vars[61].max(0))
+            format!("Keys {}/10   Score {:07}", gs.keys, gs.score.max(0))
         }
-        Slot::Message => gs.hud_message.clone(),
+        Slot::Message => gs.messages.text().to_string(),
         Slot::Row(i) => row_label(MENU[i], &vr.opts),
         _ if vr.menu.is_some() => String::new(),
-        Slot::Title => match (gs.intro_active, gs.game_won) {
+        Slot::Title => match (gs.intro_active, gs.ending) {
             (true, _) => "CASTLE MASTER".into(),
-            (_, true) => "YOU HAVE ESCAPED".into(),
+            (_, Some(Ending::Won)) => "YOU HAVE ESCAPED".into(),
             _ => "GAME OVER".into(),
         },
         Slot::Body if gs.intro_active => {
             "Freescape Engine - Bevy port\nOriginally by Incentive Software, 1990".into()
         }
         Slot::Body => {
-            // Dying of wounds has no message in the original either.
-            let why = match (gs.game_won, gs.countdown <= 0) {
-                (true, _) => crate::resolve_message(&gd.strings, &gd.riddles, crate::CASTLE_MSG_WIN),
-                (_, true) => {
-                    crate::resolve_message(&gd.strings, &gd.riddles, crate::CASTLE_MSG_TIMEOUT)
-                }
-                _ => String::new(),
-            };
-            format!(
-                "{why}\n\nKeys {}/10   Score {:07}",
-                gs.keys_collected.len(),
-                gs.fcl.vars[61].max(0)
-            )
+            let why = gs.ending.map(|e| crate::ending_text(gd, e)).unwrap_or_default();
+            format!("{why}\n\nKeys {}/10   Score {:07}", gs.keys, gs.score.max(0))
         }
         Slot::Prompt if gs.intro_active => {
             if gs.intro_elapsed < crate::INTRO_READY_SECS {
@@ -363,7 +356,7 @@ fn fill(
             text.0 = now;
         }
     }
-    let strength = gs.fcl.shield.clamp(0, gs.fcl.max_shield) as f32 / gs.fcl.max_shield.max(1) as f32;
+    let strength = gs.strength.0 as f32 / gs.strength.1.max(1) as f32;
     for mut node in &mut bar {
         let width = percent(100.0 * strength);
         if node.width != width {

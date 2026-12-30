@@ -11,20 +11,20 @@ worlds), then port the engine down to Amiga and C64.
 
 ## Status
 
-The campaign is functionally complete headless:
+What there is:
 
 - 104 areas, 2533 objects parsed from the original DOS data (`tests/data/`)
-- First-person movement with collision, crawl stance, animation-aware solids
+- Movement, collision, crawling, sensors, clock and winning by one port of the
+  original rules (`freescape_data::rules`), the same at any frame rate
 - All FCL opcodes classified; VM semantics follow ScummVM
   (`instruction.cpp`); vars grow on demand like ScummVM's unbounded map
-- Doors/portals: nav reachability 103/104 + the win area; open
-  doorways show the live room behind them, up to 4 doorways deep, on the
+- Open doorways show the live room behind them, up to 4 doorways deep, on the
   desktop and in both VR eyes (`FREESCAPE_PORTALS=0` switches this off)
 - Sensors, ghosts, spirit death, ACTIVATED (F) interactions, win/lose states
 - HUD: status line (keys/shield/spirits/score) + message band, EGA palette
 
 Verification is headless — see `AGENTS.md` for build recipes and the smoke
-modes (`--smoke`, `--smoke-counts`, `--smoke-reach`, `--smoke-fcl-coverage`,
+modes (`--smoke`, `--smoke-counts`, `--smoke-fcl-coverage`,
 `--smoke-messages`, `--smoke-anims`, `--smoke-activate`, `--smoke-exec-all`).
 Golden tests cross-check the parser against the JS reference port.
 
@@ -38,6 +38,7 @@ Golden tests cross-check the parser against the JS reference port.
 | Left click (grabbed) | Shoot |
 | F | Activate what you aim at (levers, buttons, sensors) |
 | C | Toggle crawl (lower to pass low passages; standing up needs headroom) |
+| Left Shift | Switch between walking and running |
 | R / Enter / Space | Restart after death/win |
 | Esc | Release mouse |
 

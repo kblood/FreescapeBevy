@@ -18,6 +18,8 @@ use std::collections::HashMap;
 use std::num::NonZero;
 use std::time::Duration;
 
+/// The original's sound for walking into something (movement.cpp:1043, DOS).
+pub const BUMP: u8 = 32;
 const SAMPLE_RATE: u32 = 44100;
 /// vr-sound.js BASE_SFX_GAIN.
 const BASE_GAIN: f32 = 0.15;
@@ -37,13 +39,14 @@ struct SoundDef {
     slide_to: Option<f32>,
 }
 
-/// SOUND_TABLE from vr-sound.js (ScummVM Castle ids, approximate envelopes).
+/// SOUND_TABLE from vr-sound.js (ScummVM Castle ids, approximate envelopes), and the bump.
 fn def_for(id: u8) -> SoundDef {
     match id {
         1 => SoundDef { freq: 220.0, dur: 0.04, wave: Wave::Square, slide_to: None },               // step
         2 => SoundDef { freq: 1200.0, dur: 0.06, wave: Wave::Square, slide_to: None },              // shoot
         3 => SoundDef { freq: 80.0, dur: 0.10, wave: Wave::Saw, slide_to: None },                   // hit
         4 => SoundDef { freq: 880.0, dur: 0.18, wave: Wave::Triangle, slide_to: Some(1760.0) },     // collect
+        BUMP => SoundDef { freq: 90.0, dur: 0.06, wave: Wave::Triangle, slide_to: Some(50.0) },     // walked into something
         5 => SoundDef { freq: 110.0, dur: 0.30, wave: Wave::Saw, slide_to: None },                  // ghost growl
         6 => SoundDef { freq: 660.0, dur: 0.10, wave: Wave::Square, slide_to: None },               // door open
         7 => SoundDef { freq: 200.0, dur: 0.20, wave: Wave::Saw, slide_to: Some(80.0) },            // door close

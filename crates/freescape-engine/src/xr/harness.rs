@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use super::*;
-use crate::{BotState, Sfx};
+use crate::Sfx;
+use crate::play::{self, Play};
+use freescape_data::rules::GameEvent;
 
 /// Runs what `App::run` does before its first frame.
 fn start(app: &mut App) {
@@ -70,7 +72,6 @@ pub fn smoke_fallback() -> i32 {
         return 1;
     }
     crate::add_game(&mut app);
-    app.insert_resource(BotState::new(false, 0.0));
     app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(16)));
     start(&mut app);
     app.update();
@@ -84,7 +85,7 @@ pub fn smoke_fallback() -> i32 {
     for _ in 0..5 {
         app.update();
     }
-    check(app.world().resource::<GameState>().hud_message == NO_HEADSET, "player is told in the game");
+    check(app.world().resource::<GameState>().messages.text() == NO_HEADSET, "player is told in the game");
     let desktop_ready = app
         .world()
         .contains_resource::<bevy::render::renderer::RenderDevice>();
@@ -125,7 +126,6 @@ impl Rehearsal {
         crate::add_game(&mut app);
         app.add_plugins(VrGamePlugin);
         app.insert_resource(XrLive(true))
-            .insert_resource(BotState::new(false, 0.0))
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_micros(16_667)))
             .init_resource::<Captured>();
         start(&mut app);
@@ -228,8 +228,7 @@ impl Rehearsal {
     /// Ends all messages at once.
     fn quiet(&mut self) {
         let mut gs = self.app.world_mut().resource_mut::<GameState>();
-        gs.hud_queue.clear();
-        gs.hud_timer = 0.0;
+        gs.messages.clear();
         self.run(5);
     }
 
@@ -247,28 +246,45 @@ impl Rehearsal {
         self.failures += !ok as i32;
     }
 
-    /// Finds an entrance of the area whose direction differs from the current
-    /// one and goes through it. Returns the expected yaw.
+    /// Goes through the entrance of the area that turns the player the most, of those with room to
+    /// walk and step aside behind them. Returns the expected yaw.
     fn goto(&mut self, area: u8) -> Option<f32> {
         let yaw = self.player().1;
         let world = self.app.world_mut();
-        world.resource_scope(|world, gd: Mut<GameData>| {
-            let mut gs = world.resource_mut::<GameState>();
-            crate::area_data(&gd, &mut gs, area)?;
-            let ad = gs.areas.get(&area)?;
-            let mut best: Option<(u8, f32)> = None;
-            for e in (1..=254).filter(|e| crate::find_entrance(&gd, ad, *e).is_some()) {
-                let to = crate::entrance_yaw(&gd, ad, e, yaw.to_degrees()).to_radians();
-                let turned = wrap_angle(to - yaw).abs();
-                if best.is_none_or(|(_, b)| turned > wrap_angle(b - yaw).abs() + 0.01) {
-                    best = Some((e, to));
-                }
+        let gd = world.resource::<GameData>();
+        let ad = world.resource::<GameState>().areas.get(&area)?;
+        let play = world.resource::<Play>();
+        let w = &play.world;
+        let roomy = |entrance: u8| {
+            let mut game = play.game.clone();
+            game.goto(w, area, entrance);
+            if !game.embedded_in(w).is_empty() {
+                return false;
             }
-            let (entrance, to) = best?;
-            println!("render-vr: to area {area} through entrance {entrance}");
-            gs.pending_goto = Some((area, entrance));
-            Some(to)
-        })
+            let (sin, cos) = game.view_angles()[0].to_radians().sin_cos();
+            [[cos, sin], [sin, -cos]].into_iter().all(|direction| {
+                let before = play::to_mesh(game.position());
+                let stays = (0..5).all(|_| {
+                    game.smooth_move(w, direction, 0.1);
+                    !game.events().iter().any(|e| matches!(e, GameEvent::Goto { .. }))
+                });
+                let way = play::to_mesh(game.position()) - before;
+                // Straight on, not sliding along something
+                stays && way.dot(Vec3::new(direction[0], 0.0, -direction[1])) > 0.99 * way.length().max(1.0)
+            })
+        };
+        let mut best: Option<(u8, f32)> = None;
+        for e in w.entrance_ids(area).filter(|e| roomy(*e)) {
+            let to = crate::entrance_yaw(gd, ad, e, yaw.to_degrees()).to_radians();
+            let turned = wrap_angle(to - yaw).abs();
+            if best.is_none_or(|(_, b)| turned > wrap_angle(b - yaw).abs() + 0.01) {
+                best = Some((e, to));
+            }
+        }
+        let (entrance, to) = best?;
+        println!("render-vr: to area {area} through entrance {entrance}");
+        world.resource_mut::<Play>().put(area, entrance, None);
+        Some(to)
     }
 
     /// Where the head is drawn against where the game has the player.
@@ -398,7 +414,7 @@ pub fn render_vr() -> i32 {
     r.run(3);
     let stepped = (r.player().0 - before).with_y(0.0).length();
     r.check(
-        (stepped - 0.2 * r.vr().rig.scale).abs() < 0.03,
+        (stepped - 0.2 * r.vr().rig.units_per_metre()).abs() < 0.03,
         &format!("a 0.20 m step moves the player {stepped:.3} units"),
     );
     r.check_head_on_player("after a step");
@@ -453,7 +469,7 @@ pub fn render_vr() -> i32 {
     // Crawl: X goes walk -> run -> crawl.
     let x = Pad { primary: true, ..default() };
     r.press(0, x, 2);
-    let running = r.vr().run && !r.gs().crawling;
+    let running = r.gs().gait == Gait::Run;
     r.press(0, x, 2);
     let crawling = r.gs().crawling;
     r.check(running && crawling, "X runs, then crawls");
@@ -516,15 +532,19 @@ pub fn render_vr() -> i32 {
     r.app.insert_resource(Pads::default());
 
     // End and restart.
-    r.app.world_mut().resource_mut::<GameState>().game_over = true;
+    // The spirits take the castle after a little over an hour.
+    r.app.world_mut().resource_scope(|_, mut play: Mut<Play>| {
+        let Play { world, game, .. } = &mut *play;
+        game.pass_ticks(world, 31 * 120 * 50);
+    });
     r.run(10);
     r.press(1, trigger, 2);
-    let held = r.gs().game_over;
+    let held = r.gs().ending.is_some();
     r.check(held, "a trigger pull right at the end is ignored");
     r.run(70);
     r.capture("9-end");
     r.press(1, trigger, 2);
-    let restarted = !r.gs().game_over;
+    let restarted = r.gs().ending.is_none();
     r.check(restarted, "trigger restarts");
     r.run(90);
     r.check_head_on_player("restarted");
