@@ -9,7 +9,8 @@
 //! `--smoke*` runs headless verification (no window, no GPU), `--headless` plays a list of
 //! inputs (see [`script`]).
 //! `--xr` plays in a headset (build with `--features xr`, see `xr.rs`).
-//! Data is read from `tests/data/` at the workspace root.
+//! The game's own files come from [`files`]: `tests/data/` of the workspace, a `data` folder next to
+//! the program, or in a browser what the player gave the page.
 
 use bevy::{
     input::mouse::AccumulatedMouseMotion,
@@ -26,15 +27,17 @@ use freescape_data::{
 use messages::{Kind, Messages};
 use play::{Play, PlayerInput};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
 
+#[cfg(not(target_family = "wasm"))]
 mod checks;
 mod control;
+mod files;
 mod geom;
 mod messages;
 mod palette;
 mod play;
 mod portals;
+#[cfg(not(target_family = "wasm"))]
 mod raster;
 mod script;
 #[cfg(feature = "audio")]
@@ -446,31 +449,11 @@ fn entrance_yaw(gd: &GameData, ad: &AreaData, entrance: u8, now: f32) -> f32 {
     }
 }
 
-fn data_dir() -> PathBuf {
-    // Runtime resolution first (deployed builds are location-independent):
-    //   <exe_dir>/data  — the deployed layout (deploy-n09.sh installs it)
-    //   <exe_dir>/../../tests/data — cargo target/<profile>/ inside a checkout
-    // The compile-time manifest path stays as the final fallback (dev runs).
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            for cand in [dir.join("data"), dir.join("../../tests/data")] {
-                if cand.join("CMEDF").exists() {
-                    return cand;
-                }
-            }
-        }
-    }
-    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    // crates/freescape-engine → workspace root
-    manifest.join("../../tests/data").canonicalize().unwrap_or(manifest.join("../../tests/data"))
-}
-
 fn load_game_data() -> GameData {
-    let dir = data_dir();
-    let raw = std::fs::read(dir.join("CMEDF")).expect("tests/data/CMEDF missing");
+    let raw = files::read("CMEDF").expect("tests/data/CMEDF missing");
     let dec = rolling_xor_decrypt(&raw, 24);
     let db = parse_dos_db(&dec).expect("CMEDF parse failed");
-    let lang_raw = std::fs::read(dir.join("CMLE")).expect("tests/data/CMLE missing");
+    let lang_raw = files::read("CMLE").expect("tests/data/CMLE missing");
     let lang_dec = rolling_xor_decrypt(&lang_raw, 24);
     let strings = freescape_data::read_lang_strings(&lang_dec, 0x11, 400);
     let global_conditions = parse_global_conditions(&dec);
@@ -698,8 +681,7 @@ fn border_overlay_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
     if std::env::var("FREESCAPE_BORDER_UI").is_err() {
         return;
     }
-    let dir = data_dir();
-    let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
+    let Some(raw) = files::read("CME.DAT") else {
         return;
     };
     let Some((w, h, rgba)) = freescape_data::bin_img::border_rgba(&raw) else {
@@ -742,8 +724,7 @@ fn spawn_border_meshes(
     cam: Entity,
     aspect: f32,
 ) {
-    let dir = data_dir();
-    let Ok(raw) = std::fs::read(dir.join("CME.DAT")) else {
+    let Some(raw) = files::read("CME.DAT") else {
         return; // no border data: skip the overlay silently
     };
     let mut rgba = if std::env::var("FREESCAPE_BORDER_CAL") == Ok("3".to_string()) {
@@ -922,12 +903,11 @@ fn setup(
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
     let gd = load_game_data();
-    let font = std::fs::read(data_dir().join("CME.EXE"))
-        .ok()
+    let font = files::read("CME.EXE")
         .and_then(|exe| freescape_data::unpack::load_font_glyphs(&exe));
     let font_present = font.is_some();
     if std::env::var("FREESCAPE_FONT_DEBUG").is_ok() {
-        eprintln!("FONTDBG data_dir={} font_present={}", data_dir().display(), font_present);
+        eprintln!("FONTDBG font_present={font_present}");
     }
     commands.insert_resource(GameFont(font));
     commands.insert_resource(AreaNameShown(String::new()));
@@ -2099,12 +2079,9 @@ fn unknown_headless_mode(mut args: impl Iterator<Item = String>) -> Option<Strin
     args.find(|a| ["--smoke", "--render", "--bot", "--gate"].iter().any(|m| a.starts_with(m)))
 }
 
-fn main() {
-    println!(
-        "freescape-engine v{} (build {})",
-        VERSION,
-        env!("BUILD_TIMESTAMP", "unknown")
-    );
+/// Runs the check the arguments ask for, and ends the program with its answer.
+#[cfg(not(target_family = "wasm"))]
+fn run_check() {
     // --smoke: headless verification of the data + geometry + VM pipeline
     // (no window, no GPU). Prints stats and exits. NEVER run the plain
     // binary from an agent shell — it opens a window and blocks.
@@ -2125,6 +2102,16 @@ fn main() {
     if std::env::args().any(|a| a == "--portal-stats") {
         std::process::exit(portals::harness::portal_stats());
     }
+}
+
+fn main() {
+    println!(
+        "freescape-engine v{} (build {})",
+        VERSION,
+        env!("BUILD_TIMESTAMP", "unknown")
+    );
+    #[cfg(not(target_family = "wasm"))]
+    run_check();
 
     // --headless <inputs>: play a list of inputs without a window.
     if std::env::args().any(|a| a == "--headless") {
@@ -2176,6 +2163,11 @@ fn main() {
             // on the user desktop; bevy_winit treats all-invisible as headless.
             visible: !(std::env::var("FREESCAPE_SHOT_QUIT").is_ok()
                 || std::env::var("FREESCAPE_DIAG").is_ok()),
+            // In a browser (web/index.html): the page's canvas, as large as the page makes it. The
+            // browser's own keys (F5, F12) keep working.
+            canvas: Some("#game".into()),
+            fit_canvas_to_parent: true,
+            prevent_default_event_handling: false,
             ..default()
         }),
         ..default()

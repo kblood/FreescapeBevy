@@ -12,7 +12,7 @@ serde_json = "1"
 # geometry + walk only; HUD comes with the FCL/message work).
 image = "0.25.10"
 bevy = { version = "=0.20.1", default-features = false, features = [
-    "std", "multi_threaded", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",
+    "std", "async_executor", "bevy_asset", "bevy_log", "bevy_winit", "bevy_window",
     "bevy_render", "bevy_core_pipeline", "bevy_pbr", "bevy_mesh", "bevy_shader",
     "bevy_camera", "bevy_color", "keyboard", "mouse", "tonemapping_luts", "zstd_rust",
     "bevy_sprite", "bevy_sprite_render", "bevy_text", "default_font",
@@ -23,7 +23,7 @@ bevy = { version = "=0.20.1", default-features = false, features = [
     # capture experiments live_noui/live_notext).
     "bevy_ui", "bevy_ui_render",
 ] }
-rodio = { version = "0.23.0", optional = true }
+rodio = { version = "0.23.0", optional = true, default-features = false, features = ["playback"] }
 # OpenXR via bevy_mod_openxr (community crate, awtterpip/bevy_oxr). Pinned to
 # the head commit of the open PR #212 "Update to bevy 0.20 + openxrs 0.22"; no
 # release supports Bevy 0.20 yet. Sessions are Vulkan-only (the crate makes its
@@ -32,6 +32,16 @@ bevy_mod_openxr = { git = "https://github.com/MaximilianHausen/bevy_oxr", rev = 
 bevy_mod_xr = { git = "https://github.com/MaximilianHausen/bevy_oxr", rev = "e33b525269a7bdb7016c7607d99839f94bac8ba7", optional = true }
 # Must stay the version bevy_mod_openxr uses: its types cross the API.
 openxr = { version = "0.22", optional = true }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["multi_threaded"] }
+
+# The browser build: tools/build-web.mjs.
+[target.'cfg(target_family = "wasm")'.dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["webgl2", "web"] }
+rodio = { version = "0.23.0", optional = true, default-features = false, features = ["playback", "wasm-bindgen"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
 
 [features]
 default = ["audio"]

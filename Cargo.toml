@@ -8,3 +8,11 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# For the browser: tools/build-web.mjs.
+[profile.web]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+lto = "fat"
+codegen-units = 1

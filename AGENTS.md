@@ -77,6 +77,12 @@ cargo build -p freescape-engine --features xr
 # 2. SteamVR "no headset" mode (void world) as OpenXR runtime — backup.
 # 3. oxr-dev/tests/mock_runtime (in the bevy_oxr repo): 21 tests, zero install,
 #    session-flow only (no stereo feel).
+# Browser build (WebGL 2, no VR): a folder of static files, without the game's own files. The page
+# asks the player for them, or takes them from data/ next to it.
+node tools/build-web.mjs <dir>
+# Plays it a little in a headless, silent Chrome and takes pictures:
+node tools/see-web.mjs <dir> tests/data <dir for pictures> <folder with puppeteer-core>
+
 # Browser WebXR is DEAD for now: bevy_webxr on the bevy_0.20 branch is
 # "not yet in a working state" — the JS port (castlemaster-vr) remains the
 # browser reference. With a headset later: Quest via SteamVR/Meta Link;
