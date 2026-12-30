@@ -305,12 +305,14 @@ mod bg_tests {
     /// width 1008 (ScummVM loadFrameFromPlanes(504, 18) = 504 bytes/row).
     #[test]
     fn castle_background_frame_decodes() {
-        // Blob dumped from the unpacked CME.EXE stream at 0x1C700 (turn 24):
+        // From the unpacked CME.EXE stream at 0x1C700 (turn 24):
         // the raw 0x2370 bytes of the 1008x18 mountain panorama frame.
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/data/BG_RAW.bin");
-        let Ok(data) = std::fs::read(path) else {
-            return; // blob not dumped yet
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/data/CME.EXE");
+        let Ok(exe) = std::fs::read(path) else {
+            eprintln!("skip: {path} not present");
+            return;
         };
+        let data = crate::unpack::load_background(&exe).expect("CME.EXE has the mountains");
         let idx = decode_planar_rows(&data, 0, 18, 504).expect("bg frame decodes");
         assert_eq!(idx.len(), 1008 * 18);
         // Turn 31: correct planar decode shows the mountain palette:

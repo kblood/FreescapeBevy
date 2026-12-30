@@ -268,9 +268,12 @@ killing; or build aside with `--target-dir target/fixbuild`.
 
 - `tests/data/CMEDF` + `CMLE` (Castle Master DOS assets) were committed from
   milestone 0 and went public with the repo; history was rewritten
-  (filter-branch) and the files git-ignored. Fresh clones: run
+  (filter-branch) and the files git-ignored. `CME.DAT` and `BG_RAW.bin` were
+  scrubbed the same way 2026-12-30, so every commit from 2026-12-26 on got a new
+  hash: a clone from before that must be fetched and reset, never merged or
+  pushed. The whole of `tests/data/` is ignored now. Fresh clones: run
   `tools/fetch-cm-data.sh` (copies from `C:\Modding\CastleMaster\CastMa`)
-  before `cargo test` — the golden tests read those two files.
+  before `cargo test` — the golden tests read those files.
 - Never bundle `--all` for sharing: local `refs/t3/*` session checkpoints may
   still reference pre-scrub commits. Share `master`-only bundles.
 

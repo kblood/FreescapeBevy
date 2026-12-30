@@ -261,11 +261,12 @@ mod tests {
             return;
         };
         let stream = unpack_exe(&exe).expect("CME.EXE unpacks");
-        let bg = std::fs::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../tests/data/BG_RAW.bin"
-        ))
-        .expect("BG_RAW.bin present");
+        // The dump made with ScummVM is not in git either.
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/data/BG_RAW.bin");
+        let Ok(bg) = std::fs::read(path) else {
+            eprintln!("skip: {path} not present");
+            return;
+        };
         assert_eq!(
             &stream[0x1C700..0x1C700 + bg.len()],
             bg.as_slice(),

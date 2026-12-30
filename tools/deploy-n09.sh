@@ -50,7 +50,7 @@ fi
 echo "==> Installing to $APP_DIR ..."
 mkdir -p "$APP_DIR/data" "$HOME/.local/share/applications"
 cp "$BIN" "$APP_DIR/$BIN_NAME"
-cp "$REPO/tests/data/CMEDF" "$REPO/tests/data/CMLE" "$REPO/tests/data/BG_RAW.bin" "$REPO/tests/data/CME.DAT" "$REPO/tests/data/CME.EXE" "$APP_DIR/data/"
+cp "$REPO/tests/data/CMEDF" "$REPO/tests/data/CMLE" "$REPO/tests/data/CME.DAT" "$REPO/tests/data/CME.EXE" "$APP_DIR/data/"
 cp "$REPO/tools/castlemaster-icon.png" "$ICON"
 chmod +x "$APP_DIR/$BIN_NAME"
 
