@@ -74,6 +74,20 @@ fn the_hatch_wins_with_inputs_alone() {
     assert!(game.var(28) >= 26);
 }
 
+/// The cube 53:18 hides the door 53:7 to JUNK ROOM, but the edge of the door beside it can be
+/// touched. The prince wins with the cube there to the end.
+#[test]
+fn the_edge_of_a_hidden_door_wins_too() {
+    let w = world();
+    let game = wins("route_edge.txt", false);
+    assert!(game.is_present(w, 53, 18) && game.bit(23));
+    let start = Game::new(w, false);
+    let limit = Limit { absent: BTreeSet::new(), ..Limit::new(w, &start, &HashSet::new()) };
+    assert!(!limit.enclosed(w, 53, 7));
+    // The door to the vault behind its walls is
+    assert!(limit.enclosed(w, 28, 3));
+}
+
 /// Whether the scripts allow a win without these.
 fn allows(princess: bool, bans: &[Ban]) -> bool {
     let bans: HashSet<Ban> = bans.iter().copied().collect();
@@ -129,6 +143,88 @@ fn the_throne_shuts_the_way_out() {
     let far = map.places.iter().map(|p| p[0] / 2.0).fold(0.0, f32::max);
     assert!(!map.cut && map.places.len() > 500 && far < 96.0, "{} places, x {far}", map.places.len());
     assert!(map.outcomes.iter().all(|o| o.ending != Some(Ending::Won)));
+}
+
+/// Walking almost along a wall a frame at a time must not take the player through it. It did, as in
+/// ScummVM, and then neither the throne nor the pentacles were needed.
+#[test]
+fn a_wall_holds_at_a_narrow_angle() {
+    let w = world();
+    let mut turn = 7u32;
+    let mut next = |n: u32| {
+        turn = turn.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        (turn >> 16) % n
+    };
+    let mut nearest = 0.0f32;
+    for gait in [Gait::Crawl, Gait::Walk, Gait::Run] {
+        for _ in 0..1500 {
+            let mut game = Game::new(w, false);
+            game.goto(w, 73, 1);
+            game.set_gait(w, gait);
+            let y = game.position()[1];
+            game.place([170.0, y, 100.0]);
+            for _ in 0..16 {
+                let along = if next(2) == 0 { 90.0 } else { -90.0 };
+                let yaw = if next(3) == 0 { next(181) as f32 - 90.0 } else { along + next(121) as f32 / 10.0 - 6.0 };
+                let (z, x) = yaw.to_radians().sin_cos();
+                for _ in 0..1 + next(25) {
+                    game.smooth_move(w, [x, z], FRAME);
+                }
+                if game.area(w) != 73 || game.ending().is_some() {
+                    break;
+                }
+                nearest = nearest.max(game.position()[0] / 2.0);
+            }
+        }
+    }
+    assert!((95.0..96.1).contains(&nearest), "past the wall at 96: {nearest}");
+}
+
+/// In the corner between the shut door 15:13 and the wall the player touches the way out behind the
+/// door: 15:14 is not needed to get to the great hall. The original's steps do it too.
+#[test]
+fn the_corner_of_a_shut_door_lets_the_player_out() {
+    let w = world();
+    let mut start = Game::new(w, false);
+    start.goto(w, 15, 1);
+    let y = start.position()[1];
+    start.place([486.0, y, 165.0]);
+    let mut game = start.clone();
+    for (yaw, frames) in [(90.0f32, 40), (95.0, 80)] {
+        let (z, x) = yaw.to_radians().sin_cos();
+        for _ in 0..frames {
+            if game.area(w) == 15 {
+                assert!(game.is_present(w, 15, 13));
+                game.smooth_move(w, [x, z], FRAME);
+            }
+        }
+    }
+    assert_eq!(game.area(w), 6);
+
+    let out = (0..200).any(|from| {
+        let mut game = start.clone();
+        game.place([486.0, y, 140.0 + from as f32 * 0.1]);
+        (0..10).any(|_| {
+            game.step(w, 95.0, StepDir::Forward);
+            game.area(w) == 6
+        })
+    });
+    assert!(out);
+}
+
+/// Parts of one thing run each other's code: the princess has key 4 from 28:11 or its three
+/// neighbours, and all have key 6 from 45:35 or its. One can be left out, all cannot.
+#[test]
+fn a_ban_covers_the_parts_that_run_the_same_code() {
+    let w = world();
+    let use_ = |area, id| (area, id, Condition2::Activated);
+    let all = |act: Act| [deed(HATCH)].into_iter().chain(ban_code(w, act)).collect::<Vec<_>>();
+    assert_eq!(all(use_(28, 11)).len(), 6);
+    for (princess, act) in [(true, use_(28, 11)), (false, use_(45, 35)), (true, use_(45, 35)), (false, use_(29, 18))] {
+        assert!(allows(princess, &[deed(HATCH), deed(act)]), "{act:?}");
+        assert!(!allows(princess, &all(act)), "{act:?}");
+    }
+    assert!(allows(false, &all(use_(28, 11))));
 }
 
 /// What a bot does: ask for the way to a goal, walk it, and ask again from where it is.

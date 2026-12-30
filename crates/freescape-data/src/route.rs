@@ -727,6 +727,19 @@ pub enum Ban {
     Atom(Atom),
 }
 
+/// Bans that keep a deed's code from running at all. Many objects are parts of one thing: their code
+/// is EXECUTE of the one that does the work, so to forbid that one alone forbids nothing.
+pub fn ban_code(w: &World, act: Act) -> impl Iterator<Item = Ban> + '_ {
+    let (area, id, on) = act;
+    let runs = move |id: u8| {
+        let first = w.code(area, id).iter().find(|i| Condition2::from(i.condition) == on);
+        first.filter(|i| i.opcode == 48).map(|i| i.source as u8)
+    };
+    let root = runs(id).unwrap_or(id);
+    let same = w.object_ids(area).filter(move |k| *k == root || runs(*k) == Some(root));
+    same.map(move |k| Ban::Deed(area, k, on)).chain([Ban::Deed(area, id, on)])
+}
+
 /// [`Condition`] with an order, for sets.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Condition2 {
@@ -1655,8 +1668,9 @@ impl Limit {
         }
     }
 
-    /// Whether cubes that cannot go away hold every cell that touches the object: no player can
-    /// step into it or have a free line to it.
+    /// Whether cubes that cannot go away hold every cell around the object, those at its edges and
+    /// corners too: no player can touch it or have a free line to it. The edges count: the player
+    /// is swept with a radius, so the edge of a door beside the cube that hides it opens it.
     pub fn enclosed(&self, w: &World, area: u8, id: u8) -> bool {
         let Some(o) = w.object(area, id) else { return false };
         let shut: Vec<_> = w
@@ -1665,10 +1679,9 @@ impl Limit {
             .filter_map(|k| w.object(area, k))
             .filter(|k| k.obj_type == 1)
             .collect();
-        // A flat object touches the cells on both sides of it
         let span = |axis: usize| {
             let (from, size) = (o.pos_units[axis] as i32, o.size_units[axis] as i32);
-            if size == 0 { from - 1..from + 1 } else { from..from + size }
+            from - 1..from + size + 1
         };
         let held = |cell: [i32; 3]| {
             let inside = |k: &&crate::FObject| {
@@ -1677,7 +1690,7 @@ impl Limit {
                     (from..from + k.size_units[a] as i32).contains(&cell[a])
                 })
             };
-            !(0..127).contains(&cell[0]) || !(0..127).contains(&cell[2]) || shut.iter().any(|k| inside(k))
+            !(0..127).contains(&cell[0]) || cell[1] < 0 || !(0..127).contains(&cell[2]) || shut.iter().any(|k| inside(k))
         };
         if o.size_units.iter().filter(|s| **s == 0).count() > 1 || o.obj_type == 15 {
             return false;

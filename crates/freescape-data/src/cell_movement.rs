@@ -628,6 +628,49 @@ impl CellMovement {
         let top = (self.body - 1 + obj.end_cell(1) as i32) as u8;
         diff(obj.start(1), position[1]) < 0 && diff((top as i16) << 6, position[1]) >= 0
     }
+
+    /// How deep, in units, the feet stand in the box of an object with its radius around it: the way
+    /// out along x or z of the deepest one, 0 outside all. Not in ScummVM; see [`Self::keep_out`].
+    fn depth(&self, feet: [i16; 3]) -> i32 {
+        let height = (self.body * 64) as i16;
+        let ways = |obj: &CellObject| {
+            if feet[1].wrapping_add(height - 1) <= obj.start(1) || feet[1] >= obj.end(1) {
+                return 0;
+            }
+            let way = |axis: usize| {
+                let (at, radius) = (feet[axis] as i32, RADIUS as i32);
+                (at - obj.start(axis) as i32 + radius).min(obj.end(axis) as i32 + radius - at)
+            };
+            way(0).min(way(2)).max(0)
+        };
+        self.objects.iter().map(ways).max().unwrap_or(0)
+    }
+
+    /// Whether a move on one floor went into an object, and which of x and z it may keep.
+    ///
+    /// The original only compares how far away the faces are, and a face the player is a unit past
+    /// lies behind them. A move almost along a wall then counts as shorter than the way back to the
+    /// face, and the player drifts through the wall. The original turns by 10 degrees and hardly
+    /// gets there; with free headings, or the short moves of smooth movement, any wall leaks
+    /// (ScummVM's does too). One unit deep is what a move beside a wall may leave behind.
+    pub fn keep_out(&self, player: &CellPlayer, from: [i16; 3]) -> Option<[bool; 2]> {
+        let to = player.position;
+        if player.flying || to[1] != from[1] || to == from {
+            return None;
+        }
+        let depth = |x: i16, z: i16| self.depth([x, to[1].wrapping_sub(self.feet_below_eyes(player)), z]);
+        let most = depth(from[0], from[2]).max(1);
+        if depth(to[0], to[2]) <= most {
+            return None;
+        }
+        let far = |axis: usize| (to[axis] as i32 - from[axis] as i32).abs();
+        let mut one = [([true, false], [to[0], from[2]]), ([false, true], [from[0], to[2]])];
+        if far(2) > far(0) {
+            one.reverse();
+        }
+        let kept = one.iter().find(|(_, at)| depth(at[0], at[1]) <= most);
+        Some(kept.map_or([false; 2], |(keeps, _)| *keeps))
+    }
 }
 
 /// A world coordinate in the original's units, for an area of this scale (movement.cpp:812-815).

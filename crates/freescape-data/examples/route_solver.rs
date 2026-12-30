@@ -183,11 +183,8 @@ fn hatch_shut() -> HashSet<Ban> {
 fn bounds(w: &World, princess: bool) -> Value {
     let start = Game::new(w, princess);
     let part = |base: HashSet<Ban>| {
-        let with = |ban: Ban| {
-            let mut bans = base.clone();
-            bans.insert(ban);
-            Limit::new(w, &start, &bans)
-        };
+        let without = |bans: &mut dyn Iterator<Item = Ban>| Limit::new(w, &start, &base.iter().copied().chain(bans).collect());
+        let with = |ban: Ban| without(&mut [ban].into_iter());
         let all = Limit::new(w, &start, &base);
         let acts: Vec<Act> = all.ran.iter().copied().collect();
         let enough = |kept: &[Act]| {
@@ -198,7 +195,7 @@ fn bounds(w: &World, princess: bool) -> Value {
         };
         let least = minimal(&acts, &enough);
         let needed: Vec<Act> =
-            least.iter().copied().filter(|a| !with(Ban::Deed(a.0, a.1, a.2)).won()).collect();
+            least.iter().copied().filter(|a| !without(&mut ban_code(w, *a)).won()).collect();
         let areas: Vec<u8> = all.areas.iter().copied().filter(|a| !with(Ban::Area(*a)).won()).collect();
         let bits: Vec<u8> = (all.set.iter().copied())
             .filter(|b| !with(Ban::Atom(Atom::Bit { bit: *b, set: true })).won())
@@ -206,7 +203,7 @@ fn bounds(w: &World, princess: bool) -> Value {
         // a comes before b when b cannot be done without a
         let mut before = Vec::new();
         for a in &needed {
-            let left = with(Ban::Deed(a.0, a.1, a.2));
+            let left = without(&mut ban_code(w, *a));
             for b in needed.iter().filter(|b| *b != a && !left.ran.contains(b)) {
                 before.push(json!([act_json(a), act_json(b)]));
             }
@@ -260,6 +257,9 @@ fn planner(w: &World) -> Planner<'_> {
     let mut p = Planner::new(w, true);
     p.threads = threads();
     p.trace = true;
+    // Areas to search with the fine grid too, as `ROUTE_FINE=15,53`
+    let fine = std::env::var("ROUTE_FINE").unwrap_or_default();
+    p.fine.extend(fine.split(',').filter_map(|a| a.trim().parse::<u8>().ok()));
     p
 }
 
@@ -443,7 +443,7 @@ fn ways_to_win(g: &Game0, princess: bool, goals: &[Act], others: &[Act], base: &
     }
     let forced = |a: &Act| {
         let mut bans = base.clone();
-        bans.insert(Ban::Deed(a.0, a.1, a.2));
+        bans.extend(ban_code(w, *a));
         !Limit::allows_win(w, &start, &bans)
     };
     let kill = |l: &Leg| l.changed.iter().any(|a| matches!(a, Atom::Var { var: 28, .. }));
@@ -488,7 +488,7 @@ fn ways_to_win(g: &Game0, princess: bool, goals: &[Act], others: &[Act], base: &
             let spare = kills.contains(&stops) && won(&p.chain_strict(&state, &less, base).0);
             // Another way, with the deed forbidden
             let mut bans = base.clone();
-            bans.insert(Ban::Deed(act.0, act.1, act.2));
+            bans.extend(ban_code(w, act));
             let (mut game, mut instead, mut at) = (state, Vec::new(), done);
             let mut ok = false;
             for _ in 0..6 {
@@ -540,14 +540,23 @@ fn recheck(g: &Game0, princess: bool, ways: &mut Value, others: &[Act], base: &H
     eprintln!("the set: {done} of {}, {:?}", order.len(), clock.elapsed());
     assert_eq!(legs.last().unwrap().after.ending(), Some(Ending::Won));
     for entry in ways["set"].as_array_mut().unwrap().iter_mut().rev() {
-        if entry["kind"] != "search" || clock.elapsed().as_secs() > limit * 60 {
+        // What an older run took for proven
+        if entry["kind"] == "data" {
+            let act = act_from(&entry["act"]);
+            let mut bans = base.clone();
+            bans.extend(ban_code(w, act));
+            if Limit::allows_win(w, &start, &bans) {
+                entry["kind"] = "search".into();
+            }
+        }
+        if entry["kind"] != "search" || entry["rechecked"] == true || clock.elapsed().as_secs() > limit * 60 {
             continue;
         }
         let act = act_from(&entry["act"]);
         let at = legs.iter().position(|l| act_of(l) == Some(act)).unwrap();
         let from = if at == 0 { start.clone() } else { legs[at - 1].after.clone() };
         let mut bans = base.clone();
-        bans.insert(Ban::Deed(act.0, act.1, act.2));
+        bans.extend(ban_code(w, act));
         let rest: Vec<Act> = order[at..].iter().copied().filter(|a| *a != act).collect();
         let end = rest.iter().position(|a| a.0 == 73).unwrap_or(rest.len());
         let mut goals = rest.clone();
@@ -660,7 +669,7 @@ fn needs(w: &World, princess: bool, base: &HashSet<Ban>, goals: &[Act]) -> Vec<V
     let jobs: Vec<usize> = (0..goals.len()).collect();
     spread(&jobs, &|&i| {
         let mut bans = base.clone();
-        bans.insert(Ban::Deed(goals[i].0, goals[i].1, goals[i].2));
+        bans.extend(ban_code(w, goals[i]));
         let left = Limit::new(w, &start, &bans);
         let mut needs = needs.lock().unwrap();
         for (j, goal) in goals.iter().enumerate().filter(|(j, g)| *j != i && all.ran.contains(g)) {
@@ -697,7 +706,7 @@ fn goals_json(g: &Game0, route: &Value, princess: bool, base: &HashSet<Ban>) -> 
     let must = std::sync::Mutex::new(vec![false; goals.len()]);
     spread(&(0..goals.len()).collect::<Vec<_>>(), &|&i| {
         let mut bans = base.clone();
-        bans.insert(Ban::Deed(goals[i].0, goals[i].1, goals[i].2));
+        bans.extend(ban_code(&g.w, goals[i]));
         let needed = !Limit::allows_win(&g.w, &start, &bans);
         must.lock().unwrap()[i] = needed;
     });
@@ -757,6 +766,7 @@ fn docs(g: &Game0) {
         ("prince", "route_prince.txt", "Prinsen", "Prinsens rute uden genvejen under start."),
         ("princess", "route_princess.txt", "Prinsessen", "Prinsessens rute uden genvejen under start."),
         ("hatch", "route_hatch.txt", "Skaberens genvej", "Prinsen bruger 1:59 tolv gange og får alle nøgler ved 1:55."),
+        ("edge", "route_edge.txt", "Dørkanten", "Prinsens rute uden at skyde 53:20 væk: han går ind til 61 ved kanten af døren 53:7."),
     ] {
         let Some(mut route) = replay(g, file) else { continue };
         let princess = route["princess"] == true;
@@ -768,9 +778,24 @@ fn docs(g: &Game0) {
         routes.insert(key.into(), route);
     }
     save("routes", Value::Object(routes));
-    let all = read();
+    let mut all = read();
+    // What a search found no way around may be proven, and a part of the same thing is no other way
+    for hero in ["prince", "princess", "hatch"] {
+        let start = Game::new(&g.w, hero == "princess");
+        let base = if hero == "hatch" { HashSet::new() } else { hatch_shut() };
+        for x in all[format!("ways_{hero}")]["set"].as_array_mut().into_iter().flatten() {
+            let act = act_from(&x["act"]);
+            let mut bans = base.clone();
+            bans.extend(ban_code(&g.w, act));
+            if x["kind"] != "spirit" && !Limit::allows_win(&g.w, &start, &bans) {
+                x["kind"] = "data".into();
+            }
+        }
+        let ways = all[format!("ways_{hero}")].clone();
+        save(&format!("ways_{hero}"), ways);
+    }
     // In the order they are to be read
-    let routes: BTreeMap<String, &Value> = (["prince", "princess", "hatch"].iter().enumerate())
+    let routes: BTreeMap<String, &Value> = (["prince", "princess", "hatch", "edge"].iter().enumerate())
         .filter_map(|(i, k)| all["routes"].get(*k).map(|r| (format!("{i}_{k}"), r)))
         .collect();
     let bounds = &all["data"]["bounds"];
@@ -800,8 +825,20 @@ fn docs(g: &Game0) {
                     }
                 }
             }
+            // Counted again: the areas may be from a run with an older idea of what is shut
+            let mut lost = list(&leg["lost"]).to_vec();
+            if !lost.is_empty() {
+                let mut bans = hatch_shut();
+                let act = act_from(act);
+                bans.extend(ban_code(&g.w, act));
+                let left = Limit::new(&g.w, &Game::new(&g.w, hero == "princess"), &bans);
+                lost.retain(|a| !left.areas.contains(&(a.as_u64().unwrap() as u8)));
+            }
+            // A deed that has to be done many times is shown as it is the last time
+            let again = |x: &mut Value| x["act"] == *act && list(&x["opens"]).is_empty() && list(&x["closes"]).is_empty();
+            let _ = gates.pop_if(again);
             gates.push(json!({"act": act, "title": title(g, Some(&act_from(act)), &changed), "opens": texts(&leg["opens"]),
-                "closes": texts(&leg["closes"]), "guards": guards, "lost": leg["lost"], "changed": leg["changed"], "hero": hero}));
+                "closes": texts(&leg["closes"]), "guards": guards, "lost": lost, "changed": leg["changed"], "hero": hero}));
         }
     }
     let real = |x: &&Value| {
@@ -821,7 +858,7 @@ fn docs(g: &Game0) {
         md += &format!("| {} | {} | {} | {} / {} | {} | `{}` |\n", r["label"].as_str().unwrap(),
             if r["won"] == true { "ja" } else { "nej" }, clock(&r["seconds"]), r["least_strength"], r["strength"], r["spirits"], r["file"].as_str().unwrap());
     }
-    md += "\n## Hvad der ikke kan undværes\n\nBevist af scripts alene (uden geometri, bortset fra de to forbehold under Metode): forbyd punktet, og areal 74 kan ikke nås.\n";
+    md += "\n## Hvad der ikke kan undværes\n\nBevist af scripts alene (uden geometri, bortset fra de to forbehold under Metode): forbyd punktet, og areal 74 kan ikke nås. En handling står for alle objekter i arealet, der kører samme script: 45:38 er 45:35 til 45:38, 29:2 er også 29:16 til 29:18, og 28:11 er 28:11 til 28:14. Én af dem er nok.\n";
     for b in list(bounds) {
         let hero = if b["princess"] == true { "Prinsessen" } else { "Prinsen" };
         for (part, text) in [("shut", "uden genvejen 1:59"), ("open", "med genvejen 1:59")] {
@@ -858,14 +895,27 @@ fn docs(g: &Game0) {
                     let missed: Vec<String> = list(&x["missed"]).iter().map(act_text).collect();
                     format!("ja; så falder også væk: {}", missed.join("; "))
                 }
-                "other way" if instead.is_empty() => "ja, i en anden rækkefølge".into(),
+                "other way" if instead.is_empty() => "ja, resten kan gøres uden, evt. i en anden rækkefølge".into(),
                 "other way" => format!("ja, med noget af: {instead}"),
                 "untried" => "ikke prøvet (tidsgrænsen)".into(),
-                _ if x["rechecked"] == true => {
-                    let missed: Vec<String> = list(&x["missed"]).iter().filter(|a| a["area"] != 73).map(act_text).collect();
-                    format!("nej, ingen vej fundet (søgning i vilkårlig rækkefølge; mangler så {})", missed.join("; "))
+                _ if WON_WITHOUT.contains(&(hero, act_from(&x["act"]))) => {
+                    "ja: den uafhængige søgning vandt uden (se Metode; ikke gemt som rute)".into()
                 }
-                _ => format!("nej, ingen vej fundet (søgning i fast rækkefølge; stopper ved {})", act_text(&x["stuck"])),
+                _ if x["rechecked"] == true => {
+                    let mut missed: Vec<String> = Vec::new();
+                    for text in list(&x["missed"]).iter().filter(|a| a["area"] != 73).map(act_text) {
+                        if !missed.contains(&text) {
+                            missed.push(text);
+                        }
+                    }
+                    if missed.len() > 6 {
+                        let more = format!("og {} til", missed.len() - 5);
+                        missed.truncate(5);
+                        missed.push(more);
+                    }
+                    format!("ikke afgjort: søgningen fandt ingen vej (vilkårlig rækkefølge; nåede så ikke {})", missed.join("; "))
+                }
+                _ => format!("ikke afgjort: søgningen fandt ingen vej (fast rækkefølge; stopper ved {})", act_text(&x["stuck"])),
             };
             md += &format!("| {} | {stops} | {answer} |\n", act_text(&x["act"]));
         }
@@ -979,7 +1029,13 @@ Tronen forsvinder kun, når Magister dør. Hans script er `73:14 S: IFGTEQ(28,25
 Der er én anden vej: brug 1:59 under start tolv gange (`1:59 A: ADDVAR(16,1) VARNOTEQ(16,12) VIS(36) VIS(37) VIS(55) VIS(56)`). Et skud på 1:55 giver alle nøgler, et skud på 1:37 fører til 65, og 1:56 giver alle ti pentacles. En spiller kan nå dem fra start. Så falder pentacles, vault og de fleste låse væk, men ikke ånderne og Magister.
 
 Den ene af de ti pentacles (bit 14) ligger forskellige steder: prinsen skal have 94:5 i CAVERN, prinsessen 17:11 i KITCHEN. Det bestemmer scripts ved indgangen: `94: BITNOTEQ(32,0) VIS(5) … ELSE … INVIS(5)` og `17: BITNOTEQ(32,1) VIS(11) … ELSE … INVIS(11)`. Bit 32 er helten.
+
+En af låsene er ikke tæt: terningen 53:18 dækker døren 53:7 til JUNK ROOM (61), men kanten af døren kan røres ved siden af terningen (`53:7 C: GOTO(61,1)`). Stenene 53:20 behøver derfor ikke at blive skudt væk. Døren 15:13 til GREAT HALL (6) er heller ikke tæt: inde i hjørnet mellem døren og muren kan fladen bag den (`15:6 C: GOTO(6,2)`) røres, uden at 15:14 bruges.
 ";
+
+/// Deeds [`recheck`] found no way around, but an independent search did: the same planner from the
+/// saved route's state before the deed, with random moves where it stops, and full strength.
+const WON_WITHOUT: &[(&str, Act)] = &[("prince", (15, 14, Condition2::Activated))];
 
 const DEAD_ENDS: &str = "\
 - OUBLIETTE (97), via 8:21, 11:11 og 89:6: ingen udgang i data.
@@ -992,13 +1048,22 @@ const DEAD_ENDS: &str = "\
 const LIMITS: &[&str] = &[
     "Et ja er sikkert: ruterne er afspillet fra et nyt spil med ruteprogrammets input (løb, kig, brug, kast), med uret i gang og uden at flytte spilleren på anden måde.",
     "Tiden er regnet med løb uden pauser og med drejninger, der ikke tager tid. Et menneske bruger mere.",
-    "Et nej fra data (afsnittet \"Hvad der ikke kan undværes\") regner med, at alt, der kan ske, sker. Det bruger to ting, der ikke står i scripts: at 73:3 er spærret, mens tronen 73:9 står, og at et objekt, der er helt dækket af faste terninger, ikke kan røres eller rammes.",
+    "Et nej fra data (afsnittet \"Hvad der ikke kan undværes\") regner med, at alt, der kan ske, sker. Det bruger to ting, der ikke står i scripts: at 73:3 er spærret, mens tronen 73:9 står, og at et objekt, hvor faste terninger fylder alle celler rundt om det, hjørnerne med, ikke kan røres eller rammes.",
+    "En dør med en terning foran er ikke altid lukket: spilleren har en radius på 10/64 celle, og kanten af døren ved siden af terningen tæller som berøring. Sådan kommer man fra 53 til 61 (dør 53:7) uden at sprænge 53:18. Det følger af bevægelseskoden og er afspillet med input, men ikke prøvet i det originale DOS-spil. Døren 15:13 giver efter på samme måde i hjørnet, også med de oprindelige skridt og drejninger på 5 grader. Med drejninger på 10 grader blev det ikke set i en kort søgning.",
     "Beviset fra data regner ikke med scripts, der kører ved indgangen til et areal, og kan derfor ikke se, at pentacle 14 er bundet til helten. Det er vist af søgningen.",
-    "At 73:3 er spærret, er et søgeresultat: normalt net, fint net og net på én enhed nåede alle højst x = 95,9, og muren står ved 96. Alle tre søgninger blev færdige.",
-    "Et nej fra søgningen er begrænset af nettet: ét sted beholdes pr. rum på 8 verdensenheder, eller en celle, hvor den er større (en celle er 32/skala enheder), med 8 retninger. Fint net: 3 enheder eller en halv celle, med 16 retninger. Smalle åbninger kan være overset. JUNK ROOM (61) krævede fint net.",
-    "Kravling er kun søgt overalt i de frie søgninger. I søgninger efter bestemte handlinger er den kun med i arealerne 19, 27, 45, 61 og 83.",
+    "At 73:3 er spærret, er et søgeresultat: normalt net, fint net og net på én enhed nåede alle højst x = 95,9, og muren står ved 96. Alle tre søgninger blev færdige. Det gælder kun, fordi reglerne er rettet: en uafhængig søgning med tilfældige bevægelser gik først gennem muren ved tronen og gennem muren foran 28:3 og vandt uden at dræbe Magister. Går man næsten parallelt med en mur, kan man ende én enhed for dybt, og så regner bevægelseskoden muren for at ligge bag spilleren. ScummVM's kode gør det samme. `CellMovement::keep_out` stopper det nu; det er altså en bevidst afvigelse fra ScummVM. Efter rettelsen kom samme søgning ikke igennem de to steder.",
+    "Rettelsen dækker bevægelser på ét gulv. Med lange dele på 0,1 s (kun mulige ved virkelige hovedbevægelser i VR) eller med de oprindelige skridt i løb næsten langs en akse kan spilleren stadig blive kastet ud af rummet i et fald. Med spillets faste trin på 0,02 s er det ikke set.",
+    "Et forbud mod en handling gælder også de objekter i samme areal, der kører samme script med EXECUTE, fx 45:35 til 45:38. Ellers ville en anden del af samme genstand se ud som en anden vej.",
+    "'Ikke afgjort' er ikke et nej. En uafhængig søgning med tilfældige bevægelser og fri retning nåede flere af de handlinger, der står som ikke nået. Fra prinsens rute lige før 15:14 vandt den uden 15:14, med alle 27 ånder. Den brugte fuld styrke, og 1:59 var forbudt. Uden 13:23, 13:30, 13:32, 17:29 og 33:11 stoppede den efter 8 til 20 minutter uden at vinde. De øvrige blev ikke prøvet på den måde. Kun 'nej (bevist af data)' er et nej.",
+    "'Ja, med noget af' nævner de ekstra handlinger, søgningen gjorde. De er ikke alle nødvendige.",
+    "Søgningen er begrænset af nettet: ét sted beholdes pr. rum på 8 verdensenheder, eller en celle, hvor den er større (en celle er 32/skala enheder), med 8 retninger. Fint net: 3 enheder eller en halv celle, med 16 retninger. Smalle åbninger kan være overset. JUNK ROOM (61) krævede fint net. Den sidste kontrol af hvert nej brugte også fint net i 15, 20, 24 og 53, hvor de to net gav forskellige svar. For de handlinger på prinsens og prinsessens ruter, som 19, 23 og 103 har betydning for, blev det gjort en gang til med fint net også dér.",
+    "Kravling er kun søgt overalt i de frie søgninger. I søgninger efter bestemte handlinger er den kun med i arealerne 17, 19, 27, 45, 61 og 83.",
+    "En handling kan være taget ud, fordi en anden på vejen gør det samme: 1:52 er taget ud, fordi det at gå ind i stenen 1:51 kører samme script.",
+    "Tabellerne over andre måder er regnet uden ur og med fuld styrke. De siger, hvad låsene tillader, ikke at hver variant er afspillet i tide.",
+    "Et eksempel på forskellen: tabellen siger, at skuddet på vindebroen (1:28) kan undværes, fordi stenen 1:51 åbner et fald til fangehullet og vejen 31 → 10. Stenen kræver styrke 23 (`1:51 C: IFGTEQ(29,23)`). Uden for borgen er 4:3 den eneste mad, søgningen kan nå, og den giver kun 19. I praksis skal vindebroen altså ned, når 1:59 ikke bruges. Begge helte er prøvet.",
     "Styrke er sat til fuld (24) i søgningen. Ruterne selv er afspillet med rigtig styrke.",
     "Åbner og lukker er målt fra de indgange, som scripts fører til, i den tilstand, søgningen var nået til. En anden rækkefølge kan give andre linjer.",
+    "Tabellen over blokader er målt for prinsen. Prinsessen er kun undersøgt i ruten, i beviset fra data og i tabellen over delmål.",
     "Bit 21 og spøgelsernes dele skifter hele tiden og er ikke en del af tilstanden. Spøgelser kan stå et andet sted end i søgningen; ruteprogrammet sigter igen, når det er fremme.",
     "REDRAW og DELAY tager ingen tid i regelmodellen.",
 ];

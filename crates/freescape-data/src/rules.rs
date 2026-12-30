@@ -707,6 +707,16 @@ fn bit_set(bits: &mut [u64], i: usize, on: bool) {
 }
 
 impl Sim {
+    /// Take back what a move from `from` (eyes, world and units) went into a solid object.
+    fn keep_out(&mut self, (world, units): ([f32; 3], [i16; 3])) {
+        if let Some([x, z]) = self.movement.keep_out(&self.player, units) {
+            for (axis, _) in [(0, x), (2, z)].into_iter().filter(|(_, keep)| !keep) {
+                self.position[axis] = world[axis];
+                self.player.position[axis] = units[axis];
+            }
+        }
+    }
+
     fn present(&self, slot: usize) -> bool {
         !bit_get(&self.hidden, slot) && !bit_get(&self.destroyed, slot)
     }
@@ -1402,8 +1412,10 @@ impl Game {
             self.sim.refresh_objects(w);
             let sim = &mut self.sim;
             let (yaw, gait) = (sim.yaw + turn, sim.gait as usize);
+            let from = (sim.position, sim.player.position);
             sim.movement.step_on_cells(&mut sim.player, yaw, sign, &STEPS, gait);
             sim.position = cell_movement::to_world(sim.player.position, sim.player.scale);
+            sim.keep_out(from);
             self.report_move();
             self.after_move(w);
             self.finish(w);
@@ -1420,8 +1432,10 @@ impl Game {
             let sim = &mut self.sim;
             let speed = SMOOTH_STEPS[sim.gait as usize];
             let distance = speed as f32 * 5.0 * seconds.clamp(0.0, 0.1);
+            let from = (sim.position, sim.position.map(|c| cell_movement::to_units(c, sim.player.scale)));
             let slide =
                 sim.movement.smooth_on_cells(&mut sim.player, &mut sim.position, direction, distance);
+            sim.keep_out(from);
             let mut ends = false;
             if let Some(slide) = slide {
                 self.report_move();
