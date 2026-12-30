@@ -337,6 +337,36 @@ fn the_keyboard_plays_the_same_game() {
     assert!(script::parse("fly 3").is_err() && script::parse("walk x 1").is_err());
 }
 
+/// The whole game from the title to CAPTIVE, through the systems of the app, by input alone. The
+/// rules alone must come to the same end: then the engine has added and left out nothing.
+fn the_app_wins(file: &str) {
+    use freescape_data::route::Route;
+    let path = format!("{}/../freescape-data/tests/{file}", env!("CARGO_MANIFEST_DIR"));
+    let route = Route::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut app = script::app(script::steps_of(&route), TICKS_PER_SECOND as f64);
+    for _ in 0..200_000 {
+        script::frame(&mut app);
+        if app.world().resource::<GameState>().ending.is_some() {
+            break;
+        }
+    }
+    let (play, gs) = (app.world().resource::<Play>(), app.world().resource::<GameState>());
+    assert_eq!((gs.ending, gs.current_area), (Some(Ending::Won), 74), "{file}");
+    let alone = route.play(&play.world);
+    assert_eq!(play.game.progress_key(), alone.progress_key());
+    assert_eq!(play.game.ticks(), alone.ticks());
+}
+
+#[test]
+fn the_app_wins_as_the_prince() {
+    the_app_wins("route_prince.txt");
+}
+
+#[test]
+fn the_app_wins_by_the_hatch() {
+    the_app_wins("route_hatch.txt");
+}
+
 /// A headset: the real player's step goes as far as the walls let it.
 #[test]
 fn a_real_step_stops_at_a_wall() {

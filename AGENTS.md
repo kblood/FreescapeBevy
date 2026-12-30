@@ -192,7 +192,7 @@ sensors, clock, strength, winning and losing. The engine has none of its own:
 - VR does not let the player through walls: a real step into one slides the room along
   (`Rig::after_control`), and the hand stops at what is between it and the head (`Game::arm_stop`).
 - `script.rs` is `--headless`: a list of inputs that become key presses, so a bot goes through
-  the same door as a player. There is no bot at the moment. It must be one of these scripts.
+  the same door as a player. It also plays the routes of the solver (`crates/freescape-data/tests/route_*.txt`).
 - `tests.rs` and `checks.rs` (`--smoke*`) check this. A rule that is wrong is fixed in
   `rules.rs`, with the place in ScummVM that shows it, never around it in the engine.
 

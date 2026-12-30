@@ -17,12 +17,18 @@
 //! # text         a remark
 //! ```
 //!
+//! Or `<inputs>` is a route the solver saved ([`freescape_data::route::Route`], it begins with
+//! `hero`). Its walking goes in as the stick of a controller, because a key cannot be let go and
+//! another one pressed without a turn of the view; the rest is keys and mouse too. A frame is a
+//! tick of the game then, which is also the fastest way to play: about 19000 frames to the end.
+//!
 //! The process ends with 0 when the game is won, 2 for inputs it does not understand, 3 when they
 //! ran out before the end of the game, and 4 when the game is lost.
 
 use super::*;
 use bevy::ecs::schedule::SingleThreadedExecutor;
-use freescape_data::rules::SHOT_TICKS;
+use freescape_data::route::{Input, Route};
+use freescape_data::rules::{SHOT_TICKS, TICKS_PER_SECOND};
 use std::collections::VecDeque;
 use std::time::Duration;
 
@@ -39,6 +45,15 @@ pub enum Step {
     Pitch(f32),
     /// Like `Face`, from where the player looks when it begins.
     Turn(f32),
+    /// Turn the mouse at once to yaw and pitch, engine radians. Takes no frame of its own.
+    Look([f32; 2]),
+    /// Hold the stick in a direction of the room for some frames, or until the area changes.
+    Stick { to: Vec3, frames: u32 },
+    Gait(Gait),
+    /// Frames without input. After `Stick` this is what lets go of it.
+    Rest(u32),
+    /// What the inputs from here on are for. Only told, takes no frame.
+    Goal(String),
 }
 
 /// How fast the mouse turns, degrees per second.
@@ -50,6 +65,9 @@ pub struct Script {
     pub steps: VecDeque<Step>,
     /// Seconds of the current `Hold` that have passed.
     held: f32,
+    /// Frames of the current `Stick` or `Rest` that have passed, and the area it began in.
+    frames: u32,
+    area: u8,
 }
 
 impl Script {
@@ -95,12 +113,38 @@ pub fn parse(text: &str) -> Result<VecDeque<Step>, String> {
     Ok(steps)
 }
 
+/// The inputs of a saved route, for frames of one tick.
+pub fn steps_of(route: &Route) -> VecDeque<Step> {
+    let mut steps = VecDeque::new();
+    for ((area, id, how), inputs) in &route.stages {
+        steps.push_back(Step::Goal(format!("{how:?} {id} in area {area}")));
+        for input in inputs {
+            match *input {
+                Input::Gait(gait) => steps.push_back(Step::Gait(gait)),
+                Input::Move { x, z, frames } => {
+                    // z of the rules is the other way round
+                    let to = Vec3::new(x as f32, 0.0, -z as f32) / 1000.0;
+                    steps.extend([Step::Stick { to, frames: frames as u32 }, Step::Rest(1)]);
+                }
+                Input::Look { yaw, pitch } => {
+                    steps.push_back(Step::Look(play::to_view([yaw as f32 / 100.0, pitch as f32 / 100.0])));
+                }
+                Input::Activate => steps.push_back(Step::Press(KeyCode::KeyF)),
+                Input::Shoot => steps.extend([Step::Shoot, Step::Rest(SHOT_TICKS - 1)]),
+                Input::Wait { ticks } => steps.push_back(Step::Rest(ticks as u32)),
+            }
+        }
+    }
+    steps
+}
+
 /// Presses the keys and moves the mouse of this frame.
 pub fn feed(
     mut script: ResMut<Script>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut mouse: ResMut<ButtonInput<MouseButton>>,
     mut motion: ResMut<AccumulatedMouseMotion>,
+    mut intent: ResMut<control::ControlIntent>,
     mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
     play: Res<Play>,
     player: Res<Player>,
@@ -112,8 +156,23 @@ pub fn feed(
     mouse.release_all();
     mouse.clear();
     motion.delta = Vec2::ZERO;
-    if play.in_cut() {
+    *intent = default();
+    if play.in_cut() || time.delta_secs() == 0.0 {
         return;
+    }
+    let area = play.game.area(&play.world);
+    // What takes no frame: the next input goes into this one
+    loop {
+        match script.steps.front() {
+            Some(Step::Look([yaw, pitch])) => {
+                motion.delta = Vec2::new(-norm180((yaw - player.yaw).to_degrees()).to_radians(), player.pitch - pitch) / SENS;
+            }
+            Some(Step::Goal(_)) => {}
+            // Through a door: the rest of the way was meant for the other room
+            Some(Step::Stick { .. }) if script.frames > 0 && script.area != area => script.frames = 0,
+            _ => break,
+        }
+        script.steps.pop_front();
     }
     if let Some(Step::Turn(by)) = script.steps.front().cloned() {
         script.steps[0] = Step::Face(player.yaw.to_degrees() + by);
@@ -145,11 +204,30 @@ pub fn feed(
             motion.delta.y = -left.clamp(-most, most).to_radians() / SENS;
             left.abs() <= most
         }
-        Some(Step::Turn(_)) => false,
+        Some(Step::Stick { to, frames }) => {
+            intent.active = true;
+            intent.move_dir = to.normalize_or_zero();
+            intent.move_speed = play::speed(play.game.gait());
+            let frames = *frames;
+            script.area = area;
+            script.frames += 1;
+            script.frames >= frames
+        }
+        Some(Step::Rest(frames)) => {
+            let frames = *frames;
+            script.frames += 1;
+            script.frames >= frames
+        }
+        Some(Step::Gait(gait)) => {
+            intent.gait = Some(*gait);
+            true
+        }
+        Some(Step::Turn(_) | Step::Look(_) | Step::Goal(_)) => false,
     };
     if done {
         script.steps.pop_front();
         script.held = 0.0;
+        script.frames = 0;
     }
 }
 
@@ -169,7 +247,7 @@ pub fn app(steps: VecDeque<Step>, fps: f64) -> App {
             }),
     )
     .insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(Duration::from_secs_f64(1.0 / fps)))
-    .insert_resource(Script { steps, held: 0.0 })
+    .insert_resource(Script { steps, ..default() })
     .edit_schedule(First, |s| {
         s.set_executor(SingleThreadedExecutor::new());
     })
@@ -222,7 +300,16 @@ pub fn headless() -> i32 {
         return 2;
     };
     let text = std::fs::read_to_string(&inputs).unwrap_or(inputs);
-    let steps = match parse(&text) {
+    let is_route = text.starts_with("hero ");
+    let steps = if is_route {
+        Route::parse(&text).and_then(|r| match r.princess {
+            true => Err("the engine has no princess to play this route with".to_string()),
+            false => Ok(steps_of(&r)),
+        })
+    } else {
+        parse(&text)
+    };
+    let steps = match steps {
         Ok(steps) => steps,
         Err(e) => {
             eprintln!("--headless: {e}");
@@ -230,6 +317,7 @@ pub fn headless() -> i32 {
         }
     };
     let fps = after("--fps").and_then(|v| v.parse().ok()).filter(|f| (1.0..=1000.0).contains(f)).unwrap_or(60.0);
+    let fps = if is_route { TICKS_PER_SECOND as f64 } else { fps };
     let mut app = app(steps, fps);
     tell(&app);
     let mut begun = usize::MAX;
@@ -237,7 +325,13 @@ pub fn headless() -> i32 {
     loop {
         let script = app.world().resource::<Script>();
         let left = script.steps.len();
-        if left != begun {
+        if is_route && left != begun {
+            begun = left;
+            if let Some(Step::Goal(goal)) = script.steps.front() {
+                tell(&app);
+                println!("> {goal}");
+            }
+        } else if left != begun {
             if begun != usize::MAX {
                 tell(&app);
             }

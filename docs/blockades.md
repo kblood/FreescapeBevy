@@ -17,10 +17,10 @@ En af låsene er ikke tæt: terningen 53:18 dækker døren 53:7 til JUNK ROOM (6
 
 | Rute | Vundet | Tid | Styrke mindst / til sidst | Ånder med Magister | Fil |
 |---|---|---|---|---|---|
-| Prinsen | ja | 4:09 | 12 / 15 | 27 | `crates/freescape-data/tests/route_prince.txt` |
-| Prinsessen | ja | 4:10 | 12 / 15 | 27 | `crates/freescape-data/tests/route_princess.txt` |
-| Skaberens genvej | ja | 3:07 | 10 / 15 | 27 | `crates/freescape-data/tests/route_hatch.txt` |
-| Dørkanten | ja | 4:09 | 12 / 14 | 27 | `crates/freescape-data/tests/route_edge.txt` |
+| Prinsen | ja | 6:13 | 10 / 14 | 27 | `crates/freescape-data/tests/route_prince.txt` |
+| Prinsessen | ja | 6:08 | 10 / 12 | 27 | `crates/freescape-data/tests/route_princess.txt` |
+| Skaberens genvej | ja | 4:29 | 10 / 13 | 27 | `crates/freescape-data/tests/route_hatch.txt` |
+| Dørkanten | ja | 6:13 | 10 / 14 | 26 | `crates/freescape-data/tests/route_edge.txt` |
 
 ## Hvad der ikke kan undværes
 
@@ -845,261 +845,259 @@ Alt, der er skjult eller ødelagt i et nyt spil, og hvem der kan vise det. *Afpr
 | Tid | Delmål | Vej | Styrke | Ånder |
 |---|---|---|---|---|
 | 0:00 | flytter ting i WILDERNESS (1), GATEHOUSE (20) (1:28 skyd) | 1 | 16 | 0 |
-| 0:03 | nøgle 1 (2:56 brug) | 1 → 2 | 16 | 0 |
-| 0:03 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
-| 0:03 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
-| 0:05 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
-| 0:05 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
-| 0:08 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
-| 0:08 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
-| 0:10 | nøgle 5 (22:37 brug) | 22 | 15 | 1 |
-| 0:11 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 15 | 2 |
-| 0:13 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 26 → 20 → 25 → 15 | 15 | 2 |
-| 0:14 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 14 | 3 |
-| 0:15 | mad eller tæller (3:34 brug) | 6 → 15 → 25 → 20 | 14 | 3 |
-| 0:20 | nøgle 8 (3:34 brug) | 20 → 26 → 13 → 2 → 3 | 13 | 3 |
-| 0:20 | flytter ting i STABLES (5) (5:24 brug) | 3 → 2 → 5 | 16 | 3 |
-| 0:21 | ånd nr. 4 (3:3 skyd) | 5 → 2 → 3 | 16 | 4 |
-| 0:21 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
-| 0:23 | nøgle 4 (2:11 brug) | 5 → 2 | 16 | 4 |
-| 0:25 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
-| 0:25 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
-| 0:27 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
-| 0:31 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
-| 0:31 | nøgle 10 (28:11 brug) | 10 → 28 | 16 | 5 |
-| 0:31 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
-| 0:33 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
-| 0:36 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
-| 0:42 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 12 → 13 | 16 | 6 |
-| 0:45 | flytter ting i N.EAST TOWER (8) (8:27 brug) | 13 → 12 → 8 | 19 | 6 |
-| 0:49 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
-| 0:49 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
-| 0:50 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
-| 0:51 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
-| 0:51 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
-| 0:51 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
-| 0:52 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
-| 0:52 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
-| 0:54 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
-| 0:54 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
-| 0:55 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
-| 0:55 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
-| 0:55 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 19 | 12 |
-| 0:56 | nøgle 2 (4:14 brug) | 4 | 19 | 12 |
-| 0:58 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 19 | 12 |
-| 0:58 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 19 | 12 |
-| 0:59 | mad eller tæller (44:41 gå) | 44 → 45 | 19 | 12 |
-| 1:00 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 19 | 12 |
-| 1:00 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 19 | 13 |
-| 1:03 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 81 → 82 → 62 → 51 → 52 → 53 | 19 | 13 |
-| 1:03 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 19 | 13 |
-| 1:03 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 19 | 13 |
-| 1:04 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 | 19 | 13 |
-| 1:05 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 19 | 13 |
-| 1:06 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 19 | 13 |
-| 1:08 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 19 | 13 |
-| 1:08 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 23 → 24 | 19 | 13 |
-| 1:12 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 19 | 13 |
-| 1:17 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 41 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 19 | 13 |
-| 1:20 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 → 76 → 19 | 18 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 18 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 18 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 18 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 18 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 18 | 14 |
-| 1:21 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 18 | 15 |
-| 1:26 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 18 | 15 |
-| 1:31 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 18 | 15 |
-| 1:37 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 12 → 13 | 18 | 15 |
-| 1:43 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 11 → 33 → 23 → 49 → 50 → 51 | 18 | 15 |
-| 1:43 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 21 | 15 |
-| 1:43 | flytter ting i INN (64) (64:30 brug) | 64 | 24 | 15 |
-| 1:57 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 24 | 15 |
-| 2:08 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 60 → 19 → 78 → 43 → 1 → 4 → 1 | 24 | 15 |
-| 2:17 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 16 | 15 |
-| 2:19 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 16 | 15 |
-| 2:19 | pentacle (bit 25) (58:29 brug) | 58 | 16 | 15 |
-| 2:29 | ånd nr. 16 (21:0 tid) | 58 → 21 | 16 | 16 |
-| 2:30 | flytter ting i STAIRWELL (24), S.EAST TOWER (49), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 16 | 16 |
-| 2:30 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 16 | 16 |
-| 2:31 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 16 | 16 |
-| 2:31 | ånd nr. 17 (18:188 skyd) | 18 | 16 | 17 |
-| 2:33 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 16 | 17 |
-| 2:33 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 16 | 17 |
-| 2:34 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 16 | 17 |
-| 2:42 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 | 16 | 17 |
-| 2:50 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 69 → 70 → 71 → 65 | 16 | 17 |
-| 2:52 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 14 | 17 |
-| 2:55 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 14 | 17 |
-| 2:56 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 14 | 17 |
-| 3:00 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 13 | 17 |
-| 3:00 | mad eller tæller (100:40 brug) | 101 → 98 → 100 | 16 | 17 |
-| 3:00 | ånd nr. 18 (101:27 skyd) | 100 → 98 → 101 | 16 | 18 |
-| 3:03 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 16 | 19 |
-| 3:09 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 16 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 14 | 19 |
-| 3:09 | ånd nr. 20 (84:188 skyd) | 84 | 14 | 20 |
-| 3:24 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 16 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 12 | 20 |
-| 3:27 | flytter ting i CATACOMBS (89), CATACOMBS (91) (91:5 brug) | 96 → 90 → 89 → 91 | 15 | 20 |
-| 3:31 | ånd nr. 21 (96:188 skyd) | 91 → 89 → 90 → 96 | 15 | 21 |
-| 3:38 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 91 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 13 | 21 |
-| 3:40 | mad eller tæller (100:40 brug) | 95 → 88 → 87 → 86 → 85 → 98 → 100 | 16 | 21 |
-| 3:43 | ånd nr. 22 (95:188 skyd) | 100 → 98 → 87 → 88 → 95 | 16 | 22 |
-| 3:47 | pentacle (bit 14) (94:5 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 94 | 14 | 22 |
-| 3:48 | ånd nr. 23 (94:188 skyd) | 94 | 13 | 23 |
-| 3:48 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 94 → 87 → 86 → 85 → 104 → 31 → 10 | 16 | 23 |
-| 3:50 | ånd nr. 24 (42:192 skyd) | 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 16 | 24 |
-| 3:52 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 16 | 25 |
-| 3:53 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 16 | 26 |
-| 3:54 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 16 | 26 |
-| 3:55 | nøgle 3 (29:18 brug) | 28 → 29 | 16 | 26 |
-| 4:00 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 15 | 26 |
-| 4:04 | Magister ramt 29 gange ×29 (73:14 skyd) | 73 | 13 | 26 |
-| 4:05 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 | 16 | 26 |
-| 4:09 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×14 (73:14 skyd) | 70 → 71 → 65 → 73 | 15 | 27 |
-| 4:09 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 15 | 27 |
+| 0:04 | nøgle 1 (2:56 brug) | 1 → 2 | 16 | 0 |
+| 0:04 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
+| 0:04 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
+| 0:07 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
+| 0:07 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
+| 0:12 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
+| 0:13 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
+| 0:14 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
+| 0:14 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
+| 0:15 | nøgle 5 (22:37 brug) | 22 | 16 | 1 |
+| 0:15 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 16 | 2 |
+| 0:21 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 2 → 20 → 25 → 15 | 16 | 2 |
+| 0:21 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 16 | 3 |
+| 0:29 | nøgle 8 (3:34 brug) | 6 → 15 → 25 → 20 → 26 → 13 → 2 → 3 | 16 | 3 |
+| 0:29 | ånd nr. 4 (3:3 skyd) | 3 | 16 | 4 |
+| 0:30 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
+| 0:32 | nøgle 4 (2:11 brug) | 5 → 2 | 16 | 4 |
+| 0:36 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
+| 0:36 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
+| 0:39 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
+| 0:46 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
+| 0:46 | nøgle 10 (28:11 brug) | 10 → 28 | 16 | 5 |
+| 0:46 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
+| 0:49 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
+| 0:53 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
+| 1:04 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 2 → 13 | 16 | 6 |
+| 1:05 | flytter ting i S.EAST TOWER (13) (13:13 brug) | 13 | 19 | 6 |
+| 1:17 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 13 → 2 → 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
+| 1:18 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
+| 1:19 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
+| 1:19 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
+| 1:20 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
+| 1:20 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
+| 1:21 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
+| 1:21 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
+| 1:24 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
+| 1:25 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
+| 1:25 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
+| 1:25 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
+| 1:26 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 18 | 12 |
+| 1:27 | nøgle 2 (4:14 brug) | 4 | 18 | 12 |
+| 1:31 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 78 → 19 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 17 | 12 |
+| 1:32 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 17 | 12 |
+| 1:32 | mad eller tæller (44:41 gå) | 44 → 45 | 17 | 12 |
+| 1:34 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 17 | 12 |
+| 1:34 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 17 | 13 |
+| 1:38 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 81 → 82 → 62 → 51 → 52 → 53 | 17 | 13 |
+| 1:38 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 17 | 13 |
+| 1:38 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 17 | 13 |
+| 1:39 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 → 61 → 53 | 17 | 13 |
+| 1:41 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 17 | 13 |
+| 1:42 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 17 | 13 |
+| 1:45 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 17 | 13 |
+| 1:48 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 49 → 24 | 17 | 13 |
+| 1:54 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 17 | 13 |
+| 2:01 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 17 | 13 |
+| 2:03 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 16 | 14 |
+| 2:04 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 16 | 15 |
+| 2:10 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 16 | 15 |
+| 2:16 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 16 | 15 |
+| 2:23 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 13 → 11 → 13 | 16 | 15 |
+| 2:32 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 16 | 15 |
+| 2:33 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 19 | 15 |
+| 2:33 | flytter ting i INN (64) (64:30 brug) | 64 | 22 | 15 |
+| 2:47 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 22 | 15 |
+| 2:48 | mad eller tæller (43:30 brug) | 60 → 19 → 78 → 43 | 23 | 15 |
+| 3:01 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 43 → 1 → 4 → 1 | 23 | 15 |
+| 3:15 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 16 | 15 |
+| 3:17 | pentacle (bit 25) (58:29 brug) | 58 | 16 | 15 |
+| 3:28 | ånd nr. 16 (21:0 tid) | 58 → 21 | 15 | 16 |
+| 3:29 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 15 | 16 |
+| 3:30 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 15 | 16 |
+| 3:31 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 15 | 16 |
+| 3:31 | ånd nr. 17 (18:188 skyd) | 18 | 15 | 17 |
+| 3:34 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 15 | 17 |
+| 3:46 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 → 18 → 65 | 15 | 17 |
+| 3:58 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 76 → 68 → 69 → 70 → 71 → 65 | 15 | 17 |
+| 4:03 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 13 | 17 |
+| 4:08 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 13 | 17 |
+| 4:10 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 13 | 17 |
+| 4:20 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 12 | 17 |
+| 4:20 | ånd nr. 18 (101:27 skyd) | 101 | 12 | 18 |
+| 4:24 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 12 | 19 |
+| 4:33 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 10 | 19 |
+| 4:37 | mad eller tæller (100:40 brug) | 84 → 85 → 98 → 100 | 13 | 19 |
+| 4:39 | ånd nr. 20 (84:188 skyd) | 100 → 98 → 85 → 84 | 13 | 20 |
+| 4:59 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 11 | 20 |
+| 5:03 | mad eller tæller (100:40 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 98 → 100 | 14 | 20 |
+| 5:12 | ånd nr. 21 (96:188 skyd) | 100 → 98 → 87 → 86 → 91 → 89 → 90 → 96 | 14 | 21 |
+| 5:22 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 11 | 21 |
+| 5:24 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 | 14 | 21 |
+| 5:29 | ånd nr. 22 (95:188 skyd) | 10 → 31 → 104 → 85 → 86 → 87 → 88 → 95 | 14 | 22 |
+| 5:36 | pentacle (bit 14) (94:5 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 94 | 12 | 22 |
+| 5:37 | ånd nr. 23 (94:188 skyd) | 94 | 12 | 23 |
+| 5:40 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 12 | 24 |
+| 5:42 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 12 | 25 |
+| 5:43 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 12 | 26 |
+| 5:45 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 12 | 26 |
+| 5:46 | nøgle 3 (29:18 brug) | 28 → 29 | 12 | 26 |
+| 5:54 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 11 | 26 |
+| 5:56 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 26 |
+| 6:06 | Magister ramt 42 gange ×42 (73:14 skyd) | 70 → 71 → 65 → 73 | 11 | 26 |
+| 6:08 | flytter ting i S.WEST TOWER (70) (70:10 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 26 |
+| 6:12 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 (73:14 skyd) | 70 → 71 → 65 → 73 | 14 | 27 |
+| 6:13 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 14 | 27 |
 
 ### Prinsessen
 
 | Tid | Delmål | Vej | Styrke | Ånder |
 |---|---|---|---|---|
 | 0:00 | flytter ting i WILDERNESS (1), GATEHOUSE (20) (1:28 skyd) | 1 | 16 | 0 |
-| 0:03 | nøgle 2 (2:56 brug) | 1 → 2 | 16 | 0 |
-| 0:03 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
-| 0:03 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
-| 0:05 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
-| 0:05 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
-| 0:08 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
-| 0:08 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
-| 0:10 | nøgle 5 (22:37 brug) | 22 | 15 | 1 |
-| 0:11 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 15 | 2 |
-| 0:13 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 26 → 20 → 25 → 15 | 15 | 2 |
-| 0:14 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 14 | 3 |
-| 0:15 | mad eller tæller (3:34 brug) | 6 → 15 → 25 → 20 | 14 | 3 |
-| 0:20 | nøgle 8 (3:34 brug) | 20 → 26 → 13 → 2 → 3 | 13 | 3 |
-| 0:20 | flytter ting i STABLES (5) (5:24 brug) | 3 → 2 → 5 | 16 | 3 |
-| 0:21 | ånd nr. 4 (3:3 skyd) | 5 → 2 → 3 | 16 | 4 |
-| 0:21 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
-| 0:23 | nøgle 10 (2:11 brug) | 5 → 2 | 16 | 4 |
-| 0:25 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
-| 0:25 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
-| 0:27 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
-| 0:31 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
-| 0:31 | nøgle 4 (28:11 brug) | 10 → 28 | 16 | 5 |
-| 0:31 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
-| 0:33 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
-| 0:36 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
-| 0:42 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 12 → 13 | 16 | 6 |
-| 0:45 | flytter ting i N.EAST TOWER (8) (8:27 brug) | 13 → 12 → 8 | 19 | 6 |
-| 0:49 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
-| 0:49 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
-| 0:50 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
-| 0:51 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
-| 0:51 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
-| 0:51 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
-| 0:52 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
-| 0:52 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
-| 0:54 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
-| 0:54 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
-| 0:55 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
-| 0:55 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
-| 0:55 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 19 | 12 |
-| 0:56 | nøgle 1 (4:14 brug) | 4 | 19 | 12 |
-| 0:58 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 19 | 12 |
-| 0:58 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 19 | 12 |
-| 0:59 | mad eller tæller (44:41 gå) | 44 → 45 | 19 | 12 |
-| 1:00 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 19 | 12 |
-| 1:00 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 19 | 13 |
-| 1:03 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 81 → 82 → 62 → 51 → 52 → 53 | 19 | 13 |
-| 1:03 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 19 | 13 |
-| 1:03 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 19 | 13 |
-| 1:04 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 | 19 | 13 |
-| 1:05 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 19 | 13 |
-| 1:06 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 19 | 13 |
-| 1:08 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 19 | 13 |
-| 1:08 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 23 → 24 | 19 | 13 |
-| 1:12 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 19 | 13 |
-| 1:17 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 41 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 19 | 13 |
-| 1:19 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 | 19 | 14 |
-| 1:19 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 19 | 14 |
-| 1:19 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 19 | 14 |
-| 1:19 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 19 | 14 |
-| 1:19 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 19 | 14 |
-| 1:19 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 19 | 14 |
-| 1:19 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 19 | 15 |
-| 1:24 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 19 | 15 |
-| 1:29 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 19 | 15 |
-| 1:37 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 12 → 13 | 19 | 15 |
-| 1:43 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 11 → 33 → 23 → 49 → 50 → 51 | 19 | 15 |
-| 1:43 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 22 | 15 |
-| 1:43 | flytter ting i INN (64) (64:30 brug) | 64 | 24 | 15 |
-| 1:57 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 24 | 15 |
-| 2:08 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 60 → 19 → 78 → 43 → 1 → 4 → 1 | 24 | 15 |
-| 2:17 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 17 | 15 |
-| 2:17 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 17 | 15 |
-| 2:17 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 16 | 15 |
-| 2:18 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 16 | 15 |
-| 2:18 | pentacle (bit 25) (58:29 brug) | 58 | 16 | 15 |
-| 2:29 | ånd nr. 16 (21:0 tid) | 58 → 21 | 16 | 16 |
-| 2:30 | flytter ting i STAIRWELL (24), S.EAST TOWER (49), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 16 | 16 |
-| 2:30 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 16 | 16 |
-| 2:31 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 16 | 16 |
-| 2:31 | ånd nr. 17 (18:188 skyd) | 18 | 16 | 17 |
-| 2:32 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 16 | 17 |
-| 2:33 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 16 | 17 |
-| 2:33 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 16 | 17 |
-| 2:42 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 | 16 | 17 |
-| 2:49 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 69 → 70 → 71 → 65 | 16 | 17 |
-| 2:52 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 14 | 17 |
-| 2:55 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 14 | 17 |
-| 2:56 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 14 | 17 |
-| 3:00 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 13 | 17 |
-| 3:00 | mad eller tæller (100:40 brug) | 101 → 98 → 100 | 16 | 17 |
-| 3:00 | ånd nr. 18 (101:27 skyd) | 100 → 98 → 101 | 16 | 18 |
-| 3:03 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 16 | 19 |
-| 3:09 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 16 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 14 | 19 |
-| 3:09 | ånd nr. 20 (84:188 skyd) | 84 | 14 | 20 |
-| 3:24 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 16 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 12 | 20 |
-| 3:27 | flytter ting i CATACOMBS (89), CATACOMBS (91) (91:5 brug) | 96 → 90 → 89 → 91 | 15 | 20 |
-| 3:31 | ånd nr. 21 (96:188 skyd) | 91 → 89 → 90 → 96 | 15 | 21 |
-| 3:38 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 91 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 13 | 21 |
-| 3:40 | mad eller tæller (100:40 brug) | 95 → 88 → 87 → 86 → 85 → 98 → 100 | 16 | 21 |
-| 3:43 | ånd nr. 22 (95:188 skyd) | 100 → 98 → 87 → 88 → 95 | 16 | 22 |
-| 3:47 | pentacle (bit 14) (17:11 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 13 → 17 | 16 | 22 |
-| 3:49 | ånd nr. 23 (94:188 skyd) | 17 → 13 → 2 → 8 → 9 → 10 → 31 → 104 → 85 → 86 → 87 → 94 | 16 | 23 |
-| 3:52 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 16 | 24 |
-| 3:54 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 16 | 25 |
-| 3:54 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 16 | 26 |
-| 3:56 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 16 | 26 |
-| 3:56 | nøgle 3 (29:18 brug) | 28 → 29 | 16 | 26 |
-| 4:01 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 16 | 26 |
-| 4:06 | Magister ramt 35 gange ×35 (73:14 skyd) | 73 | 13 | 26 |
-| 4:07 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 | 16 | 26 |
-| 4:10 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×8 (73:14 skyd) | 70 → 71 → 65 → 73 | 15 | 27 |
-| 4:10 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 15 | 27 |
+| 0:04 | nøgle 2 (2:56 brug) | 1 → 2 | 16 | 0 |
+| 0:04 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
+| 0:04 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
+| 0:07 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
+| 0:07 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
+| 0:12 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
+| 0:13 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
+| 0:14 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
+| 0:14 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
+| 0:15 | nøgle 5 (22:37 brug) | 22 | 16 | 1 |
+| 0:15 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 16 | 2 |
+| 0:21 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 2 → 20 → 25 → 15 | 16 | 2 |
+| 0:21 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 16 | 3 |
+| 0:29 | nøgle 8 (3:34 brug) | 6 → 15 → 25 → 20 → 26 → 13 → 2 → 3 | 16 | 3 |
+| 0:29 | ånd nr. 4 (3:3 skyd) | 3 | 16 | 4 |
+| 0:30 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
+| 0:32 | nøgle 10 (2:11 brug) | 5 → 2 | 16 | 4 |
+| 0:36 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
+| 0:36 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
+| 0:39 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
+| 0:46 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
+| 0:46 | nøgle 4 (28:11 brug) | 10 → 28 | 16 | 5 |
+| 0:46 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
+| 0:49 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
+| 0:53 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
+| 1:04 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 2 → 13 | 16 | 6 |
+| 1:05 | flytter ting i S.EAST TOWER (13) (13:13 brug) | 13 | 19 | 6 |
+| 1:17 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 13 → 2 → 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
+| 1:18 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
+| 1:19 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
+| 1:19 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
+| 1:20 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
+| 1:20 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
+| 1:21 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
+| 1:21 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
+| 1:24 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
+| 1:25 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
+| 1:25 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
+| 1:25 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
+| 1:26 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 18 | 12 |
+| 1:27 | nøgle 1 (4:14 brug) | 4 | 18 | 12 |
+| 1:31 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 78 → 19 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 17 | 12 |
+| 1:32 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 17 | 12 |
+| 1:32 | mad eller tæller (44:41 gå) | 44 → 45 | 17 | 12 |
+| 1:34 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 17 | 12 |
+| 1:34 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 17 | 13 |
+| 1:38 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 81 → 82 → 62 → 51 → 52 → 53 | 17 | 13 |
+| 1:38 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 17 | 13 |
+| 1:38 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 17 | 13 |
+| 1:39 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 → 61 → 53 | 17 | 13 |
+| 1:41 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 17 | 13 |
+| 1:42 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 17 | 13 |
+| 1:45 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 17 | 13 |
+| 1:48 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 49 → 24 | 17 | 13 |
+| 1:54 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 17 | 13 |
+| 2:01 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 17 | 13 |
+| 2:03 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 16 | 14 |
+| 2:04 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 16 | 15 |
+| 2:10 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 16 | 15 |
+| 2:16 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 16 | 15 |
+| 2:23 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 13 → 11 → 13 | 16 | 15 |
+| 2:32 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 16 | 15 |
+| 2:33 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 19 | 15 |
+| 2:33 | flytter ting i INN (64) (64:30 brug) | 64 | 22 | 15 |
+| 2:47 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 22 | 15 |
+| 2:48 | mad eller tæller (43:30 brug) | 60 → 19 → 78 → 43 | 23 | 15 |
+| 3:01 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 43 → 1 → 4 → 1 | 23 | 15 |
+| 3:15 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 16 | 15 |
+| 3:17 | pentacle (bit 25) (58:29 brug) | 58 | 16 | 15 |
+| 3:28 | ånd nr. 16 (21:0 tid) | 58 → 21 | 15 | 16 |
+| 3:29 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 15 | 16 |
+| 3:30 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 15 | 16 |
+| 3:31 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 15 | 16 |
+| 3:31 | ånd nr. 17 (18:188 skyd) | 18 | 15 | 17 |
+| 3:34 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 15 | 17 |
+| 3:46 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 → 18 → 65 | 15 | 17 |
+| 3:58 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 76 → 68 → 69 → 70 → 71 → 65 | 15 | 17 |
+| 4:03 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 13 | 17 |
+| 4:08 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 13 | 17 |
+| 4:10 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 13 | 17 |
+| 4:20 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 12 | 17 |
+| 4:20 | ånd nr. 18 (101:27 skyd) | 101 | 12 | 18 |
+| 4:24 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 12 | 19 |
+| 4:33 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 10 | 19 |
+| 4:37 | mad eller tæller (100:40 brug) | 84 → 85 → 98 → 100 | 13 | 19 |
+| 4:39 | ånd nr. 20 (84:188 skyd) | 100 → 98 → 85 → 84 | 13 | 20 |
+| 4:59 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 11 | 20 |
+| 5:03 | mad eller tæller (100:40 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 98 → 100 | 14 | 20 |
+| 5:12 | ånd nr. 21 (96:188 skyd) | 100 → 98 → 87 → 86 → 91 → 89 → 90 → 96 | 14 | 21 |
+| 5:22 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 11 | 21 |
+| 5:24 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 | 14 | 21 |
+| 5:29 | ånd nr. 22 (95:188 skyd) | 10 → 31 → 104 → 85 → 86 → 87 → 88 → 95 | 14 | 22 |
+| 5:35 | pentacle (bit 14) (17:11 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 13 → 17 | 14 | 22 |
+| 5:38 | ånd nr. 23 (94:188 skyd) | 17 → 13 → 2 → 8 → 9 → 10 → 31 → 104 → 85 → 86 → 87 → 94 | 14 | 23 |
+| 5:42 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 13 | 24 |
+| 5:44 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 13 | 25 |
+| 5:44 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 13 | 26 |
+| 5:47 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 13 | 26 |
+| 5:47 | nøgle 3 (29:18 brug) | 28 → 29 | 13 | 26 |
+| 5:56 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 12 | 26 |
+| 5:58 | Magister ramt 14 gange ×14 (73:14 skyd) | 73 | 11 | 26 |
+| 6:00 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 26 |
+| 6:07 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×29 (73:14 skyd) | 70 → 71 → 65 → 73 | 12 | 27 |
+| 6:08 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 12 | 27 |
 
 ### Skaberens genvej
 
@@ -1109,227 +1107,226 @@ Alt, der er skjult eller ødelagt i et nyt spil, og hvem der kan vise det. *Afpr
 | 0:00 | nøgle 1; nøgle 2; nøgle 3; nøgle 4 (1:55 skyd) | 1 | 16 | 0 |
 | 0:00 | pentacle (bit 12); pentacle (bit 13); pentacle (bit 14); pentacle (bit 15) (1:56 skyd) | 1 | 16 | 0 |
 | 0:00 | flytter ting i WILDERNESS (1), GATEHOUSE (20) (1:28 skyd) | 1 | 16 | 0 |
-| 0:03 | flytter ting i WILDERNESS (1), COURTYARD (2), GATEHOUSE (20) (2:30 skyd) | 1 → 2 | 16 | 0 |
-| 0:03 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
-| 0:05 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 2 → 13 | 13 | 1 |
-| 0:05 | flytter ting i KITCHEN (17) (17:23 brug) | 13 → 17 | 16 | 1 |
-| 0:05 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
-| 0:06 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
-| 0:06 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 16 | 2 |
-| 0:09 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 26 → 20 → 25 → 15 | 16 | 2 |
-| 0:09 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 16 | 3 |
-| 0:10 | mad eller tæller (3:3 skyd) | 6 → 15 → 25 → 20 | 16 | 3 |
-| 0:15 | ånd nr. 4 (3:3 skyd) | 20 → 26 → 13 → 2 → 3 | 16 | 4 |
-| 0:16 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
-| 0:19 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 5 → 2 → 8 | 16 | 4 |
-| 0:19 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
-| 0:21 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
-| 0:25 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
-| 0:25 | ånd nr. 6 (28:192 skyd) | 10 → 28 | 16 | 6 |
-| 0:26 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
-| 0:26 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
-| 0:27 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
-| 0:30 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
-| 0:36 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 12 → 13 | 16 | 6 |
-| 0:39 | flytter ting i N.EAST TOWER (8) (8:27 brug) | 13 → 12 → 8 | 19 | 6 |
-| 0:43 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
-| 0:43 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
-| 0:44 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
-| 0:45 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
-| 0:45 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
-| 0:45 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
-| 0:46 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
-| 0:46 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
-| 0:47 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
-| 0:47 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
-| 0:48 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
-| 0:48 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
-| 0:48 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
-| 0:49 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
-| 0:49 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 19 | 12 |
-| 0:52 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 19 | 12 |
-| 0:52 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 19 | 12 |
-| 0:52 | mad eller tæller (44:41 gå) | 44 → 45 | 19 | 12 |
-| 0:53 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 19 | 12 |
-| 0:54 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 18 | 13 |
-| 0:57 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 81 → 82 → 62 → 51 → 52 → 53 | 18 | 13 |
-| 0:57 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 18 | 13 |
-| 0:57 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 18 | 13 |
-| 0:58 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 | 18 | 13 |
-| 0:59 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 53 → 52 → 51 → 62 → 51 | 18 | 13 |
-| 1:01 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 18 | 13 |
-| 1:02 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 23 → 24 | 18 | 13 |
-| 1:07 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 18 | 13 |
-| 1:11 | ånd nr. 14 (19:3 skyd) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 68 → 76 → 19 | 17 | 14 |
-| 1:11 | ånd nr. 15 (43:188 skyd) | 19 → 76 → 43 | 17 | 15 |
-| 1:17 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 37 | 17 | 15 |
-| 1:24 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 12 → 13 | 17 | 15 |
-| 1:31 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 17 | 15 |
-| 1:38 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 10 | 15 |
-| 1:38 | flytter ting i CARPENTER'S (57) (57:18 brug) | 49 → 57 | 13 | 15 |
-| 1:39 | mad eller tæller (64:29 brug) | 57 → 49 → 50 → 51 → 64 | 16 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 64 → 51 → 50 → 49 → 21 | 15 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 15 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 15 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 15 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 15 | 15 |
-| 1:42 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 15 | 15 |
-| 1:53 | ånd nr. 16 (21:0 tid) | 21 | 15 | 16 |
-| 1:54 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 15 | 16 |
-| 1:54 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 15 | 16 |
-| 1:54 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 15 | 16 |
-| 1:54 | ånd nr. 17 (18:188 skyd) | 18 | 15 | 17 |
-| 1:56 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 15 | 17 |
-| 1:57 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 15 | 17 |
-| 1:57 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 15 | 17 |
-| 2:06 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 | 15 | 17 |
-| 2:13 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 69 → 70 → 71 → 65 | 15 | 17 |
-| 2:18 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 65 → 71 → 70 → 69 → 68 → 76 → 43 → 1 → 4 → 84 → 85 → 104 → 31 | 13 | 17 |
-| 2:18 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 31 → 10 | 16 | 17 |
-| 2:19 | flytter ting i DUNGEON (101) (98:7 gå) | 10 → 31 → 104 → 85 → 98 → 99 → 98 → 101 | 16 | 17 |
-| 2:20 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 15 | 17 |
-| 2:20 | ånd nr. 18 (101:27 skyd) | 101 | 15 | 18 |
-| 2:22 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 15 | 19 |
-| 2:28 | ånd nr. 20 (84:188 skyd) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 13 | 20 |
-| 2:30 | mad eller tæller (100:40 brug) | 84 → 85 → 98 → 100 | 16 | 20 |
-| 2:35 | ånd nr. 21 (96:188 skyd) | 100 → 98 → 87 → 86 → 91 → 89 → 90 → 96 | 16 | 21 |
-| 2:44 | ånd nr. 22 (95:188 skyd) | 96 → 90 → 89 → 91 → 92 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 14 | 22 |
-| 2:47 | ånd nr. 23 (94:188 skyd) | 95 → 88 → 87 → 94 | 14 | 23 |
-| 2:50 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 77 → 42 | 13 | 24 |
-| 2:50 | flytter ting i CURING ROOM (42) (42:33 brug) | 42 | 16 | 24 |
-| 2:51 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 16 | 25 |
-| 2:52 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 16 | 26 |
-| 2:58 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 15 | 26 |
-| 3:02 | Magister ramt 28 gange ×28 (73:14 skyd) | 73 | 13 | 26 |
-| 3:03 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 | 16 | 26 |
-| 3:07 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×15 (73:14 skyd) | 70 → 71 → 65 → 73 | 15 | 27 |
-| 3:07 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 15 | 27 |
+| 0:04 | flytter ting i WILDERNESS (1), COURTYARD (2), GATEHOUSE (20) (2:30 skyd) | 1 → 2 | 16 | 0 |
+| 0:04 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
+| 0:07 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 2 → 13 | 13 | 1 |
+| 0:07 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 13 | 13 | 1 |
+| 0:08 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 12 | 1 |
+| 0:08 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 12 | 2 |
+| 0:13 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 2 → 20 → 25 → 15 | 12 | 2 |
+| 0:14 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 12 | 3 |
+| 0:22 | ånd nr. 4 (3:3 skyd) | 6 → 15 → 25 → 20 → 26 → 13 → 2 → 3 | 12 | 4 |
+| 0:23 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 12 | 4 |
+| 0:27 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 5 → 2 → 8 | 12 | 4 |
+| 0:28 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 12 | 5 |
+| 0:31 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 12 | 5 |
+| 0:38 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 12 | 5 |
+| 0:38 | ånd nr. 6 (28:192 skyd) | 10 → 28 | 12 | 6 |
+| 0:40 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 12 | 6 |
+| 0:40 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 12 | 6 |
+| 0:41 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 12 | 6 |
+| 0:44 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 12 | 6 |
+| 0:56 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 2 → 13 | 12 | 6 |
+| 0:57 | flytter ting i S.EAST TOWER (13) (13:13 brug) | 13 | 15 | 6 |
+| 0:58 | flytter ting i KITCHEN (17) (17:23 brug) | 13 → 17 | 18 | 6 |
+| 0:59 | flytter ting i KITCHEN (17) (17:24 brug) | 17 | 21 | 6 |
+| 1:12 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 17 → 13 → 2 → 8 → 12 → 13 → 11 → 23 → 33 | 21 | 6 |
+| 1:12 | stenrejse slået til (46:37 brug) | 33 → 46 | 21 | 6 |
+| 1:13 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 21 | 7 |
+| 1:14 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 21 | 7 |
+| 1:14 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 21 | 7 |
+| 1:14 | ånd nr. 8 (62:192 skyd) | 62 | 21 | 8 |
+| 1:15 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 21 | 8 |
+| 1:16 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 21 | 8 |
+| 1:17 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 21 | 8 |
+| 1:17 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 21 | 8 |
+| 1:19 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 21 | 9 |
+| 1:19 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 21 | 10 |
+| 1:19 | ånd nr. 11 (78:170 skyd) | 78 | 21 | 11 |
+| 1:19 | ånd nr. 12 (78:192 skyd) | 78 | 21 | 12 |
+| 1:20 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 20 | 12 |
+| 1:24 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 20 | 12 |
+| 1:24 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 20 | 12 |
+| 1:25 | mad eller tæller (44:41 gå) | 44 → 45 | 20 | 12 |
+| 1:26 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 20 | 12 |
+| 1:27 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 20 | 13 |
+| 1:31 | tæller i 53: 10 ×10 (53:20 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 81 → 82 → 62 → 51 → 52 → 53 | 20 | 13 |
+| 1:31 | flytter ting i N.WEST TOWER (53) (53:18 brug) | 53 | 20 | 13 |
+| 1:31 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 53 | 20 | 13 |
+| 1:32 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 → 61 → 53 | 20 | 13 |
+| 1:33 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 53 → 52 → 51 → 62 → 51 | 20 | 13 |
+| 1:36 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 20 | 13 |
+| 1:38 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 49 → 24 | 20 | 13 |
+| 1:44 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 20 | 13 |
+| 1:49 | ånd nr. 14 (19:3 skyd) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 68 → 76 → 19 | 19 | 14 |
+| 1:49 | ånd nr. 15 (43:188 skyd) | 19 → 76 → 43 | 19 | 15 |
+| 1:53 | mad eller tæller ×2 (37:16 brug) | 43 → 76 → 68 → 2 → 8 → 103 → 81 → 14 → 35 | 19 | 15 |
+| 1:59 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 35 → 36 → 37 → 77 → 37 | 19 | 15 |
+| 2:06 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 8 → 12 → 13 | 19 | 15 |
+| 2:15 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 19 | 15 |
+| 2:27 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 12 | 15 |
+| 2:27 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 12 | 15 |
+| 2:27 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 12 | 15 |
+| 2:28 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 11 | 15 |
+| 2:28 | flytter ting i CARPENTER'S (57) (57:18 brug) | 21 → 49 → 57 | 14 | 15 |
+| 2:29 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 57 → 49 → 21 | 14 | 15 |
+| 2:29 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 14 | 15 |
+| 2:30 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 13 | 15 |
+| 2:40 | ånd nr. 16 (21:0 tid) | 21 | 13 | 16 |
+| 2:41 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 13 | 16 |
+| 2:42 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 13 | 16 |
+| 2:43 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 13 | 16 |
+| 2:43 | ånd nr. 17 (18:188 skyd) | 18 | 13 | 17 |
+| 2:46 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 13 | 17 |
+| 2:48 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 13 | 17 |
+| 2:48 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 13 | 17 |
+| 2:59 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 → 18 → 65 | 13 | 17 |
+| 3:11 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 76 → 68 → 69 → 70 → 71 → 65 | 13 | 17 |
+| 3:20 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 65 → 71 → 70 → 69 → 68 → 76 → 43 → 1 → 4 → 84 → 85 → 104 → 31 | 11 | 17 |
+| 3:20 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 31 → 10 | 14 | 17 |
+| 3:22 | flytter ting i DUNGEON (101) (98:7 gå) | 10 → 31 → 104 → 85 → 98 → 99 → 98 → 101 | 14 | 17 |
+| 3:32 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 12 | 17 |
+| 3:32 | ånd nr. 18 (101:27 skyd) | 101 | 12 | 18 |
+| 3:34 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 85 → 104 → 31 → 10 → 16 → 2 → 93 | 10 | 19 |
+| 3:36 | flytter ting i CATACOMBS (91) (91:5 brug) | 93 → 91 | 13 | 19 |
+| 3:38 | ånd nr. 20 (84:188 skyd) | 91 → 92 → 85 → 84 | 13 | 20 |
+| 3:48 | ånd nr. 21 (96:188 skyd) | 84 → 85 → 86 → 87 → 88 → 89 → 90 → 96 | 13 | 21 |
+| 3:58 | ånd nr. 22 (95:188 skyd) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 11 | 22 |
+| 4:00 | mad eller tæller (100:40 brug) | 95 → 88 → 87 → 86 → 85 → 98 → 100 | 14 | 22 |
+| 4:01 | ånd nr. 23 (94:188 skyd) | 100 → 98 → 87 → 94 | 14 | 23 |
+| 4:04 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 14 | 24 |
+| 4:07 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 14 | 25 |
+| 4:07 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 14 | 26 |
+| 4:16 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 14 | 26 |
+| 4:22 | Magister ramt 38 gange ×38 (73:14 skyd) | 73 | 11 | 26 |
+| 4:24 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 26 |
+| 4:28 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×5 (73:14 skyd) | 70 → 71 → 65 → 73 | 13 | 27 |
+| 4:29 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 13 | 27 |
 
 ### Dørkanten
 
 | Tid | Delmål | Vej | Styrke | Ånder |
 |---|---|---|---|---|
 | 0:00 | flytter ting i WILDERNESS (1), GATEHOUSE (20) (1:28 skyd) | 1 | 16 | 0 |
-| 0:03 | nøgle 1 (2:56 brug) | 1 → 2 | 16 | 0 |
-| 0:03 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
-| 0:03 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
-| 0:05 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
-| 0:05 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
-| 0:08 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
-| 0:08 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
-| 0:08 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
-| 0:10 | nøgle 5 (22:37 brug) | 22 | 15 | 1 |
-| 0:11 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 15 | 2 |
-| 0:13 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 26 → 20 → 25 → 15 | 15 | 2 |
-| 0:14 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 14 | 3 |
-| 0:15 | mad eller tæller (3:34 brug) | 6 → 15 → 25 → 20 | 14 | 3 |
-| 0:20 | nøgle 8 (3:34 brug) | 20 → 26 → 13 → 2 → 3 | 13 | 3 |
-| 0:20 | flytter ting i STABLES (5) (5:24 brug) | 3 → 2 → 5 | 16 | 3 |
-| 0:21 | ånd nr. 4 (3:3 skyd) | 5 → 2 → 3 | 16 | 4 |
-| 0:21 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
-| 0:23 | nøgle 4 (2:11 brug) | 5 → 2 | 16 | 4 |
-| 0:25 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
-| 0:25 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
-| 0:27 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
-| 0:31 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
-| 0:31 | nøgle 10 (28:11 brug) | 10 → 28 | 16 | 5 |
-| 0:31 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
-| 0:32 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
-| 0:33 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
-| 0:36 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
-| 0:42 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 12 → 13 | 16 | 6 |
-| 0:45 | flytter ting i N.EAST TOWER (8) (8:27 brug) | 13 → 12 → 8 | 19 | 6 |
-| 0:49 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
-| 0:49 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
-| 0:50 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
-| 0:51 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
-| 0:51 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
-| 0:51 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
-| 0:52 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
-| 0:52 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
-| 0:53 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
-| 0:54 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
-| 0:54 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
-| 0:55 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
-| 0:55 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
-| 0:55 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 19 | 12 |
-| 0:56 | nøgle 2 (4:14 brug) | 4 | 19 | 12 |
-| 0:58 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 19 | 12 |
-| 0:58 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 19 | 12 |
-| 0:59 | mad eller tæller (44:41 gå) | 44 → 45 | 19 | 12 |
-| 1:00 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 19 | 12 |
-| 1:00 | ånd nr. 13 (77:188 skyd) | 37 → 77 | 19 | 13 |
-| 1:02 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 81 → 82 → 62 → 51 → 52 → 53 | 19 | 13 |
-| 1:03 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 | 19 | 13 |
-| 1:03 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 19 | 13 |
-| 1:05 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 19 | 13 |
-| 1:07 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 19 | 13 |
-| 1:08 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 23 → 24 | 19 | 13 |
-| 1:13 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 19 | 13 |
-| 1:17 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 41 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 19 | 13 |
-| 1:19 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 | 19 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 19 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 19 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 19 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 19 | 14 |
-| 1:20 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 19 | 14 |
-| 1:20 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 19 | 15 |
-| 1:25 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 19 | 15 |
-| 1:30 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 19 | 15 |
-| 1:36 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 13 → 11 → 13 | 19 | 15 |
-| 1:44 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 19 | 15 |
-| 1:44 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 22 | 15 |
-| 1:44 | flytter ting i INN (64) (64:30 brug) | 64 | 24 | 15 |
-| 1:57 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 24 | 15 |
-| 2:08 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 60 → 19 → 78 → 43 → 1 → 4 → 1 | 24 | 15 |
-| 2:18 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 17 | 15 |
-| 2:18 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 17 | 15 |
-| 2:19 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 17 | 15 |
-| 2:19 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 17 | 15 |
-| 2:19 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 17 | 15 |
-| 2:19 | pentacle (bit 25) (58:29 brug) | 58 | 17 | 15 |
-| 2:29 | ånd nr. 16 (21:0 tid) | 58 → 21 | 17 | 16 |
-| 2:30 | flytter ting i S.EAST TOWER (49) (65:32 brug) | 21 → 49 | 17 | 16 |
-| 2:32 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 49 → 57 → 49 → 24 → 65 | 17 | 16 |
-| 2:32 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 17 | 16 |
-| 2:32 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 17 | 16 |
-| 2:33 | ånd nr. 17 (18:188 skyd) | 18 | 17 | 17 |
-| 2:34 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 17 | 17 |
-| 2:35 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 17 | 17 |
-| 2:35 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 17 | 17 |
-| 2:45 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 | 17 | 17 |
-| 2:52 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 69 → 70 → 71 → 65 | 17 | 17 |
-| 2:55 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 15 | 17 |
-| 2:58 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 15 | 17 |
-| 2:59 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 15 | 17 |
-| 3:00 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 14 | 17 |
-| 3:00 | ånd nr. 18 (101:27 skyd) | 101 | 14 | 18 |
-| 3:02 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 14 | 19 |
-| 3:08 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 12 | 19 |
-| 3:10 | mad eller tæller (100:40 brug) | 84 → 85 → 98 → 100 | 15 | 19 |
-| 3:11 | ånd nr. 20 (84:188 skyd) | 100 → 98 → 85 → 84 | 15 | 20 |
-| 3:27 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 13 | 20 |
-| 3:29 | flytter ting i CATACOMBS (89), CATACOMBS (91) (91:5 brug) | 96 → 90 → 89 → 91 | 16 | 20 |
-| 3:33 | ånd nr. 21 (96:188 skyd) | 91 → 89 → 90 → 96 | 16 | 21 |
-| 3:42 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 91 → 92 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 14 | 21 |
-| 3:42 | ånd nr. 22 (95:188 skyd) | 95 | 14 | 22 |
-| 3:47 | pentacle (bit 14) (94:5 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 94 | 12 | 22 |
-| 3:47 | mad eller tæller (100:40 brug) | 94 → 87 → 98 → 100 | 15 | 22 |
-| 3:47 | ånd nr. 23 (94:188 skyd) | 100 → 98 → 87 → 94 | 15 | 23 |
-| 3:50 | ånd nr. 24 (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 15 | 24 |
-| 3:52 | ånd nr. 25 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 15 | 25 |
-| 3:52 | ånd nr. 26 (100:170 skyd) | 99 → 98 → 100 | 15 | 26 |
-| 3:54 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 15 | 26 |
-| 3:54 | nøgle 3 (29:18 brug) | 28 → 29 | 15 | 26 |
-| 3:59 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 15 | 26 |
-| 4:02 | Magister ramt 19 gange ×19 (73:14 skyd) | 73 | 13 | 26 |
-| 4:03 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 | 16 | 26 |
-| 4:08 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 27 ×24 (73:14 skyd) | 70 → 71 → 65 → 73 | 14 | 27 |
-| 4:09 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 14 | 27 |
+| 0:04 | nøgle 1 (2:56 brug) | 1 → 2 | 16 | 0 |
+| 0:04 | flytter ting i COURTYARD (2) (2:30 skyd) | 2 | 16 | 0 |
+| 0:04 | ånd nr. 1 (2:49 skyd) | 2 | 16 | 1 |
+| 0:07 | flytter ting i BELLTOWER (102) (102:12 brug) | 2 → 83 → 102 | 16 | 1 |
+| 0:07 | pentacle (bit 26) (102:16 brug) | 102 | 16 | 1 |
+| 0:12 | vej S.EAST TOWER (13) → KITCHEN (17) (13:32 brug) | 102 → 83 → 2 → 13 | 16 | 1 |
+| 0:13 | nøgle 9 (17:29 brug) | 13 → 17 | 16 | 1 |
+| 0:14 | vej S.EAST TOWER (13) → IGOR'S CHAMBER (22) (13:23 brug) | 17 → 13 | 16 | 1 |
+| 0:14 | flytter ting i IGOR'S CHAMBER (22) (22:29 brug) | 13 → 22 | 16 | 1 |
+| 0:15 | nøgle 5 (22:37 brug) | 22 | 16 | 1 |
+| 0:15 | Igor ramt 5 gange; ånd nr. 2 ×5 (22:8 skyd) | 22 | 16 | 2 |
+| 0:21 | vej GREAT HALL (6) → S.WEST TOWER (15) (15:14 brug) | 22 → 13 → 2 → 20 → 25 → 15 | 16 | 2 |
+| 0:21 | ånd nr. 3 (6:192 skyd) | 15 → 6 | 16 | 3 |
+| 0:29 | nøgle 8 (3:34 brug) | 6 → 15 → 25 → 20 → 26 → 13 → 2 → 3 | 16 | 3 |
+| 0:29 | ånd nr. 4 (3:3 skyd) | 3 | 16 | 4 |
+| 0:30 | flytter ting i STABLES (5) (5:21 brug) | 3 → 2 → 5 | 16 | 4 |
+| 0:32 | nøgle 4 (2:11 brug) | 5 → 2 | 16 | 4 |
+| 0:36 | vej N.EAST TOWER (8) → HOT BATHS (27); vej HOT BATHS (27) → N.EAST TOWER (8) (8:22 brug) | 2 → 8 | 16 | 4 |
+| 0:36 | ånd nr. 5 (27:170 skyd) | 8 → 27 | 16 | 5 |
+| 0:39 | vej HOT BATHS (27) → CAVERN (94) (27:20 brug) | 27 | 16 | 5 |
+| 0:46 | vej N.WEST TOWER (10) → VAULT VESTIBULE (28) (10:24 brug) | 27 → 8 → 9 → 10 | 16 | 5 |
+| 0:46 | nøgle 10 (28:11 brug) | 10 → 28 | 16 | 5 |
+| 0:46 | ånd nr. 6 (28:192 skyd) | 28 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:22 skyd) | 28 → 10 | 16 | 6 |
+| 0:48 | flytter ting i N.WEST TOWER (10) (10:17 brug) | 10 | 16 | 6 |
+| 0:49 | vej N.WEST TOWER (10) → GUARD ROOM (30) (10:18 brug) | 10 | 16 | 6 |
+| 0:53 | flytter ting i N.WEST TOWER (10) (10:16 brug) | 10 | 16 | 6 |
+| 1:04 | vej STAIRWELL (11) → S.EAST TOWER (13); vej S.EAST TOWER (13) → STAIRWELL (11) (13:30 brug) | 10 → 9 → 8 → 2 → 13 | 16 | 6 |
+| 1:05 | flytter ting i S.EAST TOWER (13) (13:13 brug) | 13 | 19 | 6 |
+| 1:17 | vej S.EAST TOWER (33) → POTTERY (46) (33:11 brug) | 13 → 2 → 8 → 12 → 13 → 11 → 23 → 33 | 19 | 6 |
+| 1:18 | stenrejse slået til (46:37 brug) | 33 → 46 | 19 | 6 |
+| 1:19 | ånd nr. 7 (14:192 skyd) | 46 → 33 → 34 → 35 → 14 | 19 | 7 |
+| 1:19 | vej STAIRCASE (81) → STAIRCASE (82); vej STAIRCASE (82) → STAIRCASE (81) (81:14 brug) | 14 → 81 | 19 | 7 |
+| 1:20 | vej STORES (62) → PRIEST HOLE (63) (62:36 brug) | 81 → 82 → 62 | 19 | 7 |
+| 1:20 | ånd nr. 8 (62:192 skyd) | 62 | 19 | 8 |
+| 1:21 | vej HOT BATHS (27) → STAIRCASE (80); vej STAIRCASE (80) → HOT BATHS (27) (80:11 brug) | 62 → 82 → 81 → 80 | 19 | 8 |
+| 1:21 | sætter noget i bevægelse (72:4 skyd) | 80 → 27 → 8 → 2 → 68 → 72 → 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:10 brug) | 67 | 19 | 8 |
+| 1:22 | flytter ting i N.EAST TOWER (67) (67:14 brug) | 67 | 19 | 8 |
+| 1:24 | ånd nr. 9 (76:170 skyd) | 67 → 72 → 68 → 76 | 19 | 9 |
+| 1:25 | ånd nr. 10 (78:188 skyd) | 76 → 43 → 78 | 19 | 10 |
+| 1:25 | ånd nr. 11 (78:170 skyd) | 78 | 19 | 11 |
+| 1:25 | ånd nr. 12 (78:192 skyd) | 78 | 19 | 12 |
+| 1:26 | vej WIZARD'S HUT (4) → CAVERN (84) (4:7 brug) | 78 → 43 → 1 → 4 | 18 | 12 |
+| 1:27 | nøgle 2 (4:14 brug) | 4 | 18 | 12 |
+| 1:31 | vej N.WEST TOWER (37) → LIBRARY (44) (37:13 brug) | 4 → 1 → 43 → 78 → 19 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 | 17 | 12 |
+| 1:32 | vej LIBRARY (44) → LIBRARY (44); vej LIBRARY (44) → SHRINE (45) (44:25 brug) | 37 → 44 | 17 | 12 |
+| 1:32 | mad eller tæller (44:41 gå) | 44 → 45 | 17 | 12 |
+| 1:34 | vej N.WEST TOWER (37) → CURING ROOM (42) (37:24 brug) | 45 → 44 → 37 → 36 → 37 | 17 | 12 |
+| 1:34 | ånd nr. 13 (77:188 skyd) | 37 → 42 → 77 | 17 | 13 |
+| 1:37 | flytter ting i N.WEST TOWER (53) (53:24 skyd) | 77 → 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 81 → 82 → 62 → 51 → 52 → 53 | 17 | 13 |
+| 1:38 | vej N.WEST TOWER (53) → DISPLAY CHAMBER (60); vej DISPLAY CHAMBER (60) → N.WEST TOWER (53) (53:16 brug) | 53 → 61 → 53 | 17 | 13 |
+| 1:39 | pentacle (bit 23) (61:22 brug) | 53 → 61 | 17 | 13 |
+| 1:42 | flytter ting i N.EAST TOWER (51) (51:11 brug) | 61 → 53 → 52 → 51 → 62 → 51 | 17 | 13 |
+| 1:45 | vej STAIRWELL (23) → S.EAST TOWER (49); vej STAIRWELL (24) → S.EAST TOWER (49); vej S.EAST TOWER (49) → STAIRWELL (24) (24:23 brug) | 51 → 62 → 82 → 81 → 14 → 35 → 34 → 33 → 23 → 24 | 17 | 13 |
+| 1:48 | vej S.EAST TOWER (65) → STAIRWELL (24) (24:25 brug) | 24 → 49 → 24 | 17 | 13 |
+| 1:54 | flytter ting i N.EAST TOWER (51) (51:10 brug) | 24 → 49 → 50 → 51 | 17 | 13 |
+| 2:01 | pentacle (bit 22) (20:30 brug) | 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 103 → 8 → 2 → 20 → 25 → 15 → 6 → 39 → 6 → 39 → 40 → 20 | 17 | 13 |
+| 2:03 | ånd nr. 14 (19:3 skyd) | 20 → 2 → 68 → 76 → 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:38 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:48 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:37 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:45 brug) | 19 | 16 | 14 |
+| 2:03 | flytter ting i GRANARY (19) (19:27 brug) | 19 | 16 | 14 |
+| 2:04 | ånd nr. 15 (43:188 skyd) | 19 → 78 → 43 | 16 | 15 |
+| 2:10 | nøgle 6 (45:35 brug) | 43 → 76 → 68 → 2 → 20 → 25 → 15 → 6 → 39 → 38 → 37 → 44 → 45 | 16 | 15 |
+| 2:16 | flytter ting i N.WEST TOWER (37) (37:16 brug) | 45 → 44 → 37 | 16 | 15 |
+| 2:23 | flytter ting i S.EAST TOWER (13) (13:20 brug) | 37 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 13 → 11 → 13 | 16 | 15 |
+| 2:32 | flytter ting i N.EAST TOWER (51) (51:17 brug) | 13 → 2 → 20 → 41 → 33 → 23 → 49 → 50 → 51 | 16 | 15 |
+| 2:33 | flytter ting i INN (64) (64:31 brug) | 51 → 64 | 19 | 15 |
+| 2:33 | flytter ting i INN (64) (64:30 brug) | 64 | 22 | 15 |
+| 2:47 | pentacle (bit 24) (60:32 brug) | 64 → 51 → 50 → 49 → 24 → 23 → 33 → 34 → 35 → 14 → 81 → 82 → 62 → 51 → 52 → 53 → 60 → 19 → 60 | 22 | 15 |
+| 2:48 | mad eller tæller (43:30 brug) | 60 → 19 → 78 → 43 | 23 | 15 |
+| 3:01 | vej WILDERNESS (1) → CAVERN (96) (1:52 brug) | 43 → 1 → 4 → 1 | 23 | 15 |
+| 3:15 | flytter ting i S.EAST TOWER (49), BALLROOM (59) (49:16 brug) | 1 → 43 → 76 → 68 → 69 → 70 → 59 → 55 → 56 → 49 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:10 skyd) | 49 → 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:11 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:12 skyd) | 21 | 16 | 15 |
+| 3:16 | flytter ting i DRAGON'S LAIR (21) (21:13 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:17 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S LAIR (21) (21:18 skyd) | 21 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:28 brug) | 21 → 58 | 16 | 15 |
+| 3:17 | flytter ting i DRAGON'S HOARD (58) (58:9 brug) | 58 | 16 | 15 |
+| 3:17 | pentacle (bit 25) (58:29 brug) | 58 | 16 | 15 |
+| 3:28 | ånd nr. 16 (21:0 tid) | 58 → 21 | 15 | 16 |
+| 3:29 | flytter ting i STAIRWELL (24), S.EAST TOWER (65) (65:32 brug) | 21 → 49 → 24 → 65 | 15 | 16 |
+| 3:30 | vej S.EAST TOWER (65) → KING'S SOLAR (18) (65:13 brug) | 65 | 15 | 16 |
+| 3:31 | flytter ting i S.EAST TOWER (65) (18:6 brug) | 65 → 18 | 15 | 16 |
+| 3:31 | ånd nr. 17 (18:188 skyd) | 18 | 15 | 17 |
+| 3:34 | vej EAST PASSAGE (66) → N.EAST TOWER (67) (66:5 gå) | 18 → 65 → 66 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:13 brug) | 66 → 67 | 15 | 17 |
+| 3:36 | flytter ting i N.EAST TOWER (67) (67:12 brug) | 67 | 15 | 17 |
+| 3:46 | flytter ting i S.EAST TOWER (65) (65:24 brug) | 67 → 66 → 65 → 18 → 65 | 15 | 17 |
+| 3:58 | vej S.EAST TOWER (65) → MAGISTER (73) (65:29 brug) | 65 → 66 → 67 → 72 → 68 → 76 → 68 → 69 → 70 → 71 → 65 | 15 | 17 |
+| 4:03 | pentacle (bit 13) (93:5 brug) | 65 → 71 → 70 → 69 → 68 → 2 → 93 | 13 | 17 |
+| 4:08 | vej N.WEST TOWER (10) → CELLAR STEPS (31); vej CELLAR STEPS (31) → N.WEST TOWER (10) (31:7 brug) | 93 → 91 → 92 → 85 → 104 → 31 | 13 | 17 |
+| 4:10 | flytter ting i DUNGEON (101) (98:7 gå) | 31 → 104 → 85 → 98 → 99 → 98 → 101 | 13 | 17 |
+| 4:20 | flytter ting i DUNGEON (101) (101:0 tid) | 101 | 12 | 17 |
+| 4:20 | ånd nr. 18 (101:27 skyd) | 101 | 12 | 18 |
+| 4:24 | ånd nr. 19 (93:188 skyd) | 101 → 98 → 87 → 86 → 91 → 93 | 12 | 19 |
+| 4:33 | pentacle (bit 12) (84:11 brug) | 93 → 91 → 92 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 84 | 10 | 19 |
+| 4:37 | mad eller tæller (100:40 brug) | 84 → 85 → 98 → 100 | 13 | 19 |
+| 4:39 | ånd nr. 20 (84:188 skyd) | 100 → 98 → 85 → 84 | 13 | 20 |
+| 4:59 | pentacle (bit 16) (96:3 brug) | 84 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 80 → 103 → 8 → 2 → 68 → 76 → 43 → 1 → 4 → 1 → 96 | 11 | 20 |
+| 5:03 | mad eller tæller (100:40 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 98 → 100 | 14 | 20 |
+| 5:12 | ånd nr. 21 (96:188 skyd) | 100 → 98 → 87 → 86 → 91 → 89 → 90 → 96 | 14 | 21 |
+| 5:22 | pentacle (bit 15) (95:3 brug) | 96 → 90 → 89 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 16 → 2 → 83 → 95 | 11 | 21 |
+| 5:24 | flytter ting i N.WEST TOWER (10) (10:28 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 | 14 | 21 |
+| 5:29 | ånd nr. 22 (95:188 skyd) | 10 → 31 → 104 → 85 → 86 → 87 → 88 → 95 | 14 | 22 |
+| 5:36 | pentacle (bit 14) (94:5 brug) | 95 → 88 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 80 → 27 → 94 | 12 | 22 |
+| 5:37 | ånd nr. 23 (94:188 skyd) | 94 | 12 | 23 |
+| 5:40 | mad eller tæller (42:192 skyd) | 94 → 87 → 86 → 85 → 104 → 31 → 10 → 9 → 8 → 103 → 81 → 14 → 35 → 36 → 37 → 42 | 12 | 23 |
+| 5:42 | ånd nr. 24 (99:170 skyd) | 42 → 37 → 10 → 31 → 104 → 85 → 98 → 99 | 12 | 24 |
+| 5:43 | ånd nr. 25 (100:170 skyd) | 99 → 98 → 100 | 12 | 25 |
+| 5:45 | åbner døren til PENTACLE VAULT (28:3 → 29) (28:10 brug) | 100 → 98 → 85 → 104 → 31 → 10 → 28 | 12 | 25 |
+| 5:46 | nøgle 3 (29:18 brug) | 28 → 29 | 12 | 25 |
+| 5:54 | vej MAGISTER (73) → CAPTIVE (74) (73:17 brug) | 29 → 28 → 10 → 9 → 8 → 2 → 68 → 69 → 70 → 71 → 65 → 73 | 11 | 25 |
+| 5:56 | flytter ting i S.WEST TOWER (70) (70:9 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 25 |
+| 6:06 | Magister ramt 42 gange ×42 (73:14 skyd) | 70 → 71 → 65 → 73 | 11 | 25 |
+| 6:08 | flytter ting i S.WEST TOWER (70) (70:10 brug) | 73 → 65 → 71 → 70 → 59 → 70 | 14 | 25 |
+| 6:12 | Magister død, tronen væk; Magister ramt 43 gange; ånd nr. 26 (73:14 skyd) | 70 → 71 → 65 → 73 | 14 | 26 |
+| 6:13 | ud til CAPTIVE (74): vundet (73:3 gå) | 73 → 74 | 14 | 26 |

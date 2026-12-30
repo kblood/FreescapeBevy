@@ -58,7 +58,8 @@ impl Input {
     /// Ticks the input takes.
     pub fn ticks(&self) -> u32 {
         match *self {
-            Input::Move { frames, .. } => frames as u32,
+            Input::Move { frames, .. } => frames as u32 + 1,
+            Input::Gait(_) | Input::Activate => 1,
             Input::Shoot => crate::rules::SHOT_TICKS,
             Input::Wait { ticks } => ticks as u32,
             _ => 0,
@@ -68,8 +69,17 @@ impl Input {
     /// Do it. With `timed` the clock runs while the player moves. The events go to `log`.
     pub fn apply(&self, w: &World, game: &mut Game, timed: bool, log: &mut Vec<GameEvent>) {
         let from = game.area(w);
+        // A key goes down or up in a frame, and a frame takes a tick
+        let rest = |game: &mut Game, log: &mut Vec<GameEvent>| {
+            if timed {
+                log.extend(game.pass_ticks(w, 1));
+            }
+        };
         match *self {
-            Input::Gait(gait) => log.extend(game.set_gait(w, gait)),
+            Input::Gait(gait) => {
+                log.extend(game.set_gait(w, gait));
+                rest(game, log);
+            }
             Input::Move { x, z, frames } => {
                 let direction = [x as f32 / 1000.0, z as f32 / 1000.0];
                 for _ in 0..frames {
@@ -82,9 +92,13 @@ impl Input {
                     }
                 }
                 log.extend(game.smooth_move(w, [0.0; 2], FRAME));
+                rest(game, log);
             }
             Input::Look { yaw, pitch } => game.look(yaw as f32 / 100.0, pitch as f32 / 100.0),
-            Input::Activate => log.extend(game.activate(w, [0.0; 2])),
+            Input::Activate => {
+                log.extend(game.activate(w, [0.0; 2]));
+                rest(game, log);
+            }
             Input::Shoot => {
                 log.extend(game.shoot(w, [0.0; 2]));
                 log.extend(game.pass_ticks(w, crate::rules::SHOT_TICKS));
