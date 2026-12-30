@@ -271,7 +271,13 @@ mod tests {
             bg.as_slice(),
             "unpacked stream background frame must match the ScummVM dump"
         );
+        assert_eq!(load_background(&exe), Some(bg));
     }
+}
+
+/// The mountains around the castle (504 x 18, planar) out of the packed CME.EXE, dos.cpp:323.
+pub fn load_background(exe: &[u8]) -> Option<Vec<u8>> {
+    Some(unpack_exe(exe)?.get(0x1C700..0x1C700 + 504 * 18)?.to_vec())
 }
 
 /// Decode the Castle Master DOS text font: 90 glyphs of 8x8 planar data

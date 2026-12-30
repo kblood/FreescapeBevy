@@ -139,27 +139,25 @@
    ringing. Headless-safe: device probe → None = silent.
 
 ### Next steps
-1. **Bevy render path**: P0–P4 DONE headless — the proven pipeline (aperture
-   silhouette → posed destination render → screen-space blit, activation
-   `PORTAL_MIN_SCREEN_FRAC`, nesting depth 4 + render budget) now ports to
-   Bevy: offscreen destination camera per active portal + textured quad at
-   the aperture, `render_scene` recursion as the reference behaviour.
-   Remaining portal work is fidelity, not mechanism. Then: SOUND/SPFX,
-   cinematics, riddle text, solidBox collision, win/lose goto chains.
-2. ~~Verification camera~~ DONE via `--render-view --auto` (8 yaw x 5 pitch
-   sweep, keeps most informative). Remaining: global walls are render-only —
-   wiring them into gameplay colliders (solid) is a later, verified step.
-3. VM refinement: SOUND/SPFX engine effects, cinematic GOTO (multi-step)
-   handling, riddle text resolution (msgIdx ≥ 129 → parseCastleRiddles).
-   - [x] Riddle resolution in data crate: `resolve_print` (riddles.rs) maps
-     PRINT id ≥129 → riddle (id-129), None if out of range; 3 unit tests.
-     Engine wiring of the riddle overlay still open (VM only records ids).
-   - [x] Engine-side: SOUND (fx.sounds, stream-first cut) + SPFX (fx.spfx -> AreaData.color_remaps, rebuild) + cinematic GOTO pacing (CinematicState, 150 ms/hop) + riddle overlay (resolve_message multi-line HUD).
-4. Collision refinement: `solidBox` vs render AABB (castle-ir divergence).
-   - [x] Type-3 wall padding: zero-thickness axes now ±0.0625 m (JS objAABB ±2 units),
-     was ±0.25 m (4x too thick). gate-walk PASS, spawn-audit CLEAR before and after.
-   - [ ] Remaining: verify solidBox per type against castle-ir.js; ±0.25 zero-axis rule still in other paths.
-5. Milestone 4: WebXR (native OpenXR via bevy_oxr + wasm desktop build).
+Open:
+1. **Browser build** (`tools/build-web.mjs`, `web/`): it builds, and the page asks for the files, but
+   the game itself has NOT been seen running in a browser yet. Run `tools/see-web.mjs` on a machine
+   that is not busy, look at the pictures, and fix what it finds. Then: a web server (never upload
+   the game files), Firefox and Safari. Browser *WebXR* waits for `bevy_webxr`, which does not work
+   on Bevy 0.20 yet.
+2. **VR with a headset on**: the native OpenXR build (`--features xr`) has only been checked
+   without one (`--smoke-xr`, `--render-vr`).
+3. **Picture details**: back faces of tower 8:2, water plate of gate 1:18, framing of hall 2:7,
+   the ground's secondary colour (see the status line at the top).
+
+Done:
+- [x] Bevy render path and view through doorways (docs/portals-plan.md).
+- [x] VM refinement: SOUND, SPFX, cinematic GOTO, riddles.
+- [x] Collision (`solidBox`, zero-thickness axes, global walls): no longer a question. The engine's
+      own colliders are gone since `f20770a`; `freescape_data::rules` and `cell_movement`, a port
+      of the original's movement, decide alone. `portals/doorway.rs` has a `solid_box`, but only to
+      find openings to draw.
+- [x] Milestone 4, native OpenXR (`ff85cf7`).
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
@@ -171,6 +169,13 @@
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### 2026-12-30 — browserudgave bygget, endnu ikke set koere (Next steps 5)
+
+- Bygget: `freescape-engine` oversaettes til wasm32/WebGL 2 (9,9 MB pakket, uden wasm-opt). Spilfilerne laeses kun via `files.rs`; i browseren giver siden dem fra spillerens egne filer (gemmes i IndexedDB). Bjergene tages fra CME.EXE, naar BG_RAW.bin mangler.
+- Set i Chrome: siden beder om filerne og noejes ikke med een af dem. IKKE set: genindlaesning med gemte filer, og selve spillet. `see-web.mjs` naaede ikke laengere i tre forsoeg (timeout ved sideindlaesning; formodet aarsag: 100 % CPU fra andre opgaver og Chrome paa laveste prioritet, ikke bevist).
+- Tests paa skrivebordet: freescape-data alle groenne (1 ignoreret), motoren 50/50.
+- solidBox-punktet lukket: motorens egne colliders er vaek siden f20770a.
 
 ### Turn 93 (2026-12-29) — solidBox-padding fix (Next steps 4)
 

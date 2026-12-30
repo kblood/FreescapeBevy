@@ -55,6 +55,11 @@ cargo build --release -p freescape-engine --no-default-features --features x11
 cargo test --workspace
 ```
 
+In a browser: `node tools/build-web.mjs <dir>` makes a folder of static files for any web server
+(needs `rustup target add wasm32-unknown-unknown` and `wasm-bindgen-cli`). The original game is not
+in it: the page asks for the player's own `CMEDF`, `CMLE`, `CME.EXE` and `CME.DAT` and keeps them in
+that browser.
+
 VR (OpenXR, experimental): build with `--features xr` and start with `--xr`
 (or `FREESCAPE_XR=1`). Without the switch, or without a headset, it is the
 desktop game. Left stick walks (hold the grip to run), right stick turns, right

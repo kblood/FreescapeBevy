@@ -17,6 +17,7 @@
 //! `FREESCAPE_PORTALS=0` switches the view through doorways off.
 
 pub mod doorway;
+#[cfg(not(target_family = "wasm"))]
 pub mod harness;
 mod surface;
 #[cfg(test)]
@@ -262,9 +263,8 @@ fn spawn_world(
         root_end: 0,
         dither_cell: 0.0,
     };
-    let picture = [crate::data_dir(), crate::data_dir().join("../../tests/data")]
-        .iter()
-        .find_map(|dir| std::fs::read(dir.join("BG_RAW.bin")).ok())
+    let picture = crate::files::read("BG_RAW.bin")
+        .or_else(|| freescape_data::unpack::load_background(&crate::files::read("CME.EXE")?))
         .and_then(|raw| freescape_data::bin_img::decode_planar_rows(&raw, 0, 18, 504))
         .filter(|_| std::env::var("FREESCAPE_SKYBOX").as_deref() != Ok("0"));
     let picture = picture.as_deref();
