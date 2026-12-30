@@ -154,10 +154,10 @@ Done:
 - [x] Bevy render path and view through doorways (docs/portals-plan.md).
 - [x] VM refinement: SOUND, SPFX, cinematic GOTO, riddles.
 - [x] Collision (`solidBox`, zero-thickness axes, global walls): no longer a question. The engine's
-      own colliders are gone since `f20770a`; `freescape_data::rules` and `cell_movement`, a port
+      own colliders are gone since `d4c114d`; `freescape_data::rules` and `cell_movement`, a port
       of the original's movement, decide alone. `portals/doorway.rs` has a `solid_box`, but only to
       find openings to draw.
-- [x] Milestone 4, native OpenXR (`ff85cf7`).
+- [x] Milestone 4, native OpenXR (`a6d9592`).
 
 ### Known quirks to preserve (do NOT "fix")
 - XOR seed increments on every byte incl. the two untouched ones
@@ -174,9 +174,9 @@ Done:
 
 - Bygget: `freescape-engine` oversaettes til wasm32/WebGL 2 (9,9 MB pakket, uden wasm-opt). Spilfilerne laeses kun via `files.rs`; i browseren giver siden dem fra spillerens egne filer (gemmes i IndexedDB). Bjergene tages fra CME.EXE, naar BG_RAW.bin mangler.
 - Set i Chrome: siden beder om filerne, noejes ikke med een af dem og husker dem efter genindlaesning.
-- IKKE set: selve spillet. I femte forsoeg (byg fra d3b9d08) startede det og aabnede lyden, men intet billede kom inden for 300 s. Maskinen var saa presset, at alene startsiden tog 258 s, saa det siger ikke, om spillet haenger. Lydfejlen "AudioContext encountered an error from the audio device" kom ogsaa; undersoeg den, hvis den kommer igen paa en rolig maskine.
+- IKKE set: selve spillet. I femte forsoeg (byg fra 15d1033) startede det og aabnede lyden, men intet billede kom inden for 300 s. Maskinen var saa presset, at alene startsiden tog 258 s, saa det siger ikke, om spillet haenger. Lydfejlen "AudioContext encountered an error from the audio device" kom ogsaa; undersoeg den, hvis den kommer igen paa en rolig maskine.
 - Tests paa skrivebordet: freescape-data alle groenne (1 ignoreret), motoren 50/50.
-- solidBox-punktet lukket: motorens egne colliders er vaek siden f20770a.
+- solidBox-punktet lukket: motorens egne colliders er vaek siden d4c114d.
 
 ### Turn 93 (2026-12-29) — solidBox-padding fix (Next steps 4)
 
