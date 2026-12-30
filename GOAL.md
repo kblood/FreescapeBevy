@@ -173,7 +173,8 @@ Done:
 ### 2026-12-30 — browserudgave bygget, endnu ikke set koere (Next steps 5)
 
 - Bygget: `freescape-engine` oversaettes til wasm32/WebGL 2 (9,9 MB pakket, uden wasm-opt). Spilfilerne laeses kun via `files.rs`; i browseren giver siden dem fra spillerens egne filer (gemmes i IndexedDB). Bjergene tages fra CME.EXE, naar BG_RAW.bin mangler.
-- Set i Chrome: siden beder om filerne og noejes ikke med een af dem. IKKE set: genindlaesning med gemte filer, og selve spillet. `see-web.mjs` naaede ikke laengere i tre forsoeg (timeout ved sideindlaesning; formodet aarsag: 100 % CPU fra andre opgaver og Chrome paa laveste prioritet, ikke bevist).
+- Set i Chrome: siden beder om filerne, noejes ikke med een af dem og husker dem efter genindlaesning.
+- IKKE set: selve spillet. I femte forsoeg (byg fra d3b9d08) startede det og aabnede lyden, men intet billede kom inden for 300 s. Maskinen var saa presset, at alene startsiden tog 258 s, saa det siger ikke, om spillet haenger. Lydfejlen "AudioContext encountered an error from the audio device" kom ogsaa; undersoeg den, hvis den kommer igen paa en rolig maskine.
 - Tests paa skrivebordet: freescape-data alle groenne (1 ignoreret), motoren 50/50.
 - solidBox-punktet lukket: motorens egne colliders er vaek siden f20770a.
 
