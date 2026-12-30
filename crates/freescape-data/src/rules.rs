@@ -1532,8 +1532,20 @@ impl Game {
 
     /// Use what is under the pointer at `ndc`, from -1 to 1 right and up (movement.cpp:236-290).
     pub fn activate(&mut self, w: &World, ndc: [f32; 2]) -> &[GameEvent] {
+        let pick = self.pick(w, ndc);
+        self.activate_pick(w, pick)
+    }
+
+    /// Use what a hand points at, see [`Game::ray`]. How far a player reaches is still measured
+    /// from the eyes. Not in the original.
+    pub fn activate_ray(&mut self, w: &World, from: [f32; 3], direction: [f32; 3]) -> &[GameEvent] {
+        let pick = self.ray(w, from, direction).0;
+        self.activate_pick(w, pick)
+    }
+
+    fn activate_pick(&mut self, w: &World, pick: Pick) -> &[GameEvent] {
         if self.begin() {
-            let reach = match self.pick(w, ndc) {
+            let reach = match pick {
                 Pick::Nothing => Reach::TooFar,
                 Pick::Floor => Reach::TooLarge,
                 Pick::Object(id) => {
@@ -1558,10 +1570,21 @@ impl Game {
     /// Throw a rock at what is under the pointer (movement.cpp:293-317). It arrives [`SHOT_TICKS`]
     /// later, with [`Game::pass_ticks`]; until then nothing can be thrown.
     pub fn shoot(&mut self, w: &World, ndc: [f32; 2]) -> &[GameEvent] {
+        let pick = self.pick(w, ndc);
+        self.shoot_pick(w, pick)
+    }
+
+    /// Throw a rock at what a hand points at, see [`Game::ray`]. Not in the original.
+    pub fn shoot_ray(&mut self, w: &World, from: [f32; 3], direction: [f32; 3]) -> &[GameEvent] {
+        let pick = self.ray(w, from, direction).0;
+        self.shoot_pick(w, pick)
+    }
+
+    fn shoot_pick(&mut self, w: &World, pick: Pick) -> &[GameEvent] {
         if self.begin() && self.sim.ticks >= self.sim.shot_until {
             self.sim.shot_until = self.sim.ticks + SHOT_TICKS;
             let area = self.sim.area;
-            self.sim.shot = match self.pick(w, ndc) {
+            self.sim.shot = match pick {
                 Pick::Nothing => None,
                 Pick::Floor => Some(Shot { area, object: None }),
                 Pick::Object(id) => Some(Shot { area, object: Some(id) }),
@@ -1830,14 +1853,34 @@ impl Game {
         self.pick_along(w, normalized(ray), front)
     }
 
-    /// What a ray from anywhere in the area picks, by the same rules as [`Game::pick`], and how far
-    /// away it is in world units (infinite for nothing). For a hand that points.
+    /// What stops an arm that reaches from the head at `from` to a hand at `to`: the first object
+    /// the eyes see on the way, and how far from the head. For a player who really has hands.
+    pub fn arm_stop(&self, w: &World, from: [f32; 3], to: [f32; 3]) -> Option<(u8, f32)> {
+        let arm = sub(to, from);
+        let length = dot(arm, arm).sqrt();
+        if length == 0.0 {
+            return None;
+        }
+        let way = normalized(arm);
+        let objects = w.areas[self.sim.area].drawable.iter();
+        let hits = objects.filter_map(|&s| Some((s, self.hit(w, s as usize, from, way)? * RAY)));
+        hits.filter(|(_, d)| *d > 0.0 && *d < length)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(s, d)| (w.objects[s as usize].source.id, d))
+    }
+
+    /// What a hand at `from` points at, by the same rules as [`Game::pick`], and how far away it is
+    /// in world units (infinite for nothing). A hand that is in or behind something the eyes see
+    /// touches that thing, at distance 0: nobody reaches through a wall or a shut door.
     pub fn ray(&self, w: &World, from: [f32; 3], direction: [f32; 3]) -> (Pick, f32) {
+        let area = &w.areas[self.sim.area];
+        if let Some((id, _)) = self.arm_stop(w, self.sim.position, from) {
+            return (Pick::Object(id), 0.0);
+        }
         let ray = normalized(direction);
         let mut there = self.clone();
         there.sim.position = from;
         let pick = there.pick_along(w, ray, ray);
-        let area = &w.areas[self.sim.area];
         let part = match pick {
             Pick::Nothing => None,
             Pick::Floor => self.floor_hit(area, from, ray),

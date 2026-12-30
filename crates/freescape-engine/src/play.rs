@@ -39,8 +39,9 @@ pub struct PlayerInput {
     pub activate: bool,
     /// Throw a rock. Turns false when none could be thrown.
     pub shoot: bool,
-    /// The point a hand points at, for `activate` and `shoot`. None is the middle of the view.
-    pub target: Option<Vec3>,
+    /// Where the hand is and the way it points, for `activate` and `shoot`. None is the middle of
+    /// the view.
+    pub hand: Option<(Vec3, Vec3)>,
 }
 
 /// One picture of a scripted flight through the castle: several GOTOs with REDRAWs between them.
@@ -186,14 +187,20 @@ impl Play {
             });
         }
         if input.activate {
-            self.point(input.target, |g, w| {
-                g.activate(w, [0.0; 2]);
+            self.act(|g, w| {
+                match input.hand {
+                    Some((from, way)) => g.activate_ray(w, to_world(from), to_world(way)),
+                    None => g.activate(w, [0.0; 2]),
+                };
             });
         }
         input.shoot &= self.game.ready_to_shoot();
         if input.shoot {
-            self.point(input.target, |g, w| {
-                g.shoot(w, [0.0; 2]);
+            self.act(|g, w| {
+                match input.hand {
+                    Some((from, way)) => g.shoot_ray(w, to_world(from), to_world(way)),
+                    None => g.shoot(w, [0.0; 2]),
+                };
             });
         }
         if let Some(step) = input.step {
@@ -217,25 +224,6 @@ impl Play {
             }
         }
         turned
-    }
-
-    /// Use or shoot what is at `target` as seen from the eyes, which is where the rules aim from.
-    fn point(&mut self, target: Option<Vec3>, action: impl FnOnce(&mut Game, &rules::World)) {
-        let before = self.game.view_angles();
-        let to = target.map(|t| t - to_mesh(self.game.position())).filter(|d| d.length() > 1e-3);
-        if let Some(d) = to {
-            let d = d.normalize();
-            let [yaw, pitch] = to_angles([(-d.x).atan2(-d.z), d.y.asin()]);
-            self.game.look(yaw, pitch);
-        }
-        let aimed = self.game.view_angles();
-        self.act(action);
-        if to.is_some() {
-            // The head did not turn with the hand; only what the rules turned stays turned
-            let now = self.game.view_angles();
-            let back = |i: usize| if now[i] == aimed[i] { before[i] } else { now[i] };
-            self.game.look(back(0), back(1));
-        }
     }
 
     fn walk(&mut self, direction: [f32; 2], seconds: f32) {
@@ -284,7 +272,8 @@ impl Play {
         let d = rest.normalize_or_zero();
         let mut seconds = rest.length() / speed(self.game.gait());
         while seconds > 1e-6 && self.game.ending().is_none() {
-            let part = seconds.min(0.1);
+            // As short as a tick: longer moves along a wall can slip into it
+            let part = seconds.min(TICK as f32);
             seconds -= part;
             let (area, before) = (self.game.area(&self.world), self.game.position());
             self.act(|g, w| {
@@ -404,23 +393,4 @@ fn is_flight(events: &[GameEvent]) -> bool {
     let shown = |e: &GameEvent| matches!(e, GameEvent::Redraw | GameEvent::Delay(_));
     let mut rest = events.iter().skip_while(|e| !matches!(e, GameEvent::Goto { .. }));
     rest.any(shown) && rest.any(|e| matches!(e, GameEvent::Goto { .. }))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The head keeps its yaw when the hand's action turns only the pitch, as a fall does.
-    #[test]
-    fn a_hand_does_not_turn_the_head() {
-        let mut play = Play::new(&crate::load_game_data());
-        play.game.look(40.0, 20.0);
-        let side = play.eyes() + Vec3::new(3.0, 1.0, 2.0);
-        play.point(Some(side), |_, _| {});
-        assert_eq!(play.game.view_angles(), [40.0, 20.0]);
-        play.point(Some(side), |g, _| g.look(g.view_angles()[0], 0.0));
-        assert_eq!(play.game.view_angles(), [40.0, 0.0]);
-        play.point(Some(side), |g, _| g.look(200.0, 5.0));
-        assert_eq!(play.game.view_angles(), [200.0, 5.0], "an entrance turns the player");
-    }
 }

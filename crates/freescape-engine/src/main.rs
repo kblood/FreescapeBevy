@@ -1930,7 +1930,7 @@ fn player_control(
     let mut hit = SHOT_RANGE;
     if input.shoot || input.activate {
         hit = aim_distance(&play, origin, dir).unwrap_or(SHOT_RANGE);
-        input.target = intent.aim.map(|_| origin + dir * hit);
+        input.hand = intent.aim;
     }
     play_frame(&mut play, &gd, &mut gs, &mut player, &mut sfx, &mut input, time.delta_secs());
     intent.step = input.step;

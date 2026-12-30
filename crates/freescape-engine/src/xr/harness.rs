@@ -237,6 +237,48 @@ impl Rehearsal {
         (p.pos, p.yaw)
     }
 
+    /// Puts the player at a wall and turns the head to it: walks each way in a copy of the game and
+    /// takes the first where something holds the player up that is not a door, a moat or a fall.
+    fn face_wall(&mut self) -> bool {
+        let (at, yaw) = self.player();
+        let arm = 0.5 * self.vr().rig.units_per_metre();
+        let mut play = self.app.world_mut().resource_mut::<Play>();
+        let walk = |turn: f32| {
+            let ahead = yaw_quat(yaw + turn) * Vec3::NEG_Z;
+            let way = {
+                let [x, _, z] = play::to_world(ahead);
+                let long = x.hypot(z);
+                [x / long, z / long]
+            };
+            let mut game = play.game.clone();
+            let mut from = at;
+            for _ in 0..3000 {
+                game.smooth_move(&play.world, way, 0.02);
+                let now = play::to_mesh(game.position());
+                if game.area(&play.world) != play.game.area(&play.world) || game.ending().is_some() {
+                    return None;
+                }
+                if (now - from).length() < 1e-3 {
+                    let hand = play::to_world(now + ahead * arm);
+                    let stop = game.arm_stop(&play.world, game.position(), hand);
+                    return stop.filter(|_| (now.y - at.y).abs() < 0.01).map(|_| (turn, now));
+                }
+                from = now;
+            }
+            None
+        };
+        let Some((turn, to)) = (0..16).find_map(|i| walk(i as f32 * PI / 8.0)) else { return false };
+        play.game.place(play::to_world(to));
+        self.head.rotate_y(turn);
+        self.run(3);
+        true
+    }
+
+    /// A direction in the room as one in the game.
+    fn player_ahead(&self, ahead: Vec3) -> Vec3 {
+        yaw_quat(self.vr().rig.yaw) * ahead
+    }
+
     fn vr(&self) -> &Vr {
         self.app.world().resource::<Vr>()
     }
@@ -497,6 +539,40 @@ pub fn render_vr() -> i32 {
     r.check_head_on_player("new area");
     r.run(20);
     r.capture("7-area");
+
+    // Go to the nearest wall, then really lean and reach half a metre into it.
+    let (hand, head) = (r.hands[1], r.head);
+    let mut found = r.face_wall();
+    if !found {
+        // Out in the WILDERNESS every wall is behind the moat or far away
+        r.goto(2);
+        r.run(3);
+        found = r.face_wall();
+    }
+    r.check(found, "a wall to walk to");
+    let ahead = yaw_quat(heading(r.head.rotation)) * Vec3::NEG_Z;
+    r.hands[1].translation = r.head.translation + ahead * 0.5 - Vec3::Y * 0.1;
+    r.press(0, Pad { stick: Vec2::Y, ..default() }, 20);
+    r.quiet();
+    let from_head = |hand: Vec3| (hand - r.head.translation).length();
+    let real = from_head(r.hands[1].translation);
+    let reached = r.vr().hands[1].aim.map_or(0.0, |a| from_head(a.translation));
+    r.check(reached < real - 0.05, &format!("a wall stops the hand at {reached:.2} of {real:.2} m"));
+    let before = r.player().0;
+    let area = r.gs().current_area;
+    for _ in 0..25 {
+        r.head.translation += ahead * 0.02;
+        r.hands[1].translation += ahead * 0.02;
+        r.run(1);
+    }
+    let gone = (r.player().0 - before).with_y(0.0).dot(r.player_ahead(ahead)) / r.vr().rig.units_per_metre();
+    r.check(gone < 0.25, &format!("a wall stops the head: leaned 0.50 m, got {gone:.2} m into it"));
+    let same = r.gs().current_area == area;
+    r.check(same, "leaning does not leave the area");
+    r.check_head_on_player("leaning into a wall");
+    r.capture("7-wall");
+    (r.hands[1], r.head) = (hand, head);
+    r.run(3);
 
     // The menu stops the game and its camera, but not the head: the rooms
     // behind the doorways must follow the head all the way round.

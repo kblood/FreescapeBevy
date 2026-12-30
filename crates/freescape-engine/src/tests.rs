@@ -361,16 +361,85 @@ fn a_hand_aims_at_its_own_target() {
     let mut t = Table::at(73, 1);
     t.look_at(2);
     let forward = Quat::from_euler(EulerRot::YXZ, t.player.yaw, t.player.pitch, 0.0) * Vec3::NEG_Z;
-    let hit = aim_distance(&t.play, t.player.pos, forward).expect("something ahead");
-    let target = t.player.pos + forward * hit;
     t.play.game.state.bits[30] = 1;
+    // From the side, along the arm: what counts is the hand's line, not a point seen by the eyes
+    let hand = t.player.pos + forward.cross(Vec3::Y) * 0.3 - Vec3::Y * 0.2;
     // The head looks away; the hand still hits, and the head is left alone
     t.player.yaw += 2.0;
     let yaw = t.player.yaw;
-    t.frame(PlayerInput { shoot: true, target: Some(target), ..default() }, 0.0);
+    t.frame(PlayerInput { shoot: true, hand: Some((hand, forward)), ..default() }, 0.0);
     assert!((t.player.yaw - yaw).abs() < 1e-5);
     t.wait(SHOT_TICKS);
     assert_eq!(t.gs.current_area, 65);
+}
+
+/// The laser, a use and a rock agree, also where the hand sees something the eyes do not. A hand
+/// put through a wall gets the wall, not what is behind it.
+#[test]
+fn a_hand_reaches_around_but_not_through() {
+    let mut t = Table::new();
+    let object = |p| match p {
+        rules::Pick::Object(id) => Some(id),
+        _ => None,
+    };
+    // Plaque 28 stands at z -94, wall 12 behind it
+    t.play.game.place(play::to_world(Vec3::new(55.0, 7.5, -97.0)));
+    let from_eyes = t.play.game.ray(&t.play.world, t.play.game.position(), play::to_world(Vec3::Z)).0;
+    assert_ne!(object(from_eyes), Some(28));
+    let beside = Vec3::new(68.5, 7.5, -97.0);
+    let ray = |t: &Table, from: Vec3, way: Vec3| {
+        let (pick, far) = t.play.game.ray(&t.play.world, play::to_world(from), play::to_world(way));
+        (object(pick), far)
+    };
+    let (hit, far) = ray(&t, beside, Vec3::Z);
+    assert!(hit == Some(28) && far > 0.0);
+    // Through it: whatever way the hand points, it touches what it went into
+    let (hit, far) = ray(&t, Vec3::new(55.0, 7.5, -60.0), Vec3::Y);
+    assert_eq!((hit, far), (Some(12), 0.0));
+    let stop = |to: Vec3| {
+        let eyes = t.play.game.position();
+        t.play.game.arm_stop(&t.play.world, eyes, play::to_world(to))
+    };
+    assert_eq!(stop(Vec3::new(55.0, 7.5, -96.5)), None, "short of the wall");
+    assert!(stop(Vec3::new(55.0, 7.5, -60.0)).is_some_and(|(id, far)| id == 12 && far > 0.0));
+    // The rock goes where the laser goes
+    t.play.game.state.bits[17] = 1;
+    t.act(PlayerInput { shoot: true, hand: Some((beside, Vec3::Z)), ..default() });
+    t.wait(SHOT_TICKS);
+    assert!(t.play.in_cut() || t.gs.current_area != 1, "28 was hit");
+}
+
+/// Real steps almost along the wall behind the throne do not lead through it, whatever their length.
+#[test]
+fn real_steps_do_not_slip_through_a_wall() {
+    let mut turn = 7u32;
+    let mut next = |n: u32| {
+        turn = turn.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+        (turn >> 16) % n
+    };
+    let mut nearest = 0.0f32;
+    for round in 0..300 {
+        let mut t = Table::at(73, 1);
+        let gait = [Gait::Crawl, Gait::Walk, Gait::Run][round % 3];
+        t.play.advance(&mut PlayerInput { gait: Some(gait), ..default() }, 0.0);
+        let y = t.play.game.position()[1];
+        t.play.game.place([170.0, y, 100.0]);
+        for _ in 0..16 {
+            let along = if next(2) == 0 { 90.0 } else { -90.0 };
+            let yaw = if next(3) == 0 { next(181) as f32 - 90.0 } else { along + next(121) as f32 / 10.0 - 6.0 };
+            let (z, x) = yaw.to_radians().sin_cos();
+            let long = 0.02 + next(100) as f32 / 100.0;
+            for _ in 0..1 + next(6) {
+                t.play.advance(&mut PlayerInput { step: Some(Vec3::new(x, 0.0, -z) * long), ..default() }, 0.0);
+            }
+            assert!(t.play.game.position()[1] > -64.0, "fell out of the room at {:?}", t.play.game.position());
+            if t.play.game.area(&t.play.world) != 73 || t.play.game.ending().is_some() {
+                break;
+            }
+            nearest = nearest.max(t.play.game.position()[0] / 2.0);
+        }
+    }
+    assert!((95.0..96.1).contains(&nearest), "past the wall at 96: {nearest}");
 }
 
 #[test]
@@ -515,10 +584,11 @@ fn revealed_drawbridge_parts_render() {
 /// rules would hit, not at an answer of the engine's own.
 #[test]
 fn rays_stop_at_flat_objects() {
-    let t = Table::new();
-    let g = &t.play.game;
-    let hit = |x: f32, y: f32, z: f32, dir: Vec3| {
+    let mut t = Table::new();
+    let mut hit = |x: f32, y: f32, z: f32, dir: Vec3| {
         let from = Vec3::new(x, y, z);
+        t.play.game.place(play::to_world(from));
+        let g = &t.play.game;
         let (pick, d) = g.ray(&t.play.world, play::to_world(from), play::to_world(dir));
         let shown = aim_distance(&t.play, from, dir).unwrap_or(f32::INFINITY);
         assert!(shown == d / 32.0 || (shown - d / 32.0).abs() < 1e-3, "{shown} {d}");
@@ -717,6 +787,7 @@ fn a_moving_wall_is_drawn_and_hit_where_it_is() {
         play::to_mesh(c)
     };
     let from = at(now) + Vec3::new(0.0, 0.0, 6.0);
+    t.play.game.place(play::to_world(from));
     let hits = |to: Vec3| {
         let far = aim_distance(&t.play, from, (to - from).normalize());
         far.map(|d| d - (to - from).length())

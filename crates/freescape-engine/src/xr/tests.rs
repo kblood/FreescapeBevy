@@ -177,7 +177,7 @@ fn rig_at(head: Vec3, head_yaw: f32, player_yaw: f32) -> Rig {
     rig.track(head, yaw_quat(head_yaw), player_yaw, DT);
     rig.calibrate();
     rig.written_yaw = player_yaw;
-    rig.after_control(player_yaw, 1, EYE, None);
+    rig.after_control(player_yaw, 1, EYE, None, false);
     rig
 }
 
@@ -241,7 +241,7 @@ fn real_steps_become_game_steps() {
         rig.track(Vec3::new(0.0, 1.5, -0.1 * i as f32), Quat::IDENTITY, 0.0, DT);
         let step = rig.pending_step().expect("a step");
         pos += step;
-        rig.after_control(rig.written_yaw, 1, EYE, None);
+        rig.after_control(rig.written_yaw, 1, EYE, None, false);
         close(rig.root(pos, EYE).transform_point(rig.head), pos);
     }
     close(pos, Vec3::new(-0.5, EYE, 0.0));
@@ -253,13 +253,31 @@ fn leaning_works_while_the_game_ignores_steps() {
     let pos = Vec3::new(0.0, EYE, 0.0);
     rig.track(Vec3::new(0.3, 1.5, 0.0), Quat::IDENTITY, 0.0, DT);
     let step = rig.pending_step();
-    rig.after_control(0.0, 1, EYE, step);
+    rig.after_control(0.0, 1, EYE, step, false);
     close(rig.root(pos, EYE).transform_point(rig.head), Vec3::new(0.3, EYE, 0.0));
     // The wall is not asked again until the head moves on.
     assert!(rig.pending_step().is_none());
-    rig.after_control(0.0, 1, EYE, None);
+    rig.after_control(0.0, 1, EYE, None, false);
     rig.track(Vec3::new(0.4, 1.5, 0.0), Quat::IDENTITY, 0.0, DT);
     close(rig.pending_step().expect("asked again"), Vec3::new(0.4, 0.0, 0.0));
+}
+
+/// The player really walks a metre into a wall: the room slides, the head stays where the game has
+/// the player, and one step back leaves the wall at once.
+#[test]
+fn the_head_stays_out_of_a_wall() {
+    let mut rig = rig_at(Vec3::new(0.0, 1.5, 0.0), 0.0, 0.7);
+    let pos = Vec3::new(4.0, EYE, 2.0);
+    for i in 1..=10 {
+        rig.track(Vec3::new(0.0, 1.5, -0.1 * i as f32), Quat::IDENTITY, 0.0, DT);
+        let step = rig.pending_step();
+        assert!(step.is_some());
+        rig.after_control(rig.written_yaw, 1, EYE, step, true);
+        close(rig.root(pos, EYE).transform_point(rig.head), pos);
+    }
+    rig.track(Vec3::new(0.0, 1.5, -0.9), Quat::IDENTITY, 0.0, DT);
+    let back = rig.pending_step().expect("free to step back");
+    assert!((back.length() - 0.1 * rig.units_per_metre()).abs() < 1e-4);
 }
 
 #[test]
@@ -269,7 +287,7 @@ fn half_a_step_is_followed_half_way() {
     // A wall lets the part along x through.
     let step = rig.pending_step().expect("a step");
     let pos = Vec3::new(step.x, EYE, 0.0);
-    rig.after_control(rig.written_yaw, 1, EYE, Some(step.with_x(0.0)));
+    rig.after_control(rig.written_yaw, 1, EYE, Some(step.with_x(0.0)), false);
     close(rig.root(pos, EYE).transform_point(rig.head), step.with_y(EYE));
 }
 
@@ -287,7 +305,7 @@ fn entrance_yaw_turns_the_room_not_the_head() {
     let mut rig = rig_at(Vec3::new(0.8, 1.5, 0.5), 0.9, 0.2);
     let head_rot = rig.head_rot;
     // The game puts the player elsewhere, facing 2.0.
-    rig.after_control(2.0, 7, EYE + 0.25, None);
+    rig.after_control(2.0, 7, EYE + 0.25, None, false);
     assert_eq!(rig.head_rot, head_rot);
     assert!(wrap_angle(heading(rig.head_world_rot()) - 2.0).abs() < 1e-5);
     // Eyes sit higher in areas of a larger scale, at once.

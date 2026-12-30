@@ -188,6 +188,9 @@ sensors, clock, strength, winning and losing. The engine has none of its own:
 - `report` in main.rs turns the game's events into messages, sounds and the flash of a shot.
   `messages.rs` decides which text is on screen for how long.
 - What a VR hand points at, and where its laser and the tracer of a rock end, is `Game::ray`.
+  It aims from the hand, unlike the original, which aims from the eyes (the desktop still does).
+- VR does not let the player through walls: a real step into one slides the room along
+  (`Rig::after_control`), and the hand stops at what is between it and the head (`Game::arm_stop`).
 - `script.rs` is `--headless`: a list of inputs that become key presses, so a bot goes through
   the same door as a player. There is no bot at the moment. It must be one of these scripts.
 - `tests.rs` and `checks.rs` (`--smoke*`) check this. A rule that is wrong is fixed in

@@ -430,10 +430,19 @@ impl Rig {
     }
 
     /// Follows what the game did to the player this frame. `left` is the part of the offered step
-    /// it did not do, mesh units.
-    fn after_control(&mut self, player_yaw: f32, area: u8, eye_offset: f32, left: Option<Vec3>) {
+    /// it did not do, mesh units. While the game is `running` a wall refused it: then the room slides
+    /// along, so the head stays outside of the wall however far the player really goes
+    /// (enforceHeadCollision in vr-physics.js). Else the player may look around freely.
+    fn after_control(
+        &mut self,
+        player_yaw: f32,
+        area: u8,
+        eye_offset: f32,
+        left: Option<Vec3>,
+        running: bool,
+    ) {
         if let Some(head) = self.offered.take() {
-            let left = left.unwrap_or_default();
+            let left = left.filter(|_| !running).unwrap_or_default();
             self.anchor = head - yaw_quat(-self.yaw) * left / self.units_per_metre();
             self.refused = (left != Vec3::ZERO).then_some(head);
         }
@@ -555,6 +564,20 @@ fn world_ray(root: &Transform, pose: &Transform) -> (Vec3, Vec3) {
     )
 }
 
+/// Metres between a stopped hand and the wall.
+const HAND_GAP: f32 = 0.02;
+
+/// The place of a hand in the room, or of the wall between it and the head. The real hand goes on;
+/// the one in the game does not follow.
+fn stop_at_wall(play: &crate::Play, root: &Transform, head: Vec3, hand: Vec3) -> Vec3 {
+    let world = |p| crate::play::to_world(root.transform_point(p));
+    let Some((_, far)) = play.game.arm_stop(&play.world, world(head), world(hand)) else {
+        return hand;
+    };
+    let metres = far / 32.0 / root.scale.x;
+    head + (hand - head).normalize_or_zero() * (metres - HAND_GAP).max(0.0)
+}
+
 /// Where a ray meets a panel: panel coordinates with the origin top left, and
 /// the distance along the ray.
 fn panel_hit(panel: &Transform, size: Vec2, origin: Vec3, dir: Vec3) -> Option<(Vec2, f32)> {
@@ -651,6 +674,14 @@ fn drive(
         vr.rig.turn(pad.turn);
     }
     let root = vr.rig.root(player.pos, eye);
+    if vr.menu.is_none() && playing && !play.in_cut() {
+        let head = vr.rig.head;
+        for hand in &mut vr.hands {
+            if let Some(aim) = &mut hand.aim {
+                aim.translation = stop_at_wall(&play, &root, head, aim.translation);
+            }
+        }
+    }
     let aim = vr.hands[main].aim.map(|p| world_ray(&root, &p));
 
     vr.hover = None;
@@ -786,6 +817,7 @@ fn sync_root(
     player: Res<Player>,
     gs: Res<GameState>,
     gd: Res<GameData>,
+    play: Res<crate::Play>,
     intent: Res<ControlIntent>,
     mut look: ResMut<crate::portals::Look>,
     mut root: Query<&mut Transform, With<XrTrackingRoot>>,
@@ -794,7 +826,8 @@ fn sync_root(
         return;
     }
     let eye = crate::eye_offset(&gd, &gs);
-    vr.rig.after_control(player.yaw, gs.current_area, eye, intent.step);
+    let running = !intent.paused && !gs.intro_active && gs.ending.is_none() && !play.in_cut();
+    vr.rig.after_control(player.yaw, gs.current_area, eye, intent.step, running);
     let at = vr.rig.root(player.pos, eye);
     look.head = Some(Transform {
         translation: at.transform_point(vr.rig.head),
