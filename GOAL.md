@@ -142,7 +142,10 @@
 Open:
 1. **Browser build** (`tools/build-web.mjs`, `web/`): it builds, and the page asks for the files, but
    the game itself has NOT been seen running in a browser yet. Run `tools/see-web.mjs` on a machine
-   that is not busy, look at the pictures, and fix what it finds. Then: a web server (never upload
+   that is not busy, look at the pictures, and fix what it finds. A likely cause of the missing
+   picture (not checked here): on Windows the browser translates each shader for Direct3D while the
+   page stands still. PyramidBevy had that, 112 s of it, and solved it in its `web/boot.js` and
+   `tools/web-shaders.mjs`, which link the shaders before Play. Then: a web server (never upload
    the game files), Firefox and Safari. Browser *WebXR* waits for `bevy_webxr`, which does not work
    on Bevy 0.20 yet.
 2. **VR with a headset on**: the native OpenXR build (`--features xr`) has only been checked
