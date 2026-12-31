@@ -11,8 +11,7 @@
   and the hand. Checked with `--render-vr`, never in a real headset or window.
 - **The princess** can be chosen since 2026-12-31 (title and end screen; keys 1 and 2, left or right
   half of the screen, left or right trigger). All four saved routes win in the engine.
-- **Next:** try it in a headset; rerun the tables of locks (`route_solver gates|ways|recheck`) with
-  the tight walls. `FreescapeBlood/tools/parity.sh` compares with a fixed commit of this repo
+- **Next:** try it in a headset. `FreescapeBlood/tools/parity.sh` compares with a fixed commit of this repo
   (`BEVY=`); its `rust-dump` copies functions of main.rs by name and must follow when that is moved.
 
 ## Earlier milestone: M7 graphics parity from source (turn 91: parity-metoden kodificeret i AGENTS.md; ground-pair source-afledt)
@@ -167,6 +166,14 @@ Done:
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### 2026-12-31 — the tables of locks measured again with tight walls
+
+- `gates 0`, `ways 0|1|2`, `recheck 0|1|2`, then `recheck` of every open row with
+  `ROUTE_FINE=15,19,20,23,24,53,103`, and `docs`. The extra deeds given to them are every deed the old
+  tables name. The three heroes run at once, each with its own `ROUTE_JSON`: about two hours in all.
+- 59 rows are not settled (62 before). No way through a wall is needed: all four routes still win.
+- Without the fine grid 53:16 and 53:24 looked necessary; with it they are not. Always do that pass.
 
 ### 2026-12-31 — the princess can be played
 

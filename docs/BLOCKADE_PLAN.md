@@ -87,8 +87,8 @@ trigger og hvilket areal. Genereret fra data: `docs/blockades.md`, `.json`, `.ht
   færdig rute. Den finder ikke selv vej i motoren.
 
 Mangler:
-- Tabellerne over låse og alternativer (`gates`, `ways`, `recheck`) er målt før `keep_out` og kan
-  indeholde veje gennem en væg. De skal køres om (timer). 62 rækker er "ikke afgjort".
+- Tabellerne over låse og alternativer (`gates`, `ways`, `recheck`) er målt om 2026-12-31 med
+  `keep_out`. 59 rækker er "ikke afgjort"; det er ikke et nej.
 - Intet er prøvet i det originale DOS-spil eller side om side med ScummVM.
 
 ## Regler for arbejdet
