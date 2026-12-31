@@ -1112,7 +1112,7 @@ fn main() {
             let base = if hero == "hatch" { HashSet::new() } else { hatch_shut() };
             let value = match part {
                 "recheck" => {
-                    let path = root().join("docs/blockades.json");
+                    let path = json_path();
                     let all: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
                     let mut ways = all[format!("ways_{hero}")].clone();
                     recheck(&g, princess, &mut ways, &others, &base);
@@ -1127,9 +1127,13 @@ fn main() {
     }
 }
 
+fn json_path() -> PathBuf {
+    std::env::var("ROUTE_JSON").map_or(root().join("docs/blockades.json"), PathBuf::from)
+}
+
 /// Put a part into docs/blockades.json, or into the file named by ROUTE_JSON.
 fn save(part: &str, value: Value) {
-    let path = std::env::var("ROUTE_JSON").map_or(root().join("docs/blockades.json"), PathBuf::from);
+    let path = json_path();
     let mut all: Map<String, Value> =
         std::fs::read(&path).ok().and_then(|f| serde_json::from_slice(&f).ok()).unwrap_or_default();
     all.insert(part.into(), value);

@@ -70,7 +70,7 @@ try {
   programs.sort((a, b) => b[0] - a[0]);
   console.log(`${((Date.now() - pressed) / 1000).toFixed(1)} s from Play to the title; ${programs.length} shader programs took ${(programs.reduce((n, [ms]) => n + ms, 0) / 1000).toFixed(1)} s, the slowest: ${programs.slice(0, 6).map(([ms, l]) => `${ms} ms (${l.join('+')} letters)`).join(', ')}`);
   await see('2-title');
-  await page.keyboard.press('Space');
+  await page.keyboard.press('Digit2');
   await wait(1); await see('3-start');
   await page.mouse.click(width / 2, height / 2);
   await wait(0.5);
