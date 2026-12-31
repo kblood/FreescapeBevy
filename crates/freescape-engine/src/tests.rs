@@ -647,11 +647,11 @@ fn riddle_messages_join_multiline() {
 #[test]
 fn status_line_formats_cm_strings() {
     let gd = load_game_data();
-    assert_eq!(status_line(&gd.strings, 0, 0, 16, 0), "0 KEYS COLLECTED · 0000000 · STRONG · 0 DESTROYED");
-    assert!(status_line(&gd.strings, 3, 12345, -5, 7).starts_with("3 KEYS COLLECTED · 0012345 ·"));
+    assert_eq!(status_line(&gd.strings, 0, 0, 16, 0), "0 KEYS COLLECTED | 0000000 | STRONG | 0 DESTROYED");
+    assert!(status_line(&gd.strings, 3, 12345, -5, 7).starts_with("3 KEYS COLLECTED | 0012345 |"));
     assert!(status_line(&gd.strings, 3, 12345, 99, 7).contains("HERCULEAN"));
     // Without strings there is still a line
-    assert_eq!(status_line(&[], 2, 500, 16, 1), "2 KEYS COLLECTED · 0000500 · ? · 1 DESTROYED");
+    assert_eq!(status_line(&[], 2, 500, 16, 1), "2 KEYS COLLECTED | 0000500 | ? | 1 DESTROYED");
 }
 
 /// A whole game from the start to the way out of area 74, played with a player's inputs. The

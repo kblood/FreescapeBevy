@@ -5,7 +5,7 @@
 use bevy::asset::RenderAssetUsages;
 use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
-use freescape_data::{FObject, map_ega_color, world_coord};
+use freescape_data::{FObject, map_ega_color};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use super::doorway;
@@ -21,8 +21,8 @@ const GROUND: u32 = 4;
 const SKIN: u32 = 8;
 /// Filled with the sky colour of the room.
 const SKY: u32 = 16;
-/// Face of a closed solid.
-const SOLID: u32 = 32;
+/// Seen from one side only, as all but lines and the ground.
+const ONE_WAY: u32 = 32;
 /// Two colours in a fine checker.
 const DITHER: u32 = 64;
 /// Coloured trigger in front of the black panel that is its real opening.
@@ -45,6 +45,12 @@ pub fn palette_colours() -> [Vec4; 48] {
     })
 }
 
+/// Towards the side a triangle is seen from: closed solids and one-way sides are wound clockwise.
+fn normal(v: [[f32; 3]; 3]) -> Vec3 {
+    let [a, b, c] = v.map(Vec3::from);
+    (c - a).cross(b - a).normalize_or_zero()
+}
+
 #[derive(Default)]
 struct Builder {
     positions: Vec<[f32; 3]>,
@@ -56,9 +62,7 @@ struct Builder {
 impl Builder {
     /// `colour` and `second` index the shader's palette.
     fn push(&mut self, v: [[f32; 3]; 3], colour: u32, second: u32, flags: u32) {
-        let [a, b, c] = v.map(Vec3::from);
-        // Closed solids are wound clockwise from outside.
-        let n = (c - a).cross(b - a).normalize_or_zero();
+        let n = normal(v);
         let m = n.abs();
         for p in v {
             self.positions.push(p);
@@ -145,34 +149,33 @@ pub fn area_mesh(
         .ok()
         .map(|v| v.split(',').filter_map(|x| x.trim().parse().ok()).collect());
     let scale = hdr.scale;
-    let wc = |raw: u8| (world_coord(raw, scale) / 32.0) as f32;
-    let centre = {
-        let (mut mn, mut mx) = (Vec3::MAX, Vec3::MIN);
-        for o in &ad.render_objects {
-            let (lo, hi) = doorway::raw_box(o, scale, [0.0; 3]);
-            mn = mn.min(lo);
-            mx = mx.max(hi);
-        }
-        (mn + mx) / 2.0
-    };
     let trimmed = doorway::doorway_boxes(gs, ad, scale, deltas);
 
     // Triangles grouped by primary colour; the order of the groups decides
     // which of two coplanar faces shows (the later one).
     let mut groups: Vec<Vec<(geom::Tri, u32)>> = vec![Vec::new(); 16];
+    // Flat objects drawn so far: axis and box.
+    let mut plates: Vec<(usize, Vec3, Vec3)> = Vec::new();
     for o in &ad.render_objects {
         if only.as_ref().is_some_and(|ids| !ids.contains(&o.id)) || !doorway::is_shown(gs, ad, o) {
             continue;
         }
         let delta = deltas.get(&o.id).copied().unwrap_or_default();
-        // Flat upright quads sit exactly on wall faces and would flicker: push
-        // them 2 cm away from the area centre. Horizontal plates stay, the
-        // ground fill lies below them.
-        let thin = (0..3).find(|&a| o.size_units[a] == 0).filter(|&a| a != 1);
-        let nudge = thin.map(|ax| {
-            let at = wc(o.pos_units[ax]) * if ax == 2 { -1.0 } else { 1.0 };
-            (ax, if at >= centre[ax] { 0.02 } else { -0.02 })
-        });
+        // Flat objects sit exactly on the faces of walls and tables and would flicker, or vanish:
+        // lift each side 2 cm towards those who see it, and a little more on top of an earlier
+        // one, as a coat of arms on its banner.
+        let thin = (0..3).find(|&a| o.size_units[a] == 0);
+        let mut lift = 0.02f32;
+        if let Some(ax) = thin {
+            let (lo, hi) = doorway::raw_box(o, scale, delta);
+            let below = plates.iter().filter(|(axis, a, b)| {
+                *axis == ax
+                    && (a[ax] - lo[ax]).abs() < 1e-3
+                    && (0..3).all(|i| i == ax || (a[i] < hi[i] - 1e-4 && b[i] > lo[i] + 1e-4))
+            });
+            lift += 0.004 * below.count() as f32;
+            plates.push((ax, lo, hi));
+        }
         let flat = matches!(o.obj_type, 3 | 11..=14) && o.size_units[1] != 0;
         let trim = o.obj_type != 1 && {
             let (lo, hi) = doorway::raw_box(o, scale, delta);
@@ -180,8 +183,12 @@ pub fn area_mesh(
             trimmed.iter().any(|&(a, b)| (hi.cmpge(a - slack) & lo.cmple(b + slack)).all())
         };
         for mut t in object_tris(gd, ad, o, delta) {
-            if let Some((ax, by)) = nudge {
-                t.v.iter_mut().for_each(|v| v[ax] += by);
+            if let Some(ax) = thin.filter(|_| t.one_way) {
+                let out = normal(t.v)[ax];
+                // Outdoors nothing goes down into the ground, which lies just below the lowest.
+                if ax != 1 || out > 0.0 || !matches!(ad.area_id, 1 | 2) {
+                    t.v.iter_mut().for_each(|v| v[ax] += lift.copysign(out));
+                }
             }
             let black = t.colour == 0 && t.colour2 == 0;
             let mut flags = 0;
@@ -195,8 +202,8 @@ pub fn area_mesh(
             {
                 flags |= SKIN;
             }
-            if t.cube || t.pyramid {
-                flags |= SOLID;
+            if t.cube || t.pyramid || t.one_way {
+                flags |= ONE_WAY;
             }
             if lenders.contains(&o.id) {
                 flags |= LENDER;
@@ -211,7 +218,7 @@ pub fn area_mesh(
         // Dithered faces first, by second colour; within each solids first.
         let mut layers: BTreeMap<(bool, u8, u8), Vec<(geom::Tri, u32)>> = BTreeMap::new();
         for (t, flags) in tris {
-            layers.entry((t.colour2 == 0, t.colour2, kind(&t))).or_default().push((t, flags));
+            layers.entry((t.colour2 == t.colour, t.colour2, kind(&t))).or_default().push((t, flags));
         }
         for ((plain, second, _), tris) in layers {
             for (t, flags) in tris {

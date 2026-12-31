@@ -8,6 +8,7 @@
 
 pub mod apertures;
 pub mod bin_img;
+pub mod panel;
 pub mod cell_movement;
 pub mod connections;
 pub mod dos_db;

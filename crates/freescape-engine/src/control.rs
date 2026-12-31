@@ -43,6 +43,6 @@ pub fn controls_hint(intent: &ControlIntent) -> &'static str {
     if intent.active {
         "Left stick: walk (grip: run)\nRight stick: turn\nRight trigger: shoot   B: use\nX: crawl / walk / run   Y: menu"
     } else {
-        "WASD: go · CLICK: capture mouse (look) · LMB: shoot · F: use · C: crawl · SHIFT: walk/run · ESC: release"
+        "WASD: go | CLICK: capture mouse (look) | LMB: shoot | F: use | C: crawl | SHIFT: walk/run | ESC: release"
     }
 }

@@ -354,6 +354,8 @@ impl Play {
         gs.keys = g.keys().len();
         gs.score = g.score();
         gs.spirits = g.spirits_killed();
+        gs.spirits_at = g.spirits_position();
+        gs.ticks = g.ticks();
         player.pos = self.eyes();
         if let Some(cut) = self.cuts.front() {
             [player.yaw, player.pitch] = cut.view;

@@ -19,6 +19,7 @@ use bevy::{
     ecs::schedule::common_conditions::not,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowResolution},
 };
+use flat::FlatMaterial;
 use freescape_data::rules::{Ending, Gait, GameEvent};
 use freescape_data::{
     CastleDb, Condition, FObject, ObjState, parse_area_objects, parse_dos_db, parse_fcl,
@@ -32,9 +33,11 @@ use std::collections::{HashMap, HashSet};
 mod checks;
 mod control;
 mod files;
+mod flat;
 mod geom;
 mod messages;
 mod palette;
+mod panel;
 mod play;
 mod portals;
 #[cfg(not(target_family = "wasm"))]
@@ -158,7 +161,7 @@ fn tick_crosshair_flash(
 fn spawn_shot_tracer(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
+    materials: &mut Assets<FlatMaterial>,
     origin: Vec3,
     dir: Vec3,
     dist: f32,
@@ -211,12 +214,7 @@ fn spawn_shot_tracer(
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 36]);
     commands.spawn((
         Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::srgb(TRACER_COLOR[0], TRACER_COLOR[1], TRACER_COLOR[2]),
-            unlit: true,
-            cull_mode: None,
-            ..default()
-        })),
+        MeshMaterial3d(materials.add(FlatMaterial::new(Color::srgb_from_array(TRACER_COLOR)))),
         Transform::from_xyz(0.0, 0.0, 0.0),
         Tracer { remaining: lifetime },
     ));
@@ -227,7 +225,7 @@ fn spawn_shot_tracer(
 fn warm_up_tracer(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<FlatMaterial>>,
 ) {
     let mesh = Mesh::new(
         bevy::render::render_resource::PrimitiveTopology::TriangleList,
@@ -237,11 +235,7 @@ fn warm_up_tracer(
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; 3]);
     commands.spawn((
         Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            unlit: true,
-            cull_mode: None,
-            ..default()
-        })),
+        MeshMaterial3d(materials.add(FlatMaterial::new(Color::WHITE))),
         bevy::camera::visibility::NoFrustumCulling,
     ));
 }
@@ -250,8 +244,8 @@ fn warm_up_tracer(
 fn tick_tracers(
     mut commands: Commands,
     time: Res<Time>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut q: Query<(Entity, &mut Tracer, &MeshMaterial3d<StandardMaterial>)>,
+    mut materials: ResMut<Assets<FlatMaterial>>,
+    mut q: Query<(Entity, &mut Tracer, &MeshMaterial3d<FlatMaterial>)>,
 ) {
     let dt = time.delta_secs();
     for (e, mut tr, mat) in &mut q {
@@ -265,14 +259,17 @@ fn tick_tracers(
             // 0.20 does not publicly re-export AlphaMode, so darken
             // toward black — reads as a fade on the dark EGA scenes.
             let a = (tr.remaining / TRACER_LIFE).clamp(0.0, 1.0);
-            m.base_color = Color::srgb(
-                TRACER_COLOR[0] * a, TRACER_COLOR[1] * a, TRACER_COLOR[2] * a);
+            m.color = Color::srgb(
+                TRACER_COLOR[0] * a, TRACER_COLOR[1] * a, TRACER_COLOR[2] * a).to_linear();
         }
     }
 }
 
 #[derive(Component)]
 struct MainCam;
+
+/// Height of the middle of the view, in percent of the window: rows 31 to 152 of 200.
+const VIEW_MIDDLE: f32 = (31.0 + 152.0) / 4.0;
 
 #[derive(Component)]
 struct BorderCam;
@@ -342,6 +339,10 @@ struct GameState {
     score: i32,
     /// Spirits destroyed.
     spirits: i32,
+    /// Where the marker of the spirits is; at 64 the game is lost.
+    spirits_at: i32,
+    /// Clock of the rules, 50 a second.
+    ticks: u32,
     gait: Gait,
     crawling: bool,
     /// A ghost haunts the current area.
@@ -371,6 +372,8 @@ impl GameState {
             keys: 0,
             score: 0,
             spirits: 0,
+            spirits_at: 0,
+            ticks: 0,
             gait: Gait::Run,
             crawling: false,
             under_fire: false,
@@ -720,7 +723,7 @@ fn border_overlay_ui(mut commands: Commands, asset_server: Res<AssetServer>) {
 fn spawn_border_meshes(
     commands: &mut Commands,
     meshes: &mut ResMut<Assets<Mesh>>,
-    materials: &mut ResMut<Assets<StandardMaterial>>,
+    materials: &mut ResMut<Assets<FlatMaterial>>,
     cam: Entity,
     aspect: f32,
 ) {
@@ -792,7 +795,7 @@ fn spawn_border_meshes(
     let hh = (75f32.to_radians() / 2.0).tan();
     let hw = hh * aspect;
     // Horizontal runs of equal opaque colour, bucketed per palette colour so
-    // each bucket is one unlit StandardMaterial (bevy 0.20 has no ColorMaterial
+    // each bucket is one FlatMaterial (bevy 0.20 has no ColorMaterial
     // and the UI image path mis-renders alpha; turn 20).
     let mut buckets: HashMap<[u8; 3], Vec<[f32; 3]>> = HashMap::new();
     // Turn 23 diagnostic: FREESCAPE_BORDER_ROWS="a-b" limits decoded rows.
@@ -874,16 +877,7 @@ fn spawn_border_meshes(
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, chunk.to_vec())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; nv]);
-        let mat = StandardMaterial {
-            base_color: Color::srgb(
-                col[0] as f32 / 255.0,
-                col[1] as f32 / 255.0,
-                col[2] as f32 / 255.0,
-            ),
-            unlit: true,
-            cull_mode: None,
-            ..default()
-        };
+        let mat = FlatMaterial::new(Color::srgb_u8(col[0], col[1], col[2]));
         commands.spawn((
             BorderOverlay,
             Mesh3d(meshes.add(mesh)),
@@ -898,7 +892,7 @@ fn spawn_border_meshes(
 fn setup(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<FlatMaterial>>,
     script: Option<Res<script::Script>>,
     windows: Single<&Window, With<PrimaryWindow>>,
 ) {
@@ -989,7 +983,6 @@ fn setup(
             // Flat-shaded EGA palette must reach the screen untonemapped.
             bevy::core_pipeline::tonemapping::Tonemapping::None,
             bevy::camera::visibility::RenderLayers::layer(0),
-            bevy::ui::IsDefaultUiCamera,
         MainCam,
         Transform::from_translation(start),
     )).id();
@@ -1022,6 +1015,8 @@ fn setup(
         bevy::core_pipeline::tonemapping::Tonemapping::None,
         bevy::camera::visibility::RenderLayers::layer(1),
         BorderCam,
+        // The last one to draw: what an earlier camera has of texts does not reach the window.
+        bevy::ui::IsDefaultUiCamera,
         // Inherits the main camera's transform (border quads are in
         // camera space); no follow system needed.
         bevy::prelude::ChildOf(cam_ent),
@@ -1077,48 +1072,23 @@ fn setup(
         .with_children(|p| {
             p.spawn((
                 Text::new(""),
-                TextFont { font_size: FontSize::Px(20.0), ..default() },
+                TextFont { font_size: FontSize::Vh(2.5), ..default() },
                 TextColor(Color::WHITE),
                 TextShadow::default(),
                 Visibility::Hidden,
                 StatusText,
             ));
         });
-    // P2 widgets (turn 23): strength bar (backing + fill) and area name,
-    // placed over the bottom-panel region (panel art lands there once P1
-    // renders). Deterministic bevy_ui boxes, unlike the border overlay.
-    commands.spawn((
-        Node {
-            position_type: PositionType::Absolute,
-top: bevy::ui::px(576.0), // Turn 59: bottom panel (measured from scummvm_spawn.png)
-left: bevy::ui::px(544.0),
-width: bevy::ui::px(256.0),
-height: bevy::ui::px(36.0),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
-    ));
-    commands.spawn((
-        StrengthFill,
-        Node {
-            position_type: PositionType::Absolute,
-top: bevy::ui::px(578.0),
-left: bevy::ui::px(546.0),
-width: bevy::ui::px(252.0),
-height: bevy::ui::px(32.0),
-            ..default()
-        },
-        BackgroundColor(Color::srgba(0.0, 0.667, 0.0, 0.9)),
-    ));
+    // Only without the game's own letters.
     commands
         .spawn((Node {
             position_type: PositionType::Absolute,
             // ScummVM drawBorder backRect (97, 181, 232, 190) in 320x200,
-            // scaled to the 1280x720 window.
-            top: bevy::ui::px(651.6),
-            left: bevy::ui::px(388.0),
-            width: bevy::ui::px(540.0),
-            height: bevy::ui::px(32.4),
+            // in parts of the window.
+            top: bevy::ui::percent(90.5),
+            left: bevy::ui::percent(30.3),
+            width: bevy::ui::percent(42.2),
+            height: bevy::ui::percent(4.5),
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
             ..default()
@@ -1135,26 +1105,27 @@ height: bevy::ui::px(32.0),
         .with_children(|p| {
             p.spawn((
                 Text::new(""),
-                TextFont { font_size: FontSize::Px(24.0), ..default() },
-                TextColor(Color::srgb(82.0 / 255.0, 1.0, 82.0 / 255.0)),
+                TextFont { font_size: FontSize::Vh(3.0), ..default() },
+                TextColor(Color::srgb_u8(82, 255, 82)),
                 TextShadow::default(),
                 AreaNameText,
             ));
         });
-    // Message line: bottom centre band, hidden until a message fires.
+    // Messages too long for the line of the panel: at the bottom of the view.
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
-            bottom: bevy::ui::px(12.0),
-            left: bevy::ui::px(0.0),
-            right: bevy::ui::px(0.0),
+            bottom: bevy::ui::percent(25.5),
+            left: bevy::ui::percent(14.0),
+            right: bevy::ui::percent(14.0),
             justify_content: JustifyContent::Center,
             ..default()
         })
         .with_children(|p| {
             p.spawn((
                 Text::new(""),
-                TextFont { font_size: FontSize::Px(26.0), ..default() },
+                TextFont { font_size: FontSize::Vh(2.75), ..default() },
+                TextLayout::justify(Justify::Center),
                 TextColor(Color::WHITE),
                 TextShadow::default(),
                 Visibility::Hidden,
@@ -1162,7 +1133,7 @@ height: bevy::ui::px(32.0),
             ));
         });
 
-    // Crosshair (JS index.html:41-58 parity): a centred '+' from two thin
+    // Crosshair (JS index.html:41-58 parity): in the middle of the view, a '+' from two thin
     // #ffd066 bars (20×2 px and 2×20 px) at 95% opacity. Spawned BEFORE
     // the intro backdrop so the plate covers it during the intro; once the
     // backdrop hides it reads as the aiming mark in play. The CSS black
@@ -1175,7 +1146,7 @@ height: bevy::ui::px(32.0),
         Node {
             position_type: PositionType::Absolute,
             left: bevy::ui::Val::Percent(50.0),
-            top: bevy::ui::Val::Percent(50.0),
+            top: bevy::ui::Val::Percent(VIEW_MIDDLE),
             width: bevy::ui::Val::Px(20.0),
             height: bevy::ui::Val::Px(2.0),
             margin: UiRect {
@@ -1192,7 +1163,7 @@ height: bevy::ui::px(32.0),
         Node {
             position_type: PositionType::Absolute,
             left: bevy::ui::Val::Percent(50.0),
-            top: bevy::ui::Val::Percent(50.0),
+            top: bevy::ui::Val::Percent(VIEW_MIDDLE),
             width: bevy::ui::Val::Px(2.0),
             height: bevy::ui::Val::Px(20.0),
             margin: UiRect {
@@ -1232,15 +1203,15 @@ height: bevy::ui::px(32.0),
         .with_children(|p| {
             p.spawn((
                 Text::new("CASTLE  MASTER"),
-                TextFont { font_size: FontSize::Px(72.0), ..default() },
+                TextFont { font_size: FontSize::Vh(9.0), ..default() },
                 TextColor(Color::srgb(1.0, 1.0, 0.333)),
                 TextShadow::default(),
                 IntroTitle,
             ));
             p.spawn(Node { margin: UiRect::top(bevy::ui::px(16.0)), ..default() }).with_children(|q| {
                 q.spawn((
-                    Text::new("Freescape Engine  ·  Bevy Port"),
-                    TextFont { font_size: FontSize::Px(24.0), ..default() },
+                    Text::new("Freescape Engine  -  Bevy Port"),
+                    TextFont { font_size: FontSize::Vh(3.0), ..default() },
                     TextColor(Color::srgb(0.667, 0.667, 0.667)),
                     TextShadow::default(),
                     IntroSub,
@@ -1249,7 +1220,7 @@ height: bevy::ui::px(32.0),
             p.spawn(Node { margin: UiRect::top(bevy::ui::px(12.0)), ..default() }).with_children(|q| {
                 q.spawn((
                     Text::new("Originally by Incentive Software, 1990"),
-                    TextFont { font_size: FontSize::Px(20.0), ..default() },
+                    TextFont { font_size: FontSize::Vh(2.5), ..default() },
                     TextColor(Color::srgb(0.533, 0.533, 0.533)),
                     TextShadow::default(),
                     IntroCredit,
@@ -1258,7 +1229,7 @@ height: bevy::ui::px(32.0),
             p.spawn(Node { margin: UiRect::top(bevy::ui::px(160.0)), ..default() }).with_children(|q| {
                 q.spawn((
                     Text::new(""),
-                    TextFont { font_size: FontSize::Px(28.0), ..default() },
+                    TextFont { font_size: FontSize::Vh(3.5), ..default() },
                     TextColor(Color::srgb(1.0, 0.933, 0.733)),
                     TextShadow::default(),
                     IntroPrompt,
@@ -1397,13 +1368,10 @@ struct IntroBackdrop;
 /// HUD message entity marker (Text2d line at the bottom centre).
 #[derive(Component)]
 struct HudText;
-/// Persistent status line marker (keys · score · strength · spirits):
-/// "<keys> · <score %07d> · <strength tier> · <spirits destroyed>", top centre.
+/// Persistent status line marker (keys, score, strength, spirits):
+/// "<keys> | <score %07d> | <strength tier> | <spirits destroyed>", top centre.
 #[derive(Component)]
 struct StatusText;
-/// P2: strength-bar fill width node (turn 23).
-#[derive(Component)]
-struct StrengthFill;
 /// P2: area-name text (turn 23).
 #[derive(Component)]
 struct AreaNameText;
@@ -1469,7 +1437,7 @@ fn intro_visibility(
 fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits: i32) -> String {
     let tier = ((shield.max(0).min(24) as usize) / 6).min(4);
     format!(
-        "{} · {:07} · {} · {}",
+        "{} | {:07} | {} | {}",
         strings
             .get(141)
             .map(|s| s.replace('X', &keys.to_string()).trim().to_string())
@@ -1483,6 +1451,19 @@ fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits
     )
 }
 
+/// Letters that fit into the line of the panel.
+const STRIP: usize = 15;
+/// Number of the text shown while a ghost is near (dos.cpp:453).
+const GHOST_TEXT: usize = 116;
+
+/// A message the way the line of the panel shows it, None when it is empty or too long for it.
+fn strip_text(message: &str) -> Option<String> {
+    let text = message.trim().to_uppercase();
+    let n = text.chars().count();
+    (n > 0 && n <= STRIP && !text.contains('\n'))
+        .then(|| format!("{}{text}", " ".repeat((STRIP - n) / 2)))
+}
+
 /// Area name in the game's own font (dos.cpp:701): glyphs drawn at
 /// (97, 182) in 320x200, 9 px advance, colour (82, 255, 82), as
 /// camera-space quads like the border overlay. Rebuilt only when the
@@ -1491,7 +1472,7 @@ fn status_line(strings: &[String], keys: usize, score: i32, shield: i32, spirits
 fn area_name_font_update(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<FlatMaterial>>,
     font: Res<GameFont>,
     mut shown: ResMut<AreaNameShown>,
     gs: Res<GameState>,
@@ -1502,8 +1483,13 @@ fn area_name_font_update(
 ) {
     let Some(glyphs) = font.0.as_ref() else { return };
     let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) else { return };
-    let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
-        .unwrap_or_default();
+    // As in dos.cpp:443: a message, a warning of ghosts, or where the player is.
+    let name = match strip_text(gs.messages.text()) {
+        Some(message) => message,
+        None if gs.under_fire => gd.strings.get(GHOST_TEXT).cloned().unwrap_or_default(),
+        None => freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
+            .unwrap_or_default(),
+    };
     if name == shown.0 {
         return;
     }
@@ -1570,12 +1556,7 @@ fn area_name_font_update(
     commands.spawn((
         AreaNameMesh,
         Mesh3d(meshes.add(bg_mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color: Color::BLACK,
-            unlit: true,
-            cull_mode: None,
-            ..default()
-        })),
+        MeshMaterial3d(materials.add(FlatMaterial::new(Color::BLACK))),
         bevy::camera::visibility::RenderLayers::layer(1),
         bevy::prelude::ChildOf(*cam),
     ));
@@ -1589,12 +1570,7 @@ fn area_name_font_update(
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, verts)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; nv]);
-    let mat = StandardMaterial {
-        base_color: Color::srgb(82.0 / 255.0, 1.0, 82.0 / 255.0),
-        unlit: true,
-        cull_mode: None,
-        ..default()
-    };
+    let mat = FlatMaterial::new(Color::srgb_u8(82, 255, 82));
     commands.spawn((
         AreaNameMesh,
         Mesh3d(meshes.add(mesh)),
@@ -1604,34 +1580,22 @@ fn area_name_font_update(
     ));
 }
 
-/// P2 (turn 23): strength-bar fill + area name in their own system, so no
-/// system ever holds two &mut Text params (bevy B0001 conflict).
-fn p2_widgets_update(
-    mut fill_q: Query<&mut Node, With<StrengthFill>>,
+/// The name of the area without the game's own letters (CME.EXE).
+fn area_name_fallback(
     mut name_q: Query<&mut Text, With<AreaNameText>>,
     font: Res<GameFont>,
     gs: Res<GameState>,
     gd: Res<GameData>,
 ) {
-    // Strength bar fill proportional to the shield tier (0..24).
-    let (left, most) = gs.strength;
-    let ratio = left.clamp(0, most) as f32 / most.max(1) as f32;
-    let w = 4.0 + 248.0 * ratio;
-    for mut n in fill_q.iter_mut() {
-        n.width = bevy::ui::px(w);
+    if font.0.is_some() {
+        return;
     }
-    // Area name from the game text table (AreaHeader::name_index).
-    // area_name_font_update handles it with the game's own font when
-    // CME.EXE is available; the bevy_ui text is only the fallback.
-    if font.0.is_none() {
-        if let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) {
-        let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
-            .unwrap_or_default();
-        for mut t in name_q.iter_mut() {
-            if t.0 != name {
-                t.0 = name.clone();
-            }
-        }
+    let Some(a) = gd.db.areas.iter().find(|a| a.area_id == gs.current_area) else { return };
+    let name = freescape_data::resolve_area_name(&gd.strings, gs.current_area, a.name_index)
+        .unwrap_or_default();
+    for mut t in name_q.iter_mut() {
+        if t.0 != name {
+            t.0 = name.clone();
         }
     }
 }
@@ -1821,7 +1785,7 @@ fn player_control(
     (mut commands, mut meshes, mut materials): (
         Commands,
         ResMut<Assets<Mesh>>,
-        ResMut<Assets<StandardMaterial>>,
+        ResMut<Assets<FlatMaterial>>,
     ),
     gd: Res<GameData>,
     mut play: ResMut<Play>,
@@ -1935,7 +1899,6 @@ fn player_control(
 fn place_camera(
     gs: Res<GameState>,
     player: Res<Player>,
-    time: Res<Time>,
     mut cam_q: Query<(&mut Transform, &mut Camera), With<MainCam>>,
     mut told: Local<u32>,
 ) {
@@ -1961,14 +1924,16 @@ fn place_camera(
         *told += 1;
         println!("CAMDBG pos={:?} yaw_deg={} pitch={}", t.translation, player.yaw.to_degrees(), player.pitch);
     }
-    // Haunted areas keep the under-fire background and shake the view (JS applyShake 0.4); the
-    // original's flicker at 5-10 Hz is left out on purpose.
+    // Haunted areas keep the under-fire background; the original's flicker at 5-10 Hz is left out
+    // on purpose.
     let [r, g, b] = if gs.under_fire { ad.under_fire_bg } else { ad.sky };
     cam.clear_color = ClearColorConfig::Custom(Color::srgb(r, g, b));
+    // They also shake the picture by up to 5 pixels each way, ten times a second (castle.cpp:2244).
+    // Turning the eye does the same at every scale; moving it went through the walls of small rooms.
     if gs.under_fire {
-        let jitter = |k: f32| ((time.elapsed_secs() * 61.0 + k).sin() * 43758.547).fract() - 0.5;
-        t.translation.x += jitter(1.0) * 0.8;
-        t.translation.z += jitter(7.3) * 0.8;
+        const PIXEL: f32 = 0.0045;
+        let jitter = |k: f32| (((gs.ticks / 5) as f32 + k).sin() * 43758.547).fract() * 5.0 * PIXEL;
+        t.rotation *= Quat::from_euler(EulerRot::YXZ, jitter(1.0), jitter(7.3), 0.0);
     }
 }
 
@@ -2058,6 +2023,7 @@ fn debug_poses(
 fn hud_message_update(
     mut text_q: Query<(&mut Text, &mut Visibility), With<HudText>>,
     mut gs: ResMut<GameState>,
+    font: Res<GameFont>,
     intent: Res<control::ControlIntent>,
     time: Res<Time>,
 ) {
@@ -2065,6 +2031,8 @@ fn hud_message_update(
         gs.messages.tick(time.delta_secs());
     }
     let text = gs.messages.text();
+    // The line of the panel shows the short ones.
+    let text = if font.0.is_some() && strip_text(text).is_some() { "" } else { text };
     for (mut t, mut vis) in text_q.iter_mut() {
         if t.0 != text {
             t.0 = text.to_string();
@@ -2188,8 +2156,8 @@ fn main() {
 /// Everything of the game that does not depend on how the app is shown.
 fn add_game(app: &mut App) {
     app.init_resource::<control::ControlIntent>();
-    app.add_plugins(portals::WorldPlugin);
-    app.add_systems(Startup, (setup, border_overlay_ui, warm_up_tracer))
+    app.add_plugins((flat::FlatPlugin, portals::WorldPlugin));
+    app.add_systems(Startup, (setup, border_overlay_ui, warm_up_tracer, panel::load))
         .add_systems(
             Update,
             (
@@ -2205,7 +2173,8 @@ fn add_game(app: &mut App) {
                 version_title,
                 hud_message_update,
                 status_update,
-                p2_widgets_update,
+                area_name_fallback,
+                panel::update,
                 area_name_font_update,
             ),
         )
@@ -2245,23 +2214,27 @@ fn add_game(app: &mut App) {
 fn diag_screenshot_trigger(
     mut commands: Commands,
     play: Res<Play>,
-    time: Res<Time>,
+    (time, real, mut clock): (Res<Time>, Res<Time<Real>>, ResMut<Time<Virtual>>),
+    mut stopped: Local<Option<f32>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<FlatMaterial>>,
     cam_q: Query<&Transform, With<MainCam>>,
 ) {
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     static DONE: AtomicBool = AtomicBool::new(false);
-    // Step-based capture (spotcap): wall-clock delay and frame counts are
-    // both non-deterministic in group-step count (shader-compile eats
-    // variable startup time), so FREESCAPE_DIAG_STEPS=N triggers after N
-    // executed group-step ticks — matching ScummVM's frame-30 dump
-    // (_ticks/10 = 3 steps).
+    // FREESCAPE_DIAG_STEPS=N stops the game's clock after N group steps (ScummVM's picture of
+    // frame 30 is taken after 3) and takes the picture 2 s later, when the pipelines are ready.
     let due = match std::env::var("FREESCAPE_DIAG_STEPS")
         .ok()
         .and_then(|v| v.parse::<u32>().ok())
     {
-        Some(n) => play.game.ticks() / 10 >= n,
+        Some(n) => {
+            if play.game.ticks() / 10 >= n && stopped.is_none() {
+                clock.pause();
+                *stopped = Some(real.elapsed_secs());
+            }
+            stopped.is_some_and(|at| real.elapsed_secs() > at + 2.0)
+        }
         None => {
             let delay: f32 = std::env::var("FREESCAPE_DIAG_DELAY")
                 .ok()

@@ -20,10 +20,9 @@ const TRIM: u32 = 2u;
 const GROUND: u32 = 4u;
 const SKIN: u32 = 8u;
 const SKY: u32 = 16u;
-const SOLID: u32 = 32u;
+const ONE_WAY: u32 = 32u;
 const DITHER: u32 = 64u;
 const LENDER: u32 = 128u;
-const STIPPLE: u32 = 16u;
 
 /// One unit of the original game.
 const UNIT: f32 = 0.03125;
@@ -150,6 +149,10 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     let flags = u32(round(in.uv_b.y));
     var out: FragmentOutput;
 
+    if (flags & ONE_WAY) != 0u && dot(in.world_normal, in.world_position.xyz - view.world_position) > 0.0 {
+        discard;
+    }
+
     @if(PORTALS) {
         let eye = view.world_position;
         let ndc = frag_coord_to_ndc(vec4<f32>(in.position.xy, 1.0, 1.0));
@@ -170,10 +173,8 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
             if beyond < nearest {
                 discard;
             }
-            // Never seen from inside the room: black outer skins and the
-            // inside of solids cut open by the doorway plane.
-            if (flags & SKIN) != 0u
-                || ((flags & SOLID) != 0u && dot(in.world_normal, dir) > 0.0) {
+            // Never seen from inside the room: black outer skins.
+            if (flags & SKIN) != 0u {
                 discard;
             }
             // Most of a room is out of sight: leave before the costly part.
@@ -236,11 +237,8 @@ fn fragment(in: VertexOutput) -> FragmentOutput {
     if (flags & GROUND) != 0u {
         out.color = ground_checker(in, width, a, b);
     } else if (flags & DITHER) != 0u {
-        // Two by two cells: first, stippled second / second, stippled first.
         let cell = vec2<u32>(fract(in.uv) * 2.0);
-        let plain = select(code % 64u, code / 64u - STIPPLE, cell.y == 1u);
-        let stippled = select(code / 64u, code % 64u + STIPPLE, cell.y == 1u);
-        out.color = world.palette[select(plain, stippled, cell.x == 1u)];
+        out.color = select(a, b, cell.x != cell.y);
     }
     return out;
 }

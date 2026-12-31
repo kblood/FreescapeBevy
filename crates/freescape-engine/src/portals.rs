@@ -153,7 +153,7 @@ impl Material for WorldMaterial {
         _: &MeshVertexBufferLayoutRef,
         key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        // Faces show from both sides.
+        // The shader leaves out the sides that are not seen.
         descriptor.primitive.cull_mode = None;
         if key.bind_group_data.portals
             && let Some(fragment) = &mut descriptor.fragment

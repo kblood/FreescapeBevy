@@ -236,7 +236,7 @@ killing; or build aside with `--target-dir target/fixbuild`.
   faces +z_raw (flipped world), so our_yaw = scummvm_heading + 90.
   The camera heading is _yaw/_pitch via updateCamera() - setting _rotation
   alone is yaw-blind (the headless captures proved it).
-  Also found: ScummVM culls backfaces, we render with cull_mode None - a
+  Also found: ScummVM culls backfaces, we rendered with cull_mode None (until 2026-12-31) - a
   spot placed INSIDE a slab (the old gate spot) can therefore never match
   between engines; test spots must stand in open space.
 - ScummVM test spots arrive via env `FREESCAPE_SPOT_DATA="x,y,z,yaw"` (our
@@ -468,6 +468,17 @@ equivalent. (Turn 91: this method found the hard-coded area-2 ground
 pair, disproved the aspect-1.2 and pyramid-culling hypotheses, and
 traced a tinygl stipple-colour quirk through ScummVM's own source.)
 
+### 0. The fast way (2026-12-31): compare all rooms at once
+- `cargo build -p freescape-engine --no-default-features`, then `tools/compare-rooms.sh <out>
+  [area:entrance ...]`. No window, no sound; result.txt has the worst first, sheet_N.png the pictures.
+- `FREESCAPE_DIAG_STEPS=N` stops the game clock after N group steps. Use 3: that is where ScummVM's
+  headless picture (frame 30) stands. With 12, animations are compared at different moments.
+- What we know of the drawing: solids show only their front (ScummVM culls); each side of a solid has
+  its own colour pair, colours[0] towards smaller raw x/y/z; a pair of two equal colours is plain, not
+  a checker; colour 0 is not drawn. A flat object is lifted 2 cm off its wall towards the viewer.
+- Border, panel and texts are drawn by `BorderCam`, not by `MainCam`. A new UI root needs nothing;
+  a new camera must not become the default UI camera.
+
 ### 1. Measure first, name the dominant surface
 - Capture both engines at the same entrance (`FREESCAPE_ENTRANCE_LOAD`,
   `tools/spotcap.sh --spot <name>`). Compute view-crop diff (240x120)
@@ -524,7 +535,7 @@ traced a tinygl stipple-colour quirk through ScummVM's own source.)
   at a time (DZ 0/-1/-2/+1/+2) and record the metric for each.
 - A/B test hypotheses (culling flags, FOV/aspect, winding flips) and
   REVERT what does not improve the metric. Turn 91: pyramid-Front and
-  cube-Front both measured worse; aspect 1.2 improved the view-crop
+  cube-Front both measured worse (only because our winding was wrong; fixed since); aspect 1.2 improved the view-crop
   but worsened full-frame — a measurement artifact, reverted.
 
 ### 5. Source-derived fixes only

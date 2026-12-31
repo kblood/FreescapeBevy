@@ -140,20 +140,13 @@
 
 ### Next steps
 Open:
-1. **Browser build** (`tools/build-web.mjs`, `web/`): it builds, and the page asks for the files, but
-   the game itself has NOT been seen running in a browser yet. Run `tools/see-web.mjs` on a machine
-   that is not busy, look at the pictures, and fix what it finds. A likely cause of the missing
-   picture (not checked here): on Windows the browser translates each shader for Direct3D while the
-   page stands still. PyramidBevy had that, 112 s of it, and solved it in its `web/boot.js` and
-   `tools/web-shaders.mjs`, which link the shaders before Play. Then: a web server (never upload
-   the game files), Firefox and Safari. Browser *WebXR* waits for `bevy_webxr`, which does not work
-   on Bevy 0.20 yet.
+1. **Browser build**: seen running in Chrome on Windows 2026-12-31 (shaders 0.9 s, 56 pictures/s;
+   `tools/see-web.mjs`). Left: a web server (never upload the game files), Firefox and Safari.
+   Browser *WebXR* waits for `bevy_webxr`, which does not work on Bevy 0.20 yet.
 2. **VR with a headset on**: the native OpenXR build (`--features xr`) has only been checked
    without one (`--smoke-xr`, `--render-vr`).
-3. **Picture details**: back faces of tower 8:2, water plate of gate 1:18, framing of hall 2:7,
-   the ground's secondary colour (see the status line at the top).
-
 Done:
+- [x] Picture details: all rooms compared with ScummVM (`tools/compare-rooms.sh`), 2026-12-31.
 - [x] Bevy render path and view through doorways (docs/portals-plan.md).
 - [x] VM refinement: SOUND, SPFX, cinematic GOTO, riddles.
 - [x] Collision (`solidBox`, zero-thickness axes, global walls): no longer a question. The engine's
@@ -172,6 +165,21 @@ Done:
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### 2026-12-31 — browser seen running, every room compared with ScummVM
+
+- Browser: Bevy's standard shader took 6.6 s to translate on Windows, so the game now has small
+  materials of its own (`flat.rs`, `portals/world.wesl`). It starts and plays in Chrome.
+- `tools/compare-rooms.sh` puts 102 rooms beside ScummVM without a window. Mean difference in the view
+  went from 14.33 % to 9.99 %. The 16 worst were looked at; what is left is listed in the script.
+- Faults found and fixed: signs, arrows and door panels sunk into walls; four colours on hay; solids
+  drawn from inside; texts invisible since e2db2c8; the haunted shake moved the eye through walls in
+  small rooms (now it turns the camera, as castle.cpp:2244); coats of arms (6:2) and coffin (99:1)
+  missing; pyramid colours on the wrong sides; corridors 85-92 brown for grey; lines too thick (77:1).
+- 74:1 is not in the list: arriving there wins the game. 78:2 looks up on purpose (CME.EXE).
+- An early try started an old release binary and opened a real window. Use only a fresh build.
+- Checks: `cargo test --workspace`, all `--smoke*`, `--render-portals`, `--smoke-xr`, `--render-vr`.
+  The browser build was not rebuilt after the last geometry fixes.
 
 ### 2026-12-30 — browserudgave bygget, endnu ikke set koere (Next steps 5)
 

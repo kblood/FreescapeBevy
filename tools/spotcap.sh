@@ -83,7 +83,7 @@ for name in $names; do
     if [ "$ENGINE" = "ours" ] || [ "$ENGINE" = "both" ]; then
       ( cd "$ROOT" \
         && FREESCAPE_NO_INTRO=1 FREESCAPE_DIAG=1 FREESCAPE_SHOT_QUIT=1 \
-           FREESCAPE_DIAG_STEPS=12 FREESCAPE_WINDOW="320,200" \
+           FREESCAPE_DIAG_STEPS=3 FREESCAPE_WINDOW="320,200" \
            FREESCAPE_ENTRANCE_LOAD="$ent" \
            "$OURS_EXE" > /tmp/spotcap_ours.log 2>&1 )
       if [ -f "$ROOT/shots/diag.bmp" ]; then

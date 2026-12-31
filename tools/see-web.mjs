@@ -26,6 +26,21 @@ try {
   const page = await browser.newPage();
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) { bad++; console.log('error', m.text().slice(0, 600)); } });
   page.on('pageerror', (e) => { if (!String(e).includes('control flow')) { bad++; console.log('pageerror', String(e).slice(0, 600)); } });
+  // On Windows the browser translates every shader for Direct3D while the page stands still.
+  const programs = [];
+  await page.exposeFunction('gotProgram', (ms, letters) => programs.push([ms, letters]));
+  await page.evaluateOnNewDocument(() => {
+    const p = WebGL2RenderingContext.prototype, { linkProgram, getProgramParameter } = p, begun = new Map();
+    p.linkProgram = function (program) {
+      begun.set(program, this.getAttachedShaders(program).map((s) => this.getShaderSource(s).length));
+      linkProgram.call(this, program);
+    };
+    p.getProgramParameter = function (program, what) {
+      const t = performance.now(), r = getProgramParameter.call(this, program, what);
+      if (what === this.LINK_STATUS && begun.has(program)) { window.gotProgram(Math.round(performance.now() - t), begun.get(program)); begun.delete(program); }
+      return r;
+    };
+  });
   const see = async (name) => { await page.screenshot({ path: join(out, `${name}.png`) }); console.log(`${((Date.now() - start) / 1000).toFixed(1)} s`, name); };
   page.setDefaultTimeout(300e3);
   // On a busy machine the game gets few pictures a second: wait for those as well, not only for the clock.
@@ -49,14 +64,19 @@ try {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await shown('go');
   check('the files are kept for the next visit', await page.$eval('#ask', (e) => e.hidden));
+  const pressed = Date.now();
   await page.click('#go');
-  await wait(6); await see('2-title');
+  await wait(6);
+  programs.sort((a, b) => b[0] - a[0]);
+  console.log(`${((Date.now() - pressed) / 1000).toFixed(1)} s from Play to the title; ${programs.length} shader programs took ${(programs.reduce((n, [ms]) => n + ms, 0) / 1000).toFixed(1)} s, the slowest: ${programs.slice(0, 6).map(([ms, l]) => `${ms} ms (${l.join('+')} letters)`).join(', ')}`);
+  await see('2-title');
   await page.keyboard.press('Space');
   await wait(1); await see('3-start');
   await page.mouse.click(width / 2, height / 2);
   await wait(0.5);
   check('a click takes the mouse', await page.evaluate(() => !!document.pointerLockElement));
-  await page.keyboard.down('KeyW'); await wait(3); await page.keyboard.up('KeyW'); await see('4-walked');
+  // Not longer: 2.7 s straight ahead ends in the moat.
+  await page.keyboard.down('KeyW'); await wait(1.5); await page.keyboard.up('KeyW'); await see('4-walked');
   await page.mouse.move(width / 2 + 300, height / 2, { steps: 10 }); await wait(0.5); await see('5-turned');
   await page.mouse.down(); await wait(0.05); await see('6-threw'); await page.mouse.up();
   const fps = await page.evaluate(() => new Promise((go) => { let n = 0; const t = performance.now(); const f = () => { n++; const d = performance.now() - t; d < 3000 ? requestAnimationFrame(f) : go(n * 1000 / d); }; requestAnimationFrame(f); }));

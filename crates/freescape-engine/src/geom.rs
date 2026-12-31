@@ -16,16 +16,18 @@ use freescape_data::{FObject, world_coord};
 pub struct Tri {
     pub v: [[f32; 3]; 3],
     pub colour: u8,
-    /// Second dither colour (ScummVM _colorPair): 0 = flat face. When set,
-    /// `colour` is the primary EGA index and this is the secondary.
+    /// Second colour of the checker (ScummVM _colorPair), black too; the same as `colour` on a
+    /// plain face.
     pub colour2: u8,
     /// True for cube (type 1) faces: after the uniform winding flip they
     /// are outward and render with Face::Front culling.
     pub cube: bool,
     /// True for pyramid (types 4-9) faces: also outward after the flip
-    /// (winding_audit), so they cull Face::Front too; polygons and
-    /// rectangles are double-sided in both engines and stay unculled.
+    /// (winding_audit), so they cull Face::Front too.
     pub pyramid: bool,
+    /// One side of a rectangle or polygon: seen only from where it looks clockwise. The other side
+    /// has its own colour, or none and is seen through.
+    pub one_way: bool,
 }
 
 /// All triangles of one area, grouped by EGA colour index (0..=15).
@@ -50,8 +52,8 @@ fn origin_size(o: &FObject, scale: u8) -> ([f32; 3], [f32; 3]) {
 /// A quad as two triangles (v0,v1,v2 + v0,v2,v3), CCW winding as seen from
 /// the direction Freescape/ScummVM renders it.
 fn quad(out: &mut Vec<Tri>, a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], colour: u8) {
-    out.push(Tri { v: [a, b, c], colour, colour2: 0, cube: false, pyramid: false });
-    out.push(Tri { v: [a, c, d], colour, colour2: 0, cube: false, pyramid: false });
+    out.push(Tri { v: [a, b, c], colour, colour2: colour, cube: false, pyramid: false, one_way: false });
+    out.push(Tri { v: [a, c, d], colour, colour2: colour, cube: false, pyramid: false, one_way: false });
 }
 
 /// Cube (type 1): six faces, one colour each, matching ScummVM renderCube.
@@ -88,183 +90,74 @@ fn ord(o: &FObject, i: usize, scale: u8) -> f32 {
     o.ordinates.get(i).map(|v| wc(*v, scale)).unwrap_or(0.0)
 }
 
-/// Pyramids (types 4–9). ScummVM builds 8 vertices: base quad (0–3) on one
-/// face of the box, apex quad (4–7) offset on the opposite side. Faces:
-/// sides 0–3, base 4, apex 5.
-///
-/// NOTE: ordinate interpretation per ScummVM renderPyramid. The ordinate
-/// bytes are raw units in the plane perpendicular to the pyramid direction.
+/// Pyramids (types 4–9), built in the original's own frame as ScummVM's renderPyramid does (base
+/// 0-3, top 4-7; sides, base, top), and mirrored in z at the end, which leaves each colour on its
+/// side. The mirror also turns the winding, so the corners are taken backwards.
 fn pyramid(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
-    let first = out.len();
-    let ([ox, oy, oz], [sx, sy, sz]) = origin_size(o, scale);
-    let x1 = ox + sx;
-    let y1 = oy + sy;
-    let z1 = oz + sz;
-
-    // World-Z flip parity (JS flipZAxisCM): north/south apex pyramids swap
-    // type — 8 (base on the min-z face) becomes 9 and vice versa — so the
-    // apex still points along the same physical CM direction in the flipped
-    // frame. The JS side does exactly this swap, plus a colors[0] <->
-    // colors[2] swap (the renderer's side-index convention renumbers the
-    // +/-Y faces; see the colour buffer below).
-    let t = match o.obj_type {
-        8 => 9,
-        9 => 8,
-        t => t,
-    };
-    // JS flipZAxisCM mirrors the top-quad Z ordinates for types 4-7 within
-    // the box, SIMULTANEOUSLY (JS uses temp vars): ord[1] = sz - ord[3],
-    // ord[3] = sz - ord[1]. The swap restores the ord[1]=back / ord[3]=front
-    // edge convention the renderer's side numbering assumes; mirroring alone
-    // twists sides 0/2 into non-planar quads (the JS field notes' "wrong
-    // base shape" reports for well tops, wizard roofs, hay-barn lean-tos).
-    // The type check is POST-swap: original 8/9 are now 9/8 and skip it.
-    let szw = wc(o.size_units[2], scale);
-    let mirror = (4..=7).contains(&t) && o.ordinates.len() >= 4;
-    let om = |i: usize| -> f32 {
-        if mirror {
-            match i {
-                1 => szw - ord(o, 3, scale),
-                3 => szw - ord(o, 1, scale),
-                _ => ord(o, i, scale),
-            }
-        } else {
-            ord(o, i, scale)
-        }
-    };
-
-    // Base quad vertices 0–3 and apex vertices 4–7, per ScummVM type switch.
-    // All six types: base on one side, apex rectangle on the other.
-    let (base, apex): ([[f32; 3]; 4], [[f32; 3]; 4]) = match t {
-        4 => {
-            // East: base on x=ox plane, apex at x=x1 with (y,z) from ordinates
-            (
-                [[ox, oy, oz], [ox, oy, z1], [ox, y1, z1], [ox, y1, oz]],
-                [
-                    [x1, oy + om(0), oz + om(3)],
-                    [x1, oy + om(2), oz + om(3)],
-                    [x1, oy + om(2), oz + om(1)],
-                    [x1, oy + om(0), oz + om(1)],
-                ],
-            )
-        }
-        5 => {
-            // West: base on x=x1, apex at x=ox
-            (
-                [[x1, oy, oz], [x1, y1, oz], [x1, y1, z1], [x1, oy, z1]],
-                [
-                    [ox, oy + om(0), oz + om(1)],
-                    [ox, oy + om(2), oz + om(1)],
-                    [ox, oy + om(2), oz + om(3)],
-                    [ox, oy + om(0), oz + om(3)],
-                ],
-            )
-        }
-        6 => {
-            // Up: base on y=oy, apex at y=y1
-            (
-                [[ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1]],
-                [
-                    [ox + om(0), y1, oz + om(1)],
-                    [ox + om(2), y1, oz + om(1)],
-                    [ox + om(2), y1, oz + om(3)],
-                    [ox + om(0), y1, oz + om(3)],
-                ],
-            )
-        }
-        7 => {
-            // Down: base on y=y1, apex at y=oy
-            (
-                [[x1, y1, oz], [ox, y1, oz], [ox, y1, z1], [x1, y1, z1]],
-                [
-                    [ox + om(2), oy, oz + om(1)],
-                    [ox + om(0), oy, oz + om(1)],
-                    [ox + om(0), oy, oz + om(3)],
-                    [ox + om(2), oy, oz + om(3)],
-                ],
-            )
-        }
-        8 => {
-            // North: base on z=oz, apex at z=z1
-            (
-                [[ox, y1, oz], [x1, y1, oz], [x1, oy, oz], [ox, oy, oz]],
-                [
-                    [ox + om(0), oy + om(3), z1],
-                    [ox + om(2), oy + om(3), z1],
-                    [ox + om(2), oy + om(1), z1],
-                    [ox + om(0), oy + om(1), z1],
-                ],
-            )
-        }
-        9 => {
-            // South: base on z=z1, apex at z=oz
-            (
-                [[ox, oy, z1], [x1, oy, z1], [x1, y1, z1], [ox, y1, z1]],
-                [
-                    [ox + om(0), oy + om(1), oz],
-                    [ox + om(2), oy + om(1), oz],
-                    [ox + om(2), oy + om(3), oz],
-                    [ox + om(0), oy + om(3), oz],
-                ],
-            )
-        }
+    let at = o.pos_units.map(|r| wc(r, scale));
+    let [sx, sy, sz] = o.size_units.map(|r| wc(r, scale));
+    let [a, b, c, d] = [0, 1, 2, 3].map(|i| ord(o, i, scale));
+    let corners = match o.obj_type {
+        4 => [
+            [0.0, 0.0, sz], [0.0, sy, sz], [0.0, sy, 0.0], [0.0, 0.0, 0.0],
+            [sx, a, d], [sx, c, d], [sx, c, b], [sx, a, b],
+        ],
+        5 => [
+            [sx, 0.0, 0.0], [sx, sy, 0.0], [sx, sy, sz], [sx, 0.0, sz],
+            [0.0, a, b], [0.0, c, b], [0.0, c, d], [0.0, a, d],
+        ],
+        6 => [
+            [0.0, 0.0, 0.0], [sx, 0.0, 0.0], [sx, 0.0, sz], [0.0, 0.0, sz],
+            [a, sy, b], [c, sy, b], [c, sy, d], [a, sy, d],
+        ],
+        7 => [
+            [sx, sy, 0.0], [0.0, sy, 0.0], [0.0, sy, sz], [sx, sy, sz],
+            [c, 0.0, b], [a, 0.0, b], [a, 0.0, d], [c, 0.0, d],
+        ],
+        8 => [
+            [0.0, sy, 0.0], [sx, sy, 0.0], [sx, 0.0, 0.0], [0.0, 0.0, 0.0],
+            [a, d, sz], [c, d, sz], [c, b, sz], [a, b, sz],
+        ],
+        9 => [
+            [0.0, 0.0, sz], [sx, 0.0, sz], [sx, sy, sz], [0.0, sy, sz],
+            [a, b, 0.0], [c, b, 0.0], [c, d, 0.0], [a, d, 0.0],
+        ],
         _ => return,
     };
-
-    // World-Z flip parity: for the ORIGINAL N/S pyramids (8/9) JS swaps
-    // colors[0] <-> colors[2] — after the type swap the renderer's side-index
-    // convention renumbers the +/-Y faces, and the swap keeps the artist's
-    // "top face colour" on the +Y face.
-    let mut cbuf = [0u8; 6];
-    for (i, v) in o.colors.iter().enumerate().take(6) {
-        cbuf[i] = *v;
+    let v = corners.map(|p| [at[0] + p[0], at[1] + p[1], -(at[2] + p[2])]);
+    let faces = [[4, 5, 1, 0], [5, 6, 2, 1], [6, 7, 3, 2], [7, 4, 0, 3], [0, 1, 2, 3], [7, 6, 5, 4]];
+    let first = out.len();
+    for (face, &colour) in faces.iter().zip(&o.colors) {
+        let [a, b, c, d] = face.map(|i: usize| v[i]);
+        quad(out, d, c, b, a, colour);
     }
-    if o.obj_type == 8 || o.obj_type == 9 {
-        cbuf.swap(0, 2);
-    }
-    let c = &cbuf;
-    let (b, a) = (base, apex);
-    // Four sloped sides, each connecting base edge i → apex edge i.
-    for i in 0..4 {
-        let j = (i + 1) % 4;
-        quad(out, a[i], a[j], b[j], b[i], c[i]);
-    }
-    // colours[4]: base quad
-    quad(out, b[0], b[1], b[2], b[3], c[4]);
-    // colours[5]: apex quad
-    quad(out, a[3], a[2], a[1], a[0], c[5]);
     for t in &mut out[first..] {
         t.pyramid = true;
     }
 }
 
 /// Rectangle (type 3): a flat plane. The zero-size axis picks the plane.
-/// Two-sided: colours[0] front, colours[1] back.
+/// Each side has its own colour (ScummVM renderRectangle): colours[0] shows towards the smaller
+/// x, y or z of the original, colours[1] towards the larger. Our z runs the other way.
 fn rectangle(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
+    let first = out.len();
     let ([ox, oy, oz], [sx, sy, sz]) = origin_size(o, scale);
     let x1 = ox + sx;
     let y1 = oy + sy;
     let z1 = oz + sz;
     let (c0, c1) = (o.colors[0], *o.colors.get(1).unwrap_or(&o.colors[0]));
-    if sx == 0.0 {
-        // YZ plane
-        quad(out, [ox, oy, oz], [ox, oy, z1], [ox, y1, z1], [ox, y1, oz], c0);
-        quad(out, [ox, y1, oz], [ox, y1, z1], [ox, oy, z1], [ox, oy, oz], c1);
+    // Towards the smaller x, y or z of ours.
+    let (q, below, above) = if sx == 0.0 {
+        ([[ox, oy, oz], [ox, oy, z1], [ox, y1, z1], [ox, y1, oz]], c0, c1)
     } else if sy == 0.0 {
-        // XZ plane (floor/ceiling). ScummVM renderRectangle draws both
-        // faces coplanar with opposite winding and face-culls, so from
-        // above the i==1 quad (colours[1]) is the visible one - the
-        // area-1 water plate shows blue (colours[1]=14 -> EGA blue),
-        // not black (colours[0]). Our unculled quads resolve by draw
-        // order (first wins at equal depth), and the first quad is the
-        // up-facing one after build_area's flip, so colours[1] must go
-        // on the first quad (turn 93).
-        quad(out, [ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1], c1);
-        quad(out, [ox, oy, z1], [x1, oy, z1], [x1, oy, oz], [ox, oy, z1], c0);
+        ([[ox, oy, oz], [x1, oy, oz], [x1, oy, z1], [ox, oy, z1]], c0, c1)
     } else {
-        // XY plane
-        quad(out, [ox, oy, oz], [ox, y1, oz], [x1, y1, oz], [x1, oy, oz], c0);
-        quad(out, [x1, oy, oz], [x1, y1, oz], [ox, y1, oz], [ox, oy, oz], c1);
+        ([[ox, oy, oz], [ox, y1, oz], [x1, y1, oz], [x1, oy, oz]], c1, c0)
+    };
+    quad(out, q[0], q[1], q[2], q[3], below);
+    quad(out, q[3], q[2], q[1], q[0], above);
+    for t in &mut out[first..] {
+        t.one_way = true;
     }
 }
 
@@ -272,6 +165,7 @@ fn rectangle(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
 /// in metres after scaling). Fan-triangulated from vertex 0.
 /// Line (10) is two-sided like a rectangle: colours[0]/colours[1].
 fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
+    let first = out.len();
     let n = o.ordinates.len() / 3;
     if n < 2 {
         return;
@@ -288,39 +182,36 @@ fn polygon(out: &mut Vec<Tri>, o: &FObject, scale: u8) {
             ]
         })
         .collect();
-    // Line (type 10) with exactly two ordinates: a fan needs >= 3 vertices,
-    // so extrude the segment into a thin quad along the zero-thickness axis
-    // (size_units == 0, else x). Without this the drawbridge frame bars
-    // (ids 21/22 — the stage-2 "open gate" look) rendered as NOTHING: the
-    // plaque shot hid panel 19 and the user saw the gate simply vanish
-    // (turn 16 playtest).
-    let mut verts = verts;
-    if verts.len() == 2 {
-        let ax = o.size_units.iter().position(|s| *s == 0).unwrap_or(0);
-        // Chain diameter parity: JS vr-render.js renders type-10 lines (the
-        // drawbridge CHAINS, ids 21/22) as a TubeGeometry with tubeRad 1
-        // game unit ~ 7 cm thick; 1 m = 8.26 world units here, so 7 cm
-        // = 0.58. The first extrusion used 2.0 (~24 cm) and read as
-        // "too wide chains" in playtest (turn 16).
-        let w = 0.58f32;
-        let (v0, v1) = (verts[0], verts[1]);
-        let mut v0w = v0;
-        let mut v1w = v1;
-        v0w[ax] += w;
-        v1w[ax] += w;
-        verts = vec![v0, v0w, v1w, v1];
+    // A line is one pixel wide in the original. Here: two crossed strips, 0.4 of a cell wide,
+    // so that it is seen from every side and has the same look in rooms of every scale.
+    if let [from, to] = verts[..] {
+        let along = [0, 1, 2].map(|i| (to[i] - from[i]).abs());
+        let longest = (0..3).max_by(|&i, &j| along[i].total_cmp(&along[j])).unwrap_or(0);
+        for ax in (0..3).filter(|&ax| ax != longest) {
+            let by = |mut p: [f32; 3], d: f32| {
+                p[ax] += d / scale.max(1) as f32;
+                p
+            };
+            let (a, b, c, d) = (by(from, -0.2), by(from, 0.2), by(to, 0.2), by(to, -0.2));
+            quad(out, a, b, c, d, o.colors[0]);
+            quad(out, d, c, b, a, *o.colors.get(1).unwrap_or(&o.colors[0]));
+        }
+        return;
     }
     let c0 = o.colors[0];
     let c1 = *o.colors.get(1).unwrap_or(&o.colors[0]);
     // Front fan
     for i in 1..verts.len() - 1 {
-        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0, colour2: 0, cube: false, pyramid: false });
+        out.push(Tri { v: [verts[0], verts[i], verts[i + 1]], colour: c0, colour2: c0, cube: false, pyramid: false, one_way: false });
     }
     // Back fan (reversed winding), two-sided objects only when a 2nd colour exists
-    if o.obj_type == 10 || o.colors.len() > 1 {
+    if o.colors.len() > 1 {
         for i in 1..verts.len() - 1 {
-            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1, colour2: 0, cube: false, pyramid: false });
+            out.push(Tri { v: [verts[0], verts[i + 1], verts[i]], colour: c1, colour2: c1, cube: false, pyramid: false, one_way: false });
         }
+    }
+    for t in &mut out[first..] {
+        t.one_way = true;
     }
 }
 
@@ -386,12 +277,13 @@ pub fn build_area(
                     colour2: secondary,
                     cube: t.cube,
                     pyramid: t.pyramid,
+                    one_way: t.one_way,
                 });
                 continue;
             }
         }
         let mc = freescape_data::spfx_lookup(remaps, mapped(t.colour, color_map));
-        groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: 0, cube: t.cube, pyramid: t.pyramid });
+        groups[(mc as usize) % 16].push(Tri { v: [t.v[0], t.v[2], t.v[1]], colour: mc, colour2: mc, cube: t.cube, pyramid: t.pyramid, one_way: t.one_way });
     }
 }
 
@@ -461,6 +353,73 @@ mod winding_audit {
         let cube = mk(1, [10, 10, 10], [4, 4, 4], vec![1, 2, 3, 4, 5, 6], vec![]);
         // Clockwise from outside, so Face::Front is the side to cull.
         assert_eq!(counts(&cube), (0, 12));
+    }
+
+    /// The direction a triangle is seen from.
+    fn seen_from(t: &Tri) -> [f32; 3] {
+        let [a, b, c] = t.v;
+        let (e, f) = ([0, 1, 2].map(|i| c[i] - a[i]), [0, 1, 2].map(|i| b[i] - a[i]));
+        [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
+    }
+
+    /// Each colour with the direction it is seen from.
+    fn sides(o: &FObject) -> Vec<(u8, [f32; 3])> {
+        let mut groups: Vec<Vec<Tri>> = vec![Vec::new(); 16];
+        build_area(&mut groups, o, 1, &[], [0.0; 3], None, &[]);
+        let mut all: Vec<_> = groups
+            .iter()
+            .flatten()
+            .map(|t| {
+                assert!(t.one_way);
+                (t.colour, seen_from(t).map(|x| if x == 0.0 { 0.0 } else { x.signum() }))
+            })
+            .collect();
+        all.sort_by_key(|(c, _)| *c);
+        all.dedup();
+        all
+    }
+
+    #[test]
+    fn each_side_of_a_flat_object_has_its_own_colour() {
+        let (one, two) = (1, 2);
+        let rect = |size| sides(&mk(3, [10, 10, 10], size, vec![1, 2], vec![]));
+        assert_eq!(rect([0, 4, 4]), [(one, [-1.0, 0.0, 0.0]), (two, [1.0, 0.0, 0.0])]);
+        assert_eq!(rect([4, 0, 4]), [(one, [0.0, -1.0, 0.0]), (two, [0.0, 1.0, 0.0])]);
+        assert_eq!(rect([4, 4, 0]), [(one, [0.0, 0.0, 1.0]), (two, [0.0, 0.0, -1.0])]);
+        let polygon = mk(12, [1, 1, 5], [4, 4, 0], vec![1, 2], vec![1, 1, 5, 5, 1, 5, 5, 5, 5, 1, 5, 5]);
+        assert_eq!(sides(&polygon), [(one, [0.0, 0.0, 1.0]), (two, [0.0, 0.0, -1.0])]);
+        // Without a colour a side is seen through.
+        assert_eq!(sides(&mk(3, [10, 10, 10], [0, 4, 4], vec![0, 2], vec![])), [(two, [1.0, 0.0, 0.0])]);
+    }
+
+    /// Every pyramid shows its six colours where the original does, all of them outwards.
+    #[test]
+    fn pyramid_colours_are_on_their_sides() {
+        // Axis and direction of sides 0-3, base and top in the original's frame.
+        type Sides = [(usize, f32); 6];
+        let (x, y, z) = (0, 1, 2);
+        let all: [(u8, Sides); 6] = [
+            (4, [(z, 1.0), (y, 1.0), (z, -1.0), (y, -1.0), (x, -1.0), (x, 1.0)]),
+            (5, [(z, -1.0), (y, 1.0), (z, 1.0), (y, -1.0), (x, 1.0), (x, -1.0)]),
+            (6, [(z, -1.0), (x, 1.0), (z, 1.0), (x, -1.0), (y, -1.0), (y, 1.0)]),
+            (7, [(z, -1.0), (x, -1.0), (z, 1.0), (x, 1.0), (y, 1.0), (y, -1.0)]),
+            (8, [(y, 1.0), (x, 1.0), (y, -1.0), (x, -1.0), (z, -1.0), (z, 1.0)]),
+            (9, [(y, -1.0), (x, 1.0), (y, 1.0), (x, -1.0), (z, 1.0), (z, -1.0)]),
+        ];
+        for (kind, order) in all {
+            let o = mk(kind, [10, 10, 10], [9, 9, 9], vec![1, 2, 3, 4, 5, 6], vec![1, 1, 8, 8]);
+            let mut groups: Vec<Vec<Tri>> = vec![Vec::new(); 16];
+            build_area(&mut groups, &o, 1, &[], [0.0; 3], None, &[]);
+            for (i, (axis, way)) in order.into_iter().enumerate() {
+                assert_eq!(groups[i + 1].len(), 2, "type {kind} colour {i}");
+                for t in &groups[i + 1] {
+                    let n = seen_from(t);
+                    let way = if axis == 2 { -way } else { way };
+                    let largest = n.iter().fold(0.0f32, |m, v| m.max(v.abs()));
+                    assert!(n[axis] * way > 0.99 * largest, "type {kind} colour {i}: {n:?}");
+                }
+            }
+        }
     }
 
     #[test]
