@@ -74,6 +74,9 @@ pub fn menu_row(uv: Vec2) -> Option<usize> {
     (row < MENU.len() && y - row as f32 * ROW_STEP <= ROW_HEIGHT).then_some(row)
 }
 
+/// On the title and at the end.
+const CHOICE: &str = "Left trigger: play as the prince\nRight trigger: play as the princess";
+
 /// A text the game state decides.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum Slot {
@@ -189,7 +192,7 @@ fn spawn_screens(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                     p.spawn(text(Slot::Title, 92.0, YELLOW));
                     p.spawn(Node { margin: UiRect::vertical(px(28)), max_width: percent(92), ..default() })
                         .with_child(text(Slot::Body, 38.0, Color::srgb(0.75, 0.75, 0.75)));
-                    p.spawn(Node { height: px(60), ..default() })
+                    p.spawn(Node { height: px(116), ..default() })
                         .with_child(text(Slot::Prompt, 46.0, CREAM));
                     for i in 0..MENU.len() {
                         p.spawn((
@@ -327,13 +330,11 @@ fn slot_text(slot: Slot, vr: &Vr, gs: &GameState, gd: &GameData) -> String {
         Slot::Prompt if gs.intro_active => {
             if gs.intro_elapsed < crate::INTRO_READY_SECS {
                 "loading...".into()
-            } else if (gs.intro_elapsed * 2.0) as i32 % 2 == 0 {
-                "PULL THE TRIGGER TO BEGIN".into()
             } else {
-                String::new()
+                CHOICE.into()
             }
         }
-        Slot::Prompt if vr.ended_for > END_READY => "Pull the trigger to play again".into(),
+        Slot::Prompt if vr.ended_for > END_READY => CHOICE.into(),
         Slot::Prompt => String::new(),
     }
 }

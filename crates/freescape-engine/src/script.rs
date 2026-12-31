@@ -27,6 +27,7 @@
 
 use super::*;
 use bevy::ecs::schedule::SingleThreadedExecutor;
+use bevy::ecs::system::RunSystemOnce;
 use freescape_data::route::{Input, Route};
 use freescape_data::rules::{SHOT_TICKS, TICKS_PER_SECOND};
 use std::collections::VecDeque;
@@ -270,6 +271,16 @@ pub fn frame(app: &mut App) {
     world.clear_trackers();
 }
 
+fn play_as_princess(
+    gd: Res<GameData>,
+    mut play: ResMut<Play>,
+    mut gs: ResMut<GameState>,
+    mut player: ResMut<Player>,
+    mut sfx: ResMut<Sfx>,
+) {
+    restart_game(&mut play, &gd, &mut gs, &mut player, &mut sfx, true);
+}
+
 fn tell(app: &App) {
     let (play, gs) = (app.world().resource::<Play>(), app.world().resource::<GameState>());
     let player = app.world().resource::<Player>();
@@ -302,14 +313,11 @@ pub fn headless() -> i32 {
     let text = std::fs::read_to_string(&inputs).unwrap_or(inputs);
     let is_route = text.starts_with("hero ");
     let steps = if is_route {
-        Route::parse(&text).and_then(|r| match r.princess {
-            true => Err("the engine has no princess to play this route with".to_string()),
-            false => Ok(steps_of(&r)),
-        })
+        Route::parse(&text).map(|r| (steps_of(&r), r.princess))
     } else {
-        parse(&text)
+        parse(&text).map(|steps| (steps, false))
     };
-    let steps = match steps {
+    let (steps, princess) = match steps {
         Ok(steps) => steps,
         Err(e) => {
             eprintln!("--headless: {e}");
@@ -319,6 +327,9 @@ pub fn headless() -> i32 {
     let fps = after("--fps").and_then(|v| v.parse().ok()).filter(|f| (1.0..=1000.0).contains(f)).unwrap_or(60.0);
     let fps = if is_route { TICKS_PER_SECOND as f64 } else { fps };
     let mut app = app(steps, fps);
+    if princess {
+        app.world_mut().run_system_once(play_as_princess).expect("the game is set up");
+    }
     tell(&app);
     let mut begun = usize::MAX;
     let mut rest = (SHOT_TICKS as f64 / 50.0 * fps) as usize + 2;

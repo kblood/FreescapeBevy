@@ -27,10 +27,24 @@ pub struct ControlIntent {
     pub activate: bool,
     /// Crawl, walk or run from now on. The rules may refuse to stand up.
     pub gait: Option<Gait>,
-    /// Dismiss the title plate or leave the end screen.
-    pub confirm: bool,
+    /// Leave the title plate or the end screen for a new game, as the princess (true) or the prince.
+    pub hero: Option<bool>,
     /// Restart the game from the menu.
     pub restart: bool,
+}
+
+/// The hero chosen on the title plate or the end screen. The original has the keys 1 and 2, and
+/// takes a click on the left or the right half of the screen (castle.cpp:2453, 2509). `click` is
+/// how far to the right it was, 0 to 1.
+pub fn chosen_hero(keys: &ButtonInput<KeyCode>, click: Option<f32>, intent: &ControlIntent) -> Option<bool> {
+    let any = |k: [KeyCode; 2]| keys.any_just_pressed(k);
+    if any([KeyCode::Digit1, KeyCode::Numpad1]) {
+        return Some(false);
+    }
+    if any([KeyCode::Digit2, KeyCode::Numpad2]) {
+        return Some(true);
+    }
+    click.map(|x| x > 0.5).or(intent.hero)
 }
 
 /// Run condition for the systems that advance the game world.

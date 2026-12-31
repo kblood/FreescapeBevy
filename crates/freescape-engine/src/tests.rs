@@ -479,11 +479,32 @@ fn restarting_forgets_everything() {
     t.unlock_the_last_door();
     t.gs.areas.get_mut(&62).unwrap().color_remaps.push((1, 2));
     let Table { play, gd, gs, player, sfx } = &mut t;
-    restart_game(play, gd, gs, player, sfx);
+    restart_game(play, gd, gs, player, sfx, false);
     assert_eq!(t.play.game.state_key(), fresh);
     assert_eq!((t.gs.current_area, t.gs.keys), (t.gd.db.start_area, 0));
     assert!(!t.shown(73, 3) && t.shown(73, 15));
     assert!(t.gs.areas[&62].color_remaps.is_empty());
+}
+
+#[test]
+fn the_hero_is_chosen_as_in_the_original() {
+    let hero = |key: Option<KeyCode>, click, hand| {
+        let mut keys = ButtonInput::default();
+        key.into_iter().for_each(|k| keys.press(k));
+        control::chosen_hero(&keys, click, &control::ControlIntent { hero: hand, ..default() })
+    };
+    assert_eq!(hero(None, None, None), None);
+    assert_eq!(hero(Some(KeyCode::KeyW), None, None), None);
+    assert_eq!(hero(Some(KeyCode::Digit1), None, None), Some(false));
+    assert_eq!(hero(Some(KeyCode::Numpad2), None, None), Some(true));
+    assert_eq!((hero(None, Some(0.2), None), hero(None, Some(0.8), None)), (Some(false), Some(true)));
+    assert_eq!(hero(None, None, Some(true)), Some(true));
+
+    let mut t = Table::new();
+    assert!(!t.play.game.is_princess());
+    let Table { play, gd, gs, player, sfx } = &mut t;
+    restart_game(play, gd, gs, player, sfx, true);
+    assert!(t.play.game.is_princess());
 }
 
 #[test]
@@ -798,7 +819,7 @@ fn a_moving_wall_is_drawn_and_hit_where_it_is() {
     let mut t = Table::at(65, 5);
     assert_eq!(t.gs.ending, Some(Ending::Crushed));
     let Table { play, gd, gs, player, sfx } = &mut t;
-    restart_game(play, gd, gs, player, sfx);
+    restart_game(play, gd, gs, player, sfx, false);
     t.play.put(65, 1, None);
     t.stand(38.0, 112.0, 0.0);
     t.look_at(24);

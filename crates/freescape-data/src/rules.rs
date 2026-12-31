@@ -1069,6 +1069,11 @@ impl View<'_> {
 }
 
 impl Game {
+    /// The player is the princess and not the prince.
+    pub fn is_princess(&self) -> bool {
+        self.bit(BIT_PRINCESS as u8)
+    }
+
     /// A new game at the start of the castle (castle.cpp:778-854).
     pub fn new(w: &World, princess: bool) -> Game {
         let mut state = FclState::default();

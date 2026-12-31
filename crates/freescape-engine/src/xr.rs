@@ -739,8 +739,9 @@ fn drive(
     intent.step = vr.rig.pending_step();
     intent.aim = aim;
 
-    let any_trigger = pad.main_trigger || pad.off_trigger;
-    intent.confirm = any_trigger && (gs.intro_active || vr.ended_for > END_READY);
+    // The left hand chooses the prince and the right hand the princess, as they stand on the panel.
+    let (left, right) = if main == 0 { (pad.main_trigger, pad.off_trigger) } else { (pad.off_trigger, pad.main_trigger) };
+    intent.hero = (left || right).then_some(right).filter(|_| gs.intro_active || vr.ended_for > END_READY);
 
     // Letting go counts in the menu too, or the player runs on afterwards.
     if pad.run_hold == Some(false) && gs.gait == Gait::Run || !playing {

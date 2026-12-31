@@ -221,6 +221,10 @@ impl Rehearsal {
         self.run(2);
     }
 
+    fn play(&self) -> &Play {
+        self.app.world().resource::<Play>()
+    }
+
     fn gs(&self) -> &GameState {
         self.app.world().resource::<GameState>()
     }
@@ -429,9 +433,9 @@ pub fn render_vr() -> i32 {
     r.capture("1-title");
     let calibrated = r.vr().rig.calibrated && (r.vr().rig.scale - STAND_EYE / 1.7).abs() < 1e-3;
     r.check(calibrated, "player measured at 1.70 m");
-    r.press(1, trigger, 3);
-    let started = !r.gs().intro_active;
-    r.check(started, "trigger starts the game");
+    r.press(0, trigger, 3);
+    let started = !r.gs().intro_active && !r.play().game.is_princess();
+    r.check(started, "the left trigger starts the game as the prince");
     r.run(20);
     r.capture("2-welcome");
     r.quiet();
@@ -620,8 +624,8 @@ pub fn render_vr() -> i32 {
     r.run(70);
     r.capture("9-end");
     r.press(1, trigger, 2);
-    let restarted = r.gs().ending.is_none();
-    r.check(restarted, "trigger restarts");
+    let restarted = r.gs().ending.is_none() && r.play().game.is_princess();
+    r.check(restarted, "the right trigger starts again as the princess");
     r.run(90);
     r.check_head_on_player("restarted");
 

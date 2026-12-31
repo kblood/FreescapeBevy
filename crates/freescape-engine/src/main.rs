@@ -1229,6 +1229,7 @@ fn setup(
             p.spawn(Node { margin: UiRect::top(bevy::ui::px(160.0)), ..default() }).with_children(|q| {
                 q.spawn((
                     Text::new(""),
+                    TextLayout::justify(Justify::Center),
                     TextFont { font_size: FontSize::Vh(3.5), ..default() },
                     TextColor(Color::srgb(1.0, 0.933, 0.733)),
                     TextShadow::default(),
@@ -1388,7 +1389,7 @@ struct AreaNameShown(pub String);
 struct AreaNameMesh;
 
 /// Intro title-plate tick (JS vr-intro.js updateIntro): elapsed clock +
-/// 1 Hz blinking dismiss prompt ("loading..." before the 2.5 s gate).
+/// the choice of hero ("loading..." before the 2.5 s gate).
 fn intro_update(
     mut gs: ResMut<GameState>,
     mut prompt_q: Query<&mut Text, With<IntroPrompt>>,
@@ -1401,10 +1402,8 @@ fn intro_update(
     if let Ok(mut p) = prompt_q.single_mut() {
         p.0 = if gs.intro_elapsed < INTRO_READY_SECS {
             "loading...".to_string()
-        } else if (gs.intro_elapsed * 2.0).floor() as i32 % 2 == 0 {
-            "CLICK OR PRESS ANY KEY TO BEGIN".to_string()
         } else {
-            String::new()
+            "PLAY AS\n1  PRINCE  |  2  PRINCESS\n(or click left or right)".to_string()
         };
     }
 }
@@ -1724,7 +1723,7 @@ fn report(gd: &GameData, gs: &mut GameState, sfx: &mut Sfx, events: &[GameEvent]
         bank.play(sfx::BUMP);
     }
     if let Some(ending) = ending {
-        gs.messages.push_last(&format!("{}\nR: play again", ending_text(gd, ending)));
+        gs.messages.push_last(&format!("{}\nR: play again  |  1: as the prince  |  2: as the princess", ending_text(gd, ending)));
     }
 }
 
@@ -1759,8 +1758,15 @@ fn play_frame(
 }
 
 /// A new game, as ScummVM starts one after the end screen (freescape.cpp:785-788).
-fn restart_game(play: &mut Play, gd: &GameData, gs: &mut GameState, player: &mut Player, sfx: &mut Sfx) {
-    play.restart(gd);
+fn restart_game(
+    play: &mut Play,
+    gd: &GameData,
+    gs: &mut GameState,
+    player: &mut Player,
+    sfx: &mut Sfx,
+    princess: bool,
+) {
+    play.restart(gd, princess);
     gs.messages.clear();
     gs.obj_states.clear();
     gs.moved.clear();
@@ -1798,25 +1804,34 @@ fn player_control(
     keys: Res<ButtonInput<KeyCode>>,
     mouse_btn: Res<ButtonInput<MouseButton>>,
     motion: Res<AccumulatedMouseMotion>,
-    mut cursor: Single<&mut CursorOptions, With<PrimaryWindow>>,
+    primary: Single<(&Window, &mut CursorOptions), With<PrimaryWindow>>,
     mut standing: Local<Option<Gait>>,
 ) {
-    // The title plate owns the screen until any key or click after INTRO_READY_SECS (JS
-    // attachDesktopDismiss); the game has not begun.
+    let (window, mut cursor) = primary.into_inner();
+    // The title plate owns the screen until a hero is chosen, INTRO_READY_SECS or later; the game
+    // has not begun. Enter and Space begin as the prince.
+    let onward = keys.any_just_pressed([KeyCode::Enter, KeyCode::Space]);
     if gs.intro_active {
-        let pressed = keys.get_just_pressed().next().is_some()
-            || mouse_btn.just_pressed(MouseButton::Left)
-            || intent.confirm;
-        if gs.intro_elapsed >= INTRO_READY_SECS && pressed {
+        let click = mouse_btn
+            .just_pressed(MouseButton::Left)
+            .then(|| window.cursor_position().map_or(0.0, |p| p.x / window.width()));
+        let hero = control::chosen_hero(&keys, click, &intent).or(onward.then_some(false));
+        if let Some(princess) = hero.filter(|_| gs.intro_elapsed >= INTRO_READY_SECS) {
             gs.intro_active = false;
+            // Else the game stands ready already, perhaps in another area.
+            if princess != play.game.is_princess() {
+                restart_game(&mut play, &gd, &mut gs, &mut player, &mut sfx, princess);
+            }
             gs.messages.push("Welcome to Castle Master", Kind::Story);
             gs.messages.push(control::controls_hint(&intent), Kind::Story);
         }
         return;
     }
-    let again = [KeyCode::KeyR, KeyCode::Enter, KeyCode::Space].iter().any(|k| keys.just_pressed(*k));
-    if intent.restart || gs.ending.is_some() && (again || intent.confirm) {
-        restart_game(&mut play, &gd, &mut gs, &mut player, &mut sfx);
+    let again = onward || keys.just_pressed(KeyCode::KeyR);
+    let hero = gs.ending.and_then(|_| control::chosen_hero(&keys, None, &intent));
+    if intent.restart || gs.ending.is_some() && again || hero.is_some() {
+        let princess = hero.unwrap_or(play.game.is_princess());
+        restart_game(&mut play, &gd, &mut gs, &mut player, &mut sfx, princess);
         gs.messages.push(control::controls_hint(&intent), Kind::Story);
         return;
     }

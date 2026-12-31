@@ -111,9 +111,9 @@ impl Play {
         play
     }
 
-    /// A new game.
-    pub fn restart(&mut self, gd: &GameData) {
-        self.game = Game::new(&self.world, false);
+    /// A new game, as the princess or the prince.
+    pub fn restart(&mut self, gd: &GameData, princess: bool) {
+        self.game = Game::new(&self.world, princess);
         self.events = self.game.events().to_vec();
         self.from = self.game.position();
         self.clock = 0.0;

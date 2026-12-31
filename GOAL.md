@@ -9,9 +9,11 @@
   headless by input alone, as the prince and by the hatch.
 - **See-through portals and OpenXR** are in (AGENTS.md). VR aims from the hand; walls stop the head
   and the hand. Checked with `--render-vr`, never in a real headset or window.
-- **Next:** try it in a headset; choose the princess in the engine; rerun the tables of locks
-  (`route_solver gates|ways|recheck`) with the tight walls; `FreescapeBlood/tools/rust-dump` copies
-  functions of main.rs by name and must follow.
+- **The princess** can be chosen since 2026-12-31 (title and end screen; keys 1 and 2, left or right
+  half of the screen, left or right trigger). All four saved routes win in the engine.
+- **Next:** try it in a headset; rerun the tables of locks (`route_solver gates|ways|recheck`) with
+  the tight walls. `FreescapeBlood/tools/parity.sh` compares with a fixed commit of this repo
+  (`BEVY=`); its `rust-dump` copies functions of main.rs by name and must follow when that is moved.
 
 ## Earlier milestone: M7 graphics parity from source (turn 91: parity-metoden kodificeret i AGENTS.md; ground-pair source-afledt)
 
@@ -165,6 +167,14 @@ Done:
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### 2026-12-31 — the princess can be played
+
+- Title and end screen ask for the hero, as castle.cpp:2396 does: 1 or 2, or a click on the left or
+  right half. Enter and Space begin as the prince. In VR the left trigger is the prince, the right one
+  the princess. R and the VR menu's restart keep the hero.
+- `--headless route_princess.txt` plays as the princess and wins, like prince, hatch and edge.
+- Checks: `cargo test --workspace`, all `--smoke*`, `--smoke-xr`, `--render-vr` (title looked at).
 
 ### 2026-12-31 — browser seen running, every room compared with ScummVM
 

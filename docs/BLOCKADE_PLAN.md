@@ -89,7 +89,6 @@ trigger og hvilket areal. Genereret fra data: `docs/blockades.md`, `.json`, `.ht
 Mangler:
 - Tabellerne over låse og alternativer (`gates`, `ways`, `recheck`) er målt før `keep_out` og kan
   indeholde veje gennem en væg. De skal køres om (timer). 62 rækker er "ikke afgjort".
-- Motoren har ingen prinsesse; hendes rute er kun afspillet i reglerne.
 - Intet er prøvet i det originale DOS-spil eller side om side med ScummVM.
 
 ## Regler for arbejdet
