@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// Plays the browser build a little with real keys and mouse, in a headless, silent Chrome, and takes pictures:
+// Plays the browser build a little with real keys and mouse, in a headless, silent browser, and takes pictures:
 //   node tools/see-web.mjs <dir of build-web> <folder with the game's files> <dir for pictures> <module folder with puppeteer-core>
+// BROWSER=firefox or webkit (Safari's engine) takes that instead; the module folder then has playwright-core, with
+// its browsers installed (PLAYWRIGHT_BROWSERS_PATH).
 // Exit 0 = the page asked for the files, kept them for the next visit, and the game ran without an error.
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { extname, join, resolve } from 'node:path';
 const [dir, data, out, modules] = process.argv.slice(2);
-const puppeteer = createRequire(join(resolve(modules), 'x.js'))('puppeteer-core');
+const load = createRequire(join(resolve(modules), 'x.js'));
+const other = process.env.BROWSER;
 const kinds = { '.html': 'text/html', '.js': 'text/javascript' };
 const server = createServer((q, a) => {
   const file = join(resolve(dir), decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
@@ -19,13 +22,25 @@ await new Promise((go) => server.listen(0, '127.0.0.1', go));
 mkdirSync(out, { recursive: true });
 const chrome = process.env.CHROME ?? ['C:/Program Files/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find(existsSync);
 const [width, height] = [1280, 800];
-const browser = await puppeteer.launch({ executablePath: chrome, headless: true, timeout: 300e3, protocolTimeout: 300e3, args: ['--mute-audio', `--window-size=${width},${height}`, '--ignore-gpu-blocklist'], defaultViewport: { width, height } });
+const browser = other
+  ? await load('playwright-core')[other].launch({ headless: true, timeout: 300e3, ...(other === 'firefox' && { firefoxUserPrefs: { 'media.volume_scale': '0.0' } }) })
+  : await load('puppeteer-core').launch({ executablePath: chrome, headless: true, timeout: 300e3, protocolTimeout: 300e3, args: ['--mute-audio', `--window-size=${width},${height}`, '--ignore-gpu-blocklist'], defaultViewport: { width, height } });
 let bad = 0;
 const check = (what, good) => { bad += !good; console.log(good ? 'ok  ' : 'BAD ', what); };
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage(other ? { viewport: { width, height } } : undefined);
+  if (other) { // the names Playwright has for the same things
+    page.evaluateOnNewDocument = (f) => page.addInitScript(f);
+    page.setViewport = (size) => page.setViewportSize(size);
+    // No sound reaches the speakers, also where the browser has no switch for it.
+    await page.addInitScript(() => {
+      if (!window.AudioNode) return; // WebKit on Windows has no sound at all
+      const { connect } = AudioNode.prototype;
+      AudioNode.prototype.connect = function (to, ...rest) { return to instanceof AudioDestinationNode ? to : connect.call(this, to, ...rest); };
+    });
+  }
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) { bad++; console.log('error', m.text().slice(0, 600)); } });
-  page.on('pageerror', (e) => { if (!String(e).includes('control flow')) { bad++; console.log('pageerror', String(e).slice(0, 600)); } });
+  page.on('pageerror', (e) => { if (!/control flow|Pointer lock requires the window to have focus/.test(e)) { bad++; console.log('pageerror', String(e).slice(0, 600)); } });
   // On Windows the browser translates every shader for Direct3D while the page stands still.
   const programs = [];
   await page.exposeFunction('gotProgram', (ms, letters) => programs.push([ms, letters]));
@@ -56,10 +71,11 @@ try {
   await shown('ask');
   await see('1-asks');
   const input = await page.$('#files');
-  await input.uploadFile(join(data, 'CMLE'));
+  const choose = (...files) => (other ? input.setInputFiles(files) : input.uploadFile(...files));
+  await choose(join(data, 'CMLE'));
   await wait(0.5);
   check('one file is not enough', await page.$eval('#words', (e) => e.textContent.includes('CMEDF') && !e.textContent.includes('CMLE')));
-  await input.uploadFile(...['CMEDF', 'CME.EXE', 'CME.DAT'].map((f) => join(data, f)));
+  await choose(...['CMEDF', 'CME.EXE', 'CME.DAT'].map((f) => join(data, f)));
   await shown('go');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await shown('go');
@@ -74,7 +90,9 @@ try {
   await wait(1); await see('3-start');
   await page.mouse.click(width / 2, height / 2);
   await wait(0.5);
-  check('a click takes the mouse', await page.evaluate(() => !!document.pointerLockElement));
+  // A headless WebKit never has the focus, and gives no mouse without it.
+  if (other === 'webkit') console.log('NOT TRIED: a click takes the mouse');
+  else check('a click takes the mouse', await page.evaluate(() => !!document.pointerLockElement));
   // Not longer: 2.7 s straight ahead ends in the moat.
   await page.keyboard.down('KeyW'); await wait(1.5); await page.keyboard.up('KeyW'); await see('4-walked');
   await page.mouse.move(width / 2 + 300, height / 2, { steps: 10 }); await wait(0.5); await see('5-turned');

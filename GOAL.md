@@ -141,8 +141,9 @@
 
 ### Next steps
 Open:
-1. **Browser build**: seen running in Chrome on Windows 2026-12-31 (shaders 0.9 s, 56 pictures/s;
-   `tools/see-web.mjs`). Left: a web server (never upload the game files), Firefox and Safari.
+1. **Browser build**: plays in Chrome, Firefox and WebKit on Windows 2027-01-01 (`tools/see-web.mjs`,
+   `BROWSER=firefox|webkit`). Left: a web server, when the user says yes (never upload the game
+   files), and a real Safari on a Mac or iPad: sound and taking the mouse could not be tried.
    Browser *WebXR* waits for `bevy_webxr`, which does not work on Bevy 0.20 yet.
 2. **VR with a headset on**: the native OpenXR build (`--features xr`) has only been checked
    without one (`--smoke-xr`, `--render-vr`).
@@ -166,6 +167,14 @@ Done:
   `DirectionalLight.shadow_maps_enabled`; `emissive: LinearRgba`
 
 ## Session log (newest first)
+
+### 2027-01-01 — Firefox and WebKit
+
+- `tools/see-web.mjs` takes `BROWSER=firefox` or `webkit` (playwright-core). Same build, same walk:
+  Chrome 56, WebKit 46, Firefox 40-47 pictures/s; shaders 0.5 s in each. Pictures looked at.
+- Found and fixed: in a browser without Web Audio the game stopped at the start (cpal panics). Now
+  it plays on without sound. WebKit on Windows is such a browser.
+- Not tried: taking the mouse in WebKit (headless has no focus there), and sound in any of them.
 
 ### 2026-12-31 — the tables of locks measured again with tight walls
 

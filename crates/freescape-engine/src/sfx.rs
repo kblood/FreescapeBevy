@@ -151,6 +151,11 @@ pub struct SoundBank {
 impl SoundBank {
     /// Probe the default output device; `None` when unavailable (headless).
     pub fn new() -> Option<Self> {
+        // In a browser without sound cpal panics, where other systems give an error.
+        #[cfg(target_family = "wasm")]
+        if !js_sys::Reflect::has(&js_sys::global(), &"AudioContext".into()).unwrap_or(false) {
+            return None;
+        }
         let sink = DeviceSinkBuilder::open_default_sink().ok()?;
         Some(Self {
             _sink: sink,
